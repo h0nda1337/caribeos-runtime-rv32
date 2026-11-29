@@ -47,6 +47,21 @@ def validate_server_pointer(before, after):
         raise RuntimeError("cursor was not translated exactly or stale pixels remain")
 
 
+def validate_server_window(before, opened, closed):
+    if before.size != (800,600) or opened.size != before.size or closed.size != before.size or closed.tobytes() != before.tobytes():
+        raise RuntimeError("closing SrvWindow did not restore the screen")
+    client = Image.new("RGB",(240,128),(30,125,144))
+    client.paste((235,190,72),(24,28,94,68))
+    if opened.crop((144,128,384,256)).tobytes() != client.tobytes():
+        raise RuntimeError("wrong SrvWindow client origin, extent or rendered damage")
+    if len(opened.crop((144,100,384,128)).getcolors(240*28)) < 5:
+        raise RuntimeError("missing native decorated title")
+    masked = opened.copy()
+    masked.paste(before.crop((130,90,398,270)),(130,90))
+    if masked.tobytes() != before.tobytes():
+        raise RuntimeError("window changed unrelated pixels")
+
+
 def scanout_fnv(image):
     value = 2166136261
     data = image.convert("RGB").tobytes()
@@ -58,7 +73,7 @@ def scanout_fnv(image):
 
 def kernel_boot_args(args):
     flags = ["smp-start", "smp-gate-f"] if args.smp == 2 else []
-    if args.display_disk or any(getattr(args, p, None) for p in ("session_disk", "peer_disk", "app_disk", "type_disk")):
+    if args.display_disk or any(getattr(args, p, None) for p in ("session_disk", "peer_disk", "app_disk", "type_disk", "window_disk")):
         # This controller executable links the allocator-channel musl sysroot.
         flags += ["native-threads", "native-futex", "native-heap"]
     else:
@@ -435,18 +450,22 @@ def main():
     disks.add_argument("--peer-disk", type=Path, help="Private HFS with authenticated SrvApplication registration and matching kernel")
     disks.add_argument("--app-disk", type=Path, help="Private HFS with original Application and its native Looper client")
     disks.add_argument("--type-disk", type=Path, help="Private HFS with the original View and native font service")
+    disks.add_argument("--window-disk", type=Path, help="Private HFS with original SrvWindow and cross-process painting")
     parser.add_argument("--visible", action="store_true")
     parser.add_argument("--live", action="store_true", help="Open the real QEMU session; close its window to stop")
     parser.add_argument("--live-seconds", type=float, default=0,
                         help="Optional positive live-preview duration; zero waits for window close")
     args = parser.parse_args()
-    application_session = args.type_disk or args.app_disk
+    type_session = args.window_disk or args.type_disk
+    application_session = type_session or args.app_disk
     authenticated = application_session or args.peer_disk
     server_session = authenticated or args.session_disk
     private_disk = server_session or args.display_disk or args.raster_disk
     profile = "app" if args.app_disk else "peer" if args.peer_disk else "session" if args.session_disk else "display" if args.display_disk else "raster"
     if args.type_disk:
         profile = "type"
+    if args.window_disk:
+        profile = "window"
     if private_disk and (private_disk.resolve() == (ROOT / "hfsplus.img").resolve() or
                              any(v is True for k, v in vars(args).items() if k.startswith(("native_", "syllable_"))) or args.freetype):
         parser.error("raster gate requires a private disk and the base graphics profile")
@@ -535,7 +554,11 @@ def main():
         probe = ROOT / f"build/syllable-server-{profile}/syllable-{profile}-probe.elf"
         verify_font_elf(probe)
         artifacts[profile+"Probe"] = hashlib.sha256(probe.read_bytes()).hexdigest()
-        if args.type_disk:
+        if args.window_disk:
+            type_client = probe.parent / "syllable-type-probe.elf"
+            verify_font_elf(type_client)
+            artifacts["typeProbe"] = hashlib.sha256(type_client.read_bytes()).hexdigest()
+        if type_session:
             app_client = probe.parent / "syllable-app-probe.elf"
             verify_font_elf(app_client)
             artifacts["appProbe"] = hashlib.sha256(app_client.read_bytes()).hexdigest()
@@ -886,7 +909,7 @@ def main():
                             owners.add(app[1])
                         finally:
                             input_events(shift(False))
-                    if args.type_disk:
+                    if type_session:
                         pos = len(serial)
                         uart.sendall(b"/bin/syllable-type-probe; echo TYPE_STATUS=$?\n")
                         status = wait_line(r"TYPE_STATUS=(\d+)", pos, 35)
@@ -905,6 +928,27 @@ def main():
                     if not re.search(r"\[syllable-session\] client=(\d+) server=(\d+) typed settings and registration rejection PASS", pump()[start:]):
                         raise RuntimeError("missing cross-process AppServer reply")
                 before = capture("00-server-cursor", minimum_colors=2)
+                if args.window_disk:
+                    for abandon in (False, True):
+                        pos = len(serial)
+                        arg = " abandon" if abandon else ""
+                        uart.sendall(f"/bin/syllable-window-probe{arg}; echo WINDOW_STATUS=$?\n".encode())
+                        ready = wait_line(r"(?:\[syllable-window\] client=(\d+) server=(\d+) channel=([1-9]\d*) layer=(\d+) paint=1 malformed=1 ready|WINDOW_STATUS=(\d+))", pos, 20)
+                        if ready[5] is not None:
+                            raise RuntimeError("window client exited before painting: " + pump()[pos:][-1600:])
+                        if ready[2] != server_pid or ready[1] in owners or ready[1] == server_pid:
+                            raise RuntimeError("wrong SrvWindow owner")
+                        if not abandon:
+                            opened = capture("02-native-window", minimum_colors=5)
+                            uart.sendall(b"close\n")
+                            wait_line(r"\[syllable-window\] close acknowledged; channel revoked PASS", pos, 8)
+                        status = wait_line(r"WINDOW_STATUS=(\d+)",pos,10)
+                        if status[1] != "0":
+                            raise RuntimeError("SrvWindow client exited unsuccessfully")
+                        wait_line(r"(?:bash-5\.3\$ )?\[AppServer\] joined app worker owner="+ready[1],pos,8)
+                        owners.add(ready[1])
+                        closed = capture("04-window-abandoned" if abandon else "03-window-closed", minimum_colors=2)
+                        validate_server_window(before,opened,closed)
                 input_events(axis("x", 360, 799), axis("y", 270, 599))
                 after = capture("01-server-pointer", minimum_colors=2)
                 validate_server_pointer(before, after)
@@ -1281,7 +1325,7 @@ def main():
                                                **({"workersJoined": len(owners), "clientClose": ["quit", "abandon"]} if authenticated else {}),
                                                **({"applicationRun": True, "callbacks": [1, 1, 1], "leftShift": True,
                                                    "singletonAfterQuit": False} if application_session else {}),
-                                               **({"nativeViewFont": font_metrics, "windowDisplayed": False} if args.type_disk else {}),
+                                               **({"nativeViewFont": font_metrics, "windowDisplayed": bool(args.window_disk)} if type_session else {}),
                                                "titleGlyphs": True, "keyboardReload": True, "cursorPixelsCompared": 480000,
                                                "desktopRunning": False}} if server_session else {}),
                       **({"nativeDisplay": {"screenMode": "XRGB8888", "areaViews": 2, "presentedDamage": 3,

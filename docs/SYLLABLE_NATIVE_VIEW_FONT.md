@@ -43,3 +43,6 @@ object ownership, and make failed opens release resources without sending
 close to an invalid port. Require guest paint and a changed QMP scanout
 before calling a window visible. No Desktop shell, Dock or FileBrowser is
 claimed here.
+
+The [native server window profile](SYLLABLE_VISIBLE_WINDOW.md) exercises
+the server-side opening, painting and closure boundary with a protocol client.

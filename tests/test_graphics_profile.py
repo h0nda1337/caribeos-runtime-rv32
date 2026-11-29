@@ -16,6 +16,26 @@ runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 
 class ProfileGuards(unittest.TestCase):
+    def test_window_requires_client_damage_decorations_and_clean_close(self):
+        before = runner.Image.new("RGB", (800,600))
+        opened = before.copy()
+        opened.paste((30,125,144), (144,128,384,256))
+        opened.paste((235,190,72), (168,156,238,196))
+        for x in range(5):
+            opened.putpixel((150+x,120),(x+1,0,0))
+        runner.validate_server_window(before, opened, before)
+        for point in ((144,128),(237,195),(399,128)):
+            wrong = opened.copy()
+            wrong.putpixel(point,(122,33,222))
+            with self.assertRaises(RuntimeError):
+                runner.validate_server_window(before, wrong, before)
+        no_title = opened.copy()
+        no_title.paste((0,0,0),(144,100,384,128))
+        with self.assertRaisesRegex(RuntimeError,"title"):
+            runner.validate_server_window(before,no_title,before)
+        with self.assertRaisesRegex(RuntimeError,"restore"):
+            runner.validate_server_window(before,opened,opened)
+
     def test_server_cursor_requires_exact_translation_and_clean_background(self):
         img = runner.Image.new("RGB", (800, 600))
         img.paste((125, 125, 125), (0, 0, 10, 14))

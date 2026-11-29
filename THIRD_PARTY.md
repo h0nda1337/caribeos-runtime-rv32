@@ -270,3 +270,8 @@ The View/Font profile adapts the original libsyllable Font protocol and
 server dispatch. Glyph advances are computed by the pinned server font
 implementation using FreeType and unmodified Vera faces; their existing
 licenses and font notices continue to apply.
+
+The visible window profile executes the pinned Syllable server's window,
+layer, decorator and render implementations. The new native controller
+route and test client do not relicense that code. The QMP frames are
+generated guest evidence, not a redistribution of fonts or linked binaries.

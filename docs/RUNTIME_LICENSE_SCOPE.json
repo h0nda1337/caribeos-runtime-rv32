@@ -20,6 +20,8 @@
                               "ports/syllable/server-native/caribe_controller_call.h",
                               "ports/syllable/server-native/caribe_font_wire.h",
                               "userland/syllable_type_probe.cpp",
+                              "userland/syllable_window_probe.cpp",
+                              "ports/syllable/server-native/caribe_window_service.cpp",
                               "tests/font_wire_cases.cpp",
                               "ports/syllable/server-native/caribe_locale.h",
                               "userland/syllable_application_probe.cpp",
@@ -335,6 +337,16 @@
                               }
                           ],
     "reviewedNonCodeBoundaries":  [
+                                      {
+                                          "path": "ports/syllable/server-patches/win-*.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Patches to upstream window construction, application and message dispatch retain their per-file terms."
+                                      },
+                                      {
+                                          "path": "docs/evidence/syllable-server-window-20261129/*",
+                                          "classification": "GENERATED_EVIDENCE",
+                                          "reason": "Original AppServer QMP frames and guest/compiler receipts, not BSD source."
+                                      },
                                       {
                                           "path": "ports/syllable/server-patches/type-*.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",

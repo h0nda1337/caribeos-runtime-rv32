@@ -1,0 +1,9 @@
+--- a/sapplication.h
++++ b/sapplication.h
+@@ -45,4 +45,6 @@
+     ~SrvApplication();
+     static void ReapWorkers(bool stopping);
++    static void OpenNativeWindow(os::Message &request, const CaribePeer &peer);
++    void PollNativeWindows(bool shutdown);
+ private:
+     unsigned m_workerDone = 0;

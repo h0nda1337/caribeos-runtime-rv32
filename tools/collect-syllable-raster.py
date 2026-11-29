@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import runpy
 import shutil
+import subprocess
 
 from PIL import Image
 
@@ -115,7 +116,7 @@ def collect(profile="raster"):
     print("PASS: 25 compiled units; three QMP captures, UART and baseline records verified")
 
 
-def verified_workers(lines, server_pid, application=False, metrics=None):
+def verified_workers(lines, server_pid, application=False, metrics=None, window=False):
     lines = [line.removeprefix("bash-5.3$ ") for line in lines]
     pattern = re.compile(r"\[syllable-peer\] client=([1-9]\d*) server=([1-9]\d*) channel=([1-9]\d*) qualifiers=0 close=(quit|abandon) PASS")
     clients = [m for line in lines if (m := pattern.fullmatch(line))]
@@ -146,6 +147,17 @@ def verified_workers(lines, server_pid, application=False, metrics=None):
                     dict(zip(("i","W","W20","accent","mono","asc","asc20"), values)) == metrics, "wrong native font metrics")
             expected.append(f"[AppServer] joined app worker owner={found[0][1]}")
             app_lines.extend((found[0][0], "TYPE_STATUS=0"))
+            if window:
+                pat = re.compile(r"\[syllable-window\] client=([1-9]\d*) server=([1-9]\d*) channel=([1-9]\d*) layer=(\d+) paint=1 malformed=1 ready")
+                draws = [m for line in lines if (m := pat.fullmatch(line))]
+                others = {*client_pids,actual[0][1],found[0][1],server_pid}
+                close = "[syllable-window] close acknowledged; channel revoked PASS"
+                require(len(draws)==2 and len({m[1] for m in draws})==len({m[3] for m in draws})==2 and
+                        all(m[2]==server_pid and m[1] not in others for m in draws) and
+                        lines.count(close)==1 and [l for l in lines if l.startswith("WINDOW_STATUS=")]==["WINDOW_STATUS=0"]*2,
+                        "missing separate window paints, closes or owner identities")
+                expected.extend(f"[AppServer] joined app worker owner={m[1]}" for m in draws)
+                app_lines.extend([m[0] for m in draws]+[close,"WINDOW_STATUS=0"])
     require([line for line in lines if line.startswith("[AppServer] joined app worker ")] == expected and
             [line for line in lines if line.startswith("PEER_STATUS=")] == ["PEER_STATUS=0"] * 2,
             "missing/duplicated worker join or client exit")
@@ -153,7 +165,8 @@ def verified_workers(lines, server_pid, application=False, metrics=None):
 
 
 def collect_session(profile="session"):
-    typography = profile == "type"
+    window = profile == "window"
+    typography = profile == "type" or window
     app = profile == "app" or typography
     peer = profile == "peer" or app
     stage = BUILD / f"syllable-server-{profile}"
@@ -165,10 +178,19 @@ def collect_session(profile="session"):
             "missing verified server executable")
     for obj in link["inputs"]:
         require(digest(ROOT / obj["path"]) == obj["sha256"], "changed link input " + obj["path"])
+    if window:
+        nm = ROOT.parent.parent / "msys64/ucrt64/bin/riscv64-unknown-elf-nm.exe"
+        required = ("SrvWindow::SrvWindow(char const*", "SrvWindow::R_Render(", "WndBorder::Paint(",
+                    "DefaultDecorator::Render(", "Layer::Paint(", "TopLayer::UpdateRegions(", "SrvApplication::OpenNativeWindow(")
+        elf = stage / "appserver.elf"
+        symbols = subprocess.check_output([nm, "-C", elf], text=True)
+        require(all(" T "+s in symbols for s in required) and not subprocess.check_output([nm,"-u",elf]).strip(),
+                "missing native window server symbols")
+        entry["windowServerSymbols"] = required
     for name, value in entry["sessionPatches"].items():
         require(digest(ROOT / "ports/syllable/server-patches" / name) == value, "changed session patch " + name)
     entry["sessionPatches"] = [{"path": p, "sha256": v} for p, v in entry["sessionPatches"].items()]
-    validate = runpy.run_path(str(ROOT / "scripts/test-graphics.py"))["validate_server_pointer"]
+    graphics = runpy.run_path(str(ROOT / "scripts/test-graphics.py"))
     dest = ROOT / "docs/evidence" / f"syllable-server-{profile}-{'20261129' if peer else '20261128'}"
     files, runs = [], []
     for firmware, smp in (("opensbi", 1), ("opensbi", 2), ("securesbi", 2)):
@@ -179,11 +201,18 @@ def collect_session(profile="session"):
                 (report["bios"] == "default") == (firmware == "opensbi") and report["originalAppServer"]["keyboardReload"],
                 "wrong guest or incomplete input gate " + case)
         images = [src / (p + ".png") for p in ("00-server-cursor", "01-server-pointer")]
+        if window:
+            images.extend(src / (p+".png") for p in ("02-native-window","03-window-closed","04-window-abandoned"))
         for im in images:
             require(digest(im) == report["screenshots"][im.name], "changed capture")
             files.append((im, case + "-" + im.name))
         with Image.open(images[0]) as before, Image.open(images[1]) as after:
-            validate(before, after)
+            graphics["validate_server_pointer"](before, after)
+            if window:
+                with Image.open(images[2]) as opened:
+                    for path in images[3:]:
+                        with Image.open(path) as closed:
+                            graphics["validate_server_window"](before, opened, closed)
         kernel_dir = ROOT.parent.parent / "xnu-2050.48.11/BUILD/obj/RELEASE_RISCV32/osfmk/RELEASE"
         kernel = kernel_dir / ("xnu-caribeos-rv32-ipc-peer.elf" if peer else "xnu-caribeos-rv32-full-stage0.elf")
         for key, expected in (("appServer", stage / "appserver.elf"), (profile+"Probe", stage / f"syllable-{profile}-probe.elf"),
@@ -194,7 +223,13 @@ def collect_session(profile="session"):
             require(client["elfSha256"] == report["artifactSha256"]["typeProbe"] and
                     digest(ROOT / "userland/syllable_type_probe.cpp") == client["sourceSha256"] and
                     digest(stage / "syllable-app-probe.elf") == report["artifactSha256"]["appProbe"] and
-                    report["originalAppServer"]["windowDisplayed"] is False, "stale View/Font inputs or window claim")
+                    report["originalAppServer"]["windowDisplayed"] is window, "stale View/Font inputs or window claim")
+        if window:
+            client = entry["windowClient"]
+            require(client["elfSha256"] == report["artifactSha256"]["windowProbe"] and
+                    digest(ROOT / "userland/syllable_window_probe.cpp") == client["sourceSha256"] and
+                    digest(ROOT / "ports/syllable/server-native/caribe_window_service.cpp") == client["serviceSha256"] and
+                    digest(stage / "syllable-type-probe.elf") == report["artifactSha256"]["typeProbe"], "stale window sources")
         if app:
             require(report["originalAppServer"]["applicationRun"] and entry["applicationClient"]["elfSha256"] ==
                     report["artifactSha256"]["appProbe"] and digest(stage / "syllable-peer-probe.elf") ==
@@ -220,8 +255,8 @@ def collect_session(profile="session"):
         live = lines[lines.index(excerpt[5])+1:lines.index(closed)]
         if peer:
             pid = re.search(r"\bpid=(\d+)\b", excerpt[2])
-            require(pid and report["originalAppServer"]["workersJoined"] == 2 + int(app) + int(typography), "missing live server")
-            excerpt[6:6] = verified_workers(live, pid[1], app, report["originalAppServer"]["nativeViewFont"] if typography else None)
+            require(pid and report["originalAppServer"]["workersJoined"] == 2 + int(app) + int(typography) + 2*int(window), "missing live server")
+            excerpt[6:6] = verified_workers(live, pid[1], app, report["originalAppServer"]["nativeViewFont"] if typography else None, window)
             if app:
                 early = lines[:lines.index(excerpt[2])]
                 rollback = "[syllable-app] absent server: construction rolled back PASS"
@@ -239,14 +274,14 @@ def collect_session(profile="session"):
         shutil.copyfile(source, dest / name)
     (dest / "verification.json").write_text(json.dumps({"compile": entry, "runs": runs, "originalServerExecuted": True,
                                                        "desktopRunning": False}, indent=2) + "\n")
-    print(f"PASS: {profile} server/client evidence from three boots and six QMP frames verified")
+    print(f"PASS: {profile} server/client evidence from three boots and {len(files)} QMP frames verified")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=("raster", "display", "session", "peer", "app", "type"), default="raster")
+    parser.add_argument("--profile", choices=("raster", "display", "session", "peer", "app", "type", "window"), default="raster")
     profile = parser.parse_args().profile
-    if profile in ("session", "peer", "app", "type"):
+    if profile in ("session", "peer", "app", "type", "window"):
         collect_session(profile)
     else:
         collect(profile)

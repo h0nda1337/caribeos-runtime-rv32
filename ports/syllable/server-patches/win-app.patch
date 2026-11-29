@@ -1,0 +1,21 @@
+--- a/sapplication.cpp
++++ b/sapplication.cpp
+@@ -1679,5 +1679,5 @@
+ 			continue;
+ 		}
+-		if( code == M_QUIT && len == 0 ) { Lock(); DispatchMessage( bytes, code ); Unlock(); return; }
++		if( code == M_QUIT && len == 0 ) return; // Controller owns the window set.
+ 		if( code == AR_GET_QUALIFIERS && len == sizeof(AR_GetQualifiers_s) ) {
+ 			port_id reply;
+@@ -1754,4 +1754,5 @@
+ 		next = app->m_pcNext;
+ 		app->m_controller.drain(stopping, [app](const CaribeControllerCall::Request &r) { app->ControllerDispatch(r); });
++		app->PollNativeWindows(stopping);
+ 		if( stopping ) delete_port( app->m_hReqPort );
+ 		else if( !__atomic_load_n( &app->m_workerDone, __ATOMIC_ACQUIRE ) ) continue;
+@@ -1759,4 +1760,5 @@
+ 		if( caribe_syllable_thread_join( app->m_hThread, &status ) < 0 || status != 0 ) abort();
+ 		proc_id owner = app->m_hOwner;
++		app->PollNativeWindows(true);
+ 		delete app;
+ 		dbprintf( "[AppServer] joined app worker owner=%d\n", owner );

@@ -140,7 +140,9 @@ def main():
     parser.add_argument("--application-session", action="store_true", help="Also link the real Application/Locale/Looper client")
     parser.add_argument("--window-client", action="store_true", help="Additionally link a real Window/View executable; do not install or run it")
     parser.add_argument("--type-session", action="store_true", help="Build the native View/Font metrics runtime gate")
+    parser.add_argument("--window-session", action="store_true", help="Build the visible SrvWindow protocol session")
     args = parser.parse_args()
+    args.type_session |= args.window_session
     args.window_client |= args.type_session
     args.application_session |= args.window_client
     args.peer_session |= args.application_session
@@ -151,7 +153,7 @@ def main():
     OUT = ROOT / "build" / ("syllable-window-frontier" if args.window_client else "syllable-server-app" if args.application_session else "syllable-server-peer" if args.peer_session else "syllable-server-session" if args.native_session else "syllable-server-entry" if args.link_server else "syllable-server-display" if args.check_display else
                             "syllable-server-raster" if args.native_raster else "syllable-server-frontier")
     if args.type_session:
-        OUT = ROOT / "build/syllable-server-type"
+        OUT = ROOT / ("build/syllable-server-window" if args.window_session else "build/syllable-server-type")
     if args.check_display and args.retain_evidence:
         parser.error("display evidence is retained separately from the historical compilation audits")
     helpers = client_helpers()
@@ -203,6 +205,9 @@ def main():
             session_patch("application-header", "peer")
         if args.type_session:
             session_patch("header", "type")
+        if args.window_session:
+            session_patch("app-header", "win")
+            session_patch("header", "win")
         driver = original(keyboard_src, OUT / "upstream-kbd.c")
         license_end = driver.index(b"*/") + 2
         tables = [driver[:license_end]]
@@ -276,6 +281,8 @@ def main():
             session_patch("server" if unit == "server" else "application", "peer")
         if args.type_session and unit in ("server", "sapplication"):
             session_patch("server" if unit == "server" else "dispatch", "type")
+        if args.window_session and unit in ("server", "sapplication", "swindow"):
+            session_patch({"server":"open", "sapplication":"app", "swindow":"construction"}[unit], "win")
         target = OUT / (unit + ".o")
         command = [str(workspace / "msys64/usr/bin/bash.exe"), "scripts/riscv32-musl-cxx.sh", *flags, "-c", str(source), "-o", str(target)]
         if args.link_server and unit == "server":
@@ -369,6 +376,13 @@ def main():
                             raise RuntimeError("unverified prepared library source: " + unit)
                         shutil.copyfile(src, OUT / src.name)
                         session_patch(unit, "peer")
+                    if args.window_session:
+                        session_patch("message", "win")
+                        obj = OUT / "caribe_window_service.o"
+                        built = compile_unit([*cxx_cmd, "-c", str(driver_dir / "caribe_window_service.cpp"), "-o", str(obj)])
+                        (OUT / "window-service-compile.txt").write_bytes(built.stdout)
+                        built.check_returncode()
+                        extra.append(obj)
                     for src in (driver_dir / "caribe_peer.cpp", OUT / "messenger.cpp", OUT / "message.cpp"):
                         obj = OUT / ("peer-" + src.stem + ".o")
                         built = compile_unit([*cxx_cmd, "-c", str(src), "-o", str(obj)])
@@ -445,6 +459,17 @@ def main():
                                 "sourceSha256": hashlib.sha256(src.read_bytes()).hexdigest(), "symbolsChecked": required,
                                 "fontSource": next(s for s in sources if s["path"] == font_src),
                                 "fontBasePatchSha256": hashlib.sha256(base.read_bytes()).hexdigest()}
+                            if args.window_session:
+                                exe = OUT / "syllable-window-probe.elf"
+                                src = ROOT / "userland/syllable_window_probe.cpp"
+                                with (OUT / "window-probe-link.txt").open("wb") as log:
+                                    subprocess.run([*cxx_cmd, str(src), *app_objects, *map(str, win_objs), *client_libs,
+                                                    "-o", str(exe)], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
+                                if subprocess.check_output([nm, "-u", str(exe)]).strip():
+                                    raise RuntimeError("unresolved window probe")
+                                record["windowClient"] = {"elfSha256": hashlib.sha256(exe.read_bytes()).hexdigest(),
+                                    "sourceSha256": hashlib.sha256(src.read_bytes()).hexdigest(),
+                                    "serviceSha256": hashlib.sha256((driver_dir / "caribe_window_service.cpp").read_bytes()).hexdigest()}
                 record["result"] = "NATIVE_LINKED_NOT_RUN" if record["linked"] else "NATIVE_LINK_FAILED"
                 entry = next(r for r in rows if r["unit"] == "server")
                 summary = {"upstreamRevision": REV, "result": record["result"], "runtimeVerified": False,
@@ -457,6 +482,8 @@ def main():
                     summary["sessionPatches"] = session_patches
                     if args.type_session:
                         summary["typeClient"] = record["typeClient"]
+                    if args.window_session:
+                        summary["windowClient"] = record["windowClient"]
                     if args.application_session:
                         summary["applicationClient"] = record["applicationClient"]
                     summary["keyboardSource"] = next(s for s in sources if s["path"] == keyboard_src)

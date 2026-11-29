@@ -1,0 +1,13 @@
+--- a/message.cpp
++++ b/message.cpp
+@@ -2129,8 +2129,8 @@
+ 			if( hReplyPort >= 0 ) {
+ 				int32 events = 0;
+-				if( m_nCode == os::DR_CREATE_APP && ( FindInt32("event_port", &events) || events < 0 ) ) events = 0;
++				if( (m_nCode == os::DR_CREATE_APP || m_nCode == os::AR_OPEN_WINDOW) && ( FindInt32("event_port", &events) || events < 0 ) ) events = 0;
+ 				nError = caribe_peer_send( hPort, m_nCode, pBuffer, nSize, nTimeOut, events, hReplyPort );
+ 			} else nError = send_msg_x( hPort, m_nCode, pBuffer, nSize,
+-				(m_nFlags & IS_REPLY) && (nTimeOut < 0 || nTimeOut > 200000) ? 200000 : nTimeOut );
++				(nTimeOut < 0 || nTimeOut > 200000) ? 200000 : nTimeOut );
+ 			if( nError < 0 )
+ 			{

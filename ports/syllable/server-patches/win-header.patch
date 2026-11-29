@@ -1,0 +1,9 @@
+--- a/swindow.h
++++ b/swindow.h
+@@ -47,5 +47,5 @@
+ public:
+     SrvWindow( const char* pzTitle, void* pTopView, uint32 nFlags, uint32 nDesktopMask,
+-	       const os::Rect& cRect, SrvApplication* pcApp, port_id hEventPort );
++	       const os::Rect& cRect, SrvApplication* pcApp, port_id hEventPort, port_id command = -1 );
+     SrvWindow( SrvApplication* pcApp, SrvBitmap* pcBitmap );
+     ~SrvWindow();

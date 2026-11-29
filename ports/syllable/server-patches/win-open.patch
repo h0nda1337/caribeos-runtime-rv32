@@ -1,0 +1,21 @@
+--- a/server.cpp
++++ b/server.cpp
+@@ -847,5 +847,5 @@
+ 		{
+ 			// Until each legacy handler has a validated wire contract, expose only these typed calls.
+-			if( (nCode != DR_CREATE_APP && nCode != DR_GET_MOUSE_CFG && nCode != DR_GET_DEFAULT_FONT) ||
++			if( (nCode != DR_CREATE_APP && nCode != DR_GET_MOUSE_CFG && nCode != DR_GET_DEFAULT_FONT && nCode != AR_OPEN_WINDOW) ||
+ 			    !caribe_peer_reply_matches( pBuffer, received, peer ) ) continue;
+ 			switch ( nCode )
+@@ -854,4 +854,5 @@
+ 				// A public port message is not a kernel-authenticated death notification.
+ 				break;
++			case AR_OPEN_WINDOW:
+ 			case DR_CREATE_APP:
+ 			case DR_SET_COLOR_CONFIG:
+@@ -881,4 +882,5 @@
+ 						if( cReq.Unflatten( pBuffer, received ) < 0 || uint32( cReq.GetCode() ) != nCode ) break;
+ 
++						if( nCode == AR_OPEN_WINDOW ) { SrvApplication::OpenNativeWindow(cReq, peer); break; }
+ 						if( nCode == DR_CREATE_APP ) {
+ 							int32 owner = 0, events = 0;

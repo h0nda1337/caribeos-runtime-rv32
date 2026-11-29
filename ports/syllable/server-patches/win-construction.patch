@@ -1,0 +1,64 @@
+--- a/swindow.cpp
++++ b/swindow.cpp
+@@ -70,12 +70,16 @@
+ //----------------------------------------------------------------------------
+ 
++#include <memory>
++#include <stdexcept>
+-SrvWindow::SrvWindow( const char *pzTitle, void *pTopView, uint32 nFlags, uint32 nDesktopMask, const Rect & cRect, SrvApplication * pcApp, port_id hEventPort ):m_cTitle( pzTitle ), m_cMutex( "swindow_lock" )
++SrvWindow::SrvWindow( const char *pzTitle, void *pTopView, uint32 nFlags, uint32 nDesktopMask, const Rect & cRect, SrvApplication * pcApp, port_id hEventPort, port_id command ):m_cTitle( pzTitle ), m_cMutex( "swindow_lock" )
+ {
+ 	m_pcApp = pcApp;
+ 	m_hEventPort = hEventPort;
+ 
+-	m_hMsgPort = create_port( "swindow_port", DEFAULT_PORT_SIZE );
++	if( command <= 0 ) throw std::runtime_error("window command capability");
++	m_hMsgPort = command;
+ 
+-	m_pcAppTarget = new Messenger( hEventPort, -1, -1 );
++	std::unique_ptr<Messenger> target(new Messenger(hEventPort, -1, -1));
++	m_pcAppTarget = target.get();
+ 
+ 	m_nFlags = nFlags;
+@@ -84,6 +88,9 @@
+ 	Rect cBorderFrame = cRect;
+ 
+-	m_pcWndBorder = new WndBorder( this, NULL, "wnd_border", ( nFlags & WND_BACKMOST ) );
++	std::unique_ptr<WndBorder> border(new WndBorder(this, NULL, "wnd_border", false));
++	m_pcWndBorder = border.get();
+-	m_pcDecorator = AppServer::GetInstance()->CreateWindowDecorator( m_pcWndBorder, nFlags );
++	std::unique_ptr<WindowDecorator> decorator(AppServer::GetInstance()->CreateWindowDecorator(m_pcWndBorder,nFlags));
++	m_pcDecorator = decorator.get();
++	if( !m_pcDecorator ) throw std::bad_alloc();
+ 	m_pcWndBorder->SetDecorator( m_pcDecorator );
+ 
+@@ -114,16 +121,10 @@
+ 	}
+ 
+-	add_window_to_desktop( this );
+-	
+-	/* Register window event */
+-	if( ( m_nFlags & ( WND_SYSTEM | WND_NO_BORDER | WND_BACKMOST ) ) == 0 )
+-	{
+-		m_pcEvent = g_pcEvents->RegisterEvent( BuildEventIDString(), pcApp->GetOwner(), "Get Window information", 
+-									m_hMsgPort, -1, -1 );
+-		__assertw( m_pcEvent != NULL );
+-	} else
+-		m_pcEvent = NULL;
+-	
+-	m_hThread = Run();
++	// The native controller polls the private window queue and owns the layer tree.
++	// System-wide event discovery is separate from the client's paint/input port.
++	m_pcEvent = NULL;
++	m_hThread = -1;
++	add_window_to_desktop(this);
++	target.release(); border.release(); decorator.release();
+ }
+ 
+@@ -1043,5 +1044,5 @@
+ 	if( psPkt->hReply != -1 )
+ 	{
+-		send_msg( psPkt->hReply, 0, NULL, 0 );
++		send_msg_x(psPkt->hReply, 0, NULL, 0, 200000);
+ 	}
+ }

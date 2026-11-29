@@ -225,3 +225,7 @@ preference reader and application test program do not relicense them.
 The View/Font profile keeps the original notices on Syllable Font, View,
 SrvApplication and AppServer. The CaribeOS request adapter, packet reader
 and metrics probe do not relicense those sources, FreeType or Bitstream Vera.
+
+The native window protocol service and its test client are new runtime
+code. SrvWindow, WndBorder, TopLayer, DefaultDecorator and the other
+patched Syllable files remain under their respective upstream notices.
