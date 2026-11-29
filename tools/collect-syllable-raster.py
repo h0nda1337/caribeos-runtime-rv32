@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import runpy
 import shutil
 
@@ -114,7 +115,72 @@ def collect(profile="raster"):
     print("PASS: 25 compiled units; three QMP captures, UART and baseline records verified")
 
 
+def collect_session():
+    stage = BUILD / "syllable-server-session"
+    entry = load(stage / "entry-summary.json")
+    require(entry["unportedOriginalUnits"] == ["vesadrv"] and len(entry["compiledOriginalUnits"]) == 26,
+            "unexpected session compiler inventory")
+    link = entry["link"]
+    require(not link["exitCode"] and not link["undefined"] and digest(stage / "appserver.elf") == link["elfSha256"],
+            "missing verified server executable")
+    for obj in link["inputs"]:
+        require(digest(ROOT / obj["path"]) == obj["sha256"], "changed link input " + obj["path"])
+    for name, value in entry["sessionPatches"].items():
+        require(digest(ROOT / "ports/syllable/server-patches" / name) == value, "changed session patch " + name)
+    entry["sessionPatches"] = [{"path": p, "sha256": v} for p, v in entry["sessionPatches"].items()]
+    validate = runpy.run_path(str(ROOT / "scripts/test-graphics.py"))["validate_server_pointer"]
+    dest = ROOT / "docs/evidence/syllable-server-session-20261128"
+    files, runs = [], []
+    for firmware, smp in (("opensbi", 1), ("opensbi", 2), ("securesbi", 2)):
+        case = f"{firmware}-smp{smp}-imacsu-session"
+        src = BUILD / "graphics-tests" / case
+        report = load(src / "result.json")
+        require(report["result"] == "PASS" and report["baseIsa"] == "rv32imac" and report["smp"] == smp and
+                (report["bios"] == "default") == (firmware == "opensbi") and report["originalAppServer"]["keyboardReload"],
+                "wrong guest or incomplete input gate " + case)
+        images = [src / (p + ".png") for p in ("00-server-cursor", "01-server-pointer")]
+        for im in images:
+            require(digest(im) == report["screenshots"][im.name], "changed capture")
+            files.append((im, case + "-" + im.name))
+        with Image.open(images[0]) as before, Image.open(images[1]) as after:
+            validate(before, after)
+        for key, expected in (("appServer", stage / "appserver.elf"), ("sessionProbe", stage / "syllable-session-probe.elf"),
+                              ("initrd", BUILD / "initrd-session.img"), ("cbx", BUILD / "caribe_rv32.elf"),
+                              ("xnu", ROOT.parent.parent / "xnu-2050.48.11/BUILD/obj/RELEASE_RISCV32/osfmk/RELEASE/xnu-caribeos-rv32-full-stage0.elf")):
+            require(digest(expected) == report["artifactSha256"][key], "stale guest input " + key)
+        lines = (src / "serial.txt").read_bytes().decode(errors="replace").splitlines()
+        markers = ["[CaribeBootX] HFS+ native boot via virtio-blk", "[XNU-CaribeOS] riscv32_kernel_entry",
+                   "[linux-exec] execve path=/bin/appserver transactional commit", "Directory '/system/fonts/' scanned 3 fonts found",
+                   "[AppServer] title and tool glyphs ready", "[AppServer] native request port ", "[syllable-session] client=",
+                   "SESSION_STATUS=0", "[AppServer] request port closed", "SERVER_REAP=0",
+                   "[process-gate-11] Bash exited status=0 and PID1 reaped PID2 PASS"]
+        if smp == 2:
+            markers.append("[smp-gate-f] dual-processor kernel scheduler and RV32A locks PASS")
+        excerpt = []
+        for marker in markers:
+            hits = [line for line in lines if line.startswith(marker)]
+            require(len(hits) == 1, "missing/ambiguous guest evidence " + marker)
+            excerpt.append(hits[0])
+        peers = re.fullmatch(r"\[syllable-session\] client=(\d+) server=(\d+) typed settings and registration rejection PASS", excerpt[6])
+        require(peers and peers[1] != peers[2], "client and server must be separate processes")
+        live = lines[lines.index(excerpt[6])+1:lines.index(excerpt[8])]
+        require(sum(line.removeprefix("bash-5.3$ ") == "Load configuration" for line in live) == 1,
+                "missing single keyboard reload")
+        runs.append({"case": case, "uartSha256": digest(src / "serial.txt"), "uart": excerpt, "reloadCountAfterStartup": 1,
+                     "artifacts": report["artifactSha256"], "scanouts": {i.name: digest(i) for i in images}})
+    dest.mkdir(parents=True, exist_ok=True)
+    for source, name in files:
+        shutil.copyfile(source, dest / name)
+    (dest / "verification.json").write_text(json.dumps({"compile": entry, "runs": runs, "originalServerExecuted": True,
+                                                       "desktopRunning": False}, indent=2) + "\n")
+    print("PASS: original server executable, three independent client replies and six QMP frames verified")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=("raster", "display"), default="raster")
-    collect(parser.parse_args().profile)
+    parser.add_argument("--profile", choices=("raster", "display", "session"), default="raster")
+    profile = parser.parse_args().profile
+    if profile == "session":
+        collect_session()
+    else:
+        collect(profile)

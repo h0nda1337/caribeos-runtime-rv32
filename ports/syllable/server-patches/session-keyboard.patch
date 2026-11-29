@@ -1,0 +1,14 @@
+--- a/keyboard.cpp
++++ b/keyboard.cpp
+@@ -402,8 +402,5 @@
+ {
+-	thread_id hKbdThread;
+-
+-	SetKeymap( AppserverConfig::GetInstance()->GetKeymapPath(  ) );
+-
+-	hKbdThread = spawn_thread( "keyb_thread", (void*)HandleKeyboard, 120, 0, NULL );
+-	resume_thread( hKbdThread );
++	// The controller pumps input and drives repeat via HandleKeyboard(false, 0).
++	SetKeymap( AppserverConfig::GetInstance()->GetKeymapPath() );
++	if( !g_psKeymap ) { dbprintf( "AppServer: no usable keymap\n" ); exit( EXIT_FAILURE ); }
+ }

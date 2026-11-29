@@ -207,3 +207,9 @@ integration are runtime BSD-2-Clause code. No binary release is included.
 The experimental server-entry patch also retains the notices and terms of
 the original server.cpp. The original Region and ShortcutKey sources are
 compiled as upstream inputs, not relicensed as CaribeOS code.
+
+The opt-in native session also uses the two original keyboard lookup tables
+from the AtheOS kbd.c (Kurt Skauen and Kristian Van Der Vliet); its generated
+include retains the source notice. Session patches retain upstream terms.
+Bitstream Vera files are used unmodified with their COPYRIGHT.TXT. Neither
+the fonts nor the Syllable code are relicensed by the native input adapter.

@@ -37,7 +37,7 @@ def inventory(data):
     return [name[:-2] for name in names]
 
 
-def link_server(out, units, cxx_cmd, env, nm):
+def link_server(out, units, cxx_cmd, env, nm, extra=()):
     """Attempt the real main program. Never substitute a missing provider."""
     client = ROOT / "build/syllable-client-native"
     audit = json.loads((client / "audit.json").read_text())
@@ -48,6 +48,7 @@ def link_server(out, units, cxx_cmd, env, nm):
         raise RuntimeError("unexpected client foundation inventory")
     inputs = [out / (u + ".o") for u in units if u != "vesadrv"]
     inputs += [out / (u + ".o") for u in ("caribe_display", "dbprintf", "client-bitmap", "region", "shortcutkey")]
+    inputs.extend(extra)
     for row in audit["units"]:
         obj = client / (row["unit"] + ".o")
         if row["exitCode"] or hashlib.sha256(obj.read_bytes()).hexdigest() != row["objectSha256"]:
@@ -84,10 +85,12 @@ def main():
     parser.add_argument("--check-raster", action="store_true", help="Gate only the raster profile and its probe; reject new unported units")
     parser.add_argument("--check-display", action="store_true", help="Build the native DisplayDriver used by desktop.cpp and its separate guest test")
     parser.add_argument("--link-server", action="store_true", help="Attempt to link the actual native AppServer entry; unresolved providers fail the command")
+    parser.add_argument("--native-session", action="store_true", help="Link original AppServer with native input and the static default decorator")
     args = parser.parse_args()
+    args.link_server |= args.native_session
     args.check_display |= args.link_server
     args.native_raster |= args.check_raster or args.check_display
-    OUT = ROOT / "build" / ("syllable-server-entry" if args.link_server else "syllable-server-display" if args.check_display else
+    OUT = ROOT / "build" / ("syllable-server-session" if args.native_session else "syllable-server-entry" if args.link_server else "syllable-server-display" if args.check_display else
                             "syllable-server-raster" if args.native_raster else "syllable-server-frontier")
     if args.check_display and args.retain_evidence:
         parser.error("display evidence is retained separately from the historical compilation audits")
@@ -96,7 +99,8 @@ def main():
         raise RuntimeError("wrong pinned upstream server revision")
     client_bitmap = "system/sys/appserver/libsyllable/gui/bitmap.cpp"
     entry_support = ["system/sys/appserver/libsyllable/" + item for item in ("gui/region.cpp", "util/shortcutkey.cpp")] if args.link_server else []
-    raw = subprocess.check_output(["git", "-C", str(REPO), "ls-tree", "-rz", REV, "system/sys/include", PREFIX, client_bitmap, *entry_support])
+    keyboard_src = "system/sys/kernel/drivers/keyboard/kbd.c"
+    raw = subprocess.check_output(["git", "-C", str(REPO), "ls-tree", "-rz", REV, "system/sys/include", PREFIX, client_bitmap, *entry_support, keyboard_src])
     objects = {}
     for entry in raw.split(b"\0"):
         if entry:
@@ -124,6 +128,20 @@ def main():
     for name in objects:
         if name.startswith(PREFIX) and name.endswith(".h") and "/" not in name[len(PREFIX):]:
             original(name, OUT / name[len(PREFIX):])
+    session_patches = {}
+    def session_patch(name):
+        path = ROOT / ("ports/syllable/server-patches/session-" + name + ".patch")
+        subprocess.run(["git", "apply", "--directory=" + OUT.relative_to(ROOT).as_posix(), str(path)], cwd=ROOT, check=True)
+        session_patches[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    if args.native_session:
+        session_patch("input-header")
+        driver = original(keyboard_src, OUT / "upstream-kbd.c")
+        license_end = driver.index(b"*/") + 2
+        tables = [driver[:license_end]]
+        for key in (b"g_anRawKeyTab", b"g_anExtRawKeyTab"):
+            start = driver.index(b"static const uint8 " + key + b"[]")
+            tables.append(driver[start:driver.index(b"\n};", start) + 3])
+        (OUT / "caribe_key_tables.inc").write_bytes(b"\n".join(tables) + b"\n")
     for path in sorted((ROOT / "third_party/syllable/system/sys/include").rglob("*")):
         if path.is_file():
             name = path.relative_to(ROOT / "third_party/syllable").as_posix()
@@ -180,6 +198,12 @@ def main():
             patch = ROOT / "ports/syllable/server-patches/server-entry-rv32.patch"
         if patch:
             subprocess.run(["git", "apply", "--directory=" + OUT.relative_to(ROOT).as_posix(), str(patch)], cwd=ROOT, check=True)
+        if args.native_session and unit in ("server", "keyboard", "input", "sfont"):
+            session_patch(unit)
+            if unit == "server":
+                session_patch("lifecycle")
+                session_patch("title-fonts")
+                session_patch("policy")
         target = OUT / (unit + ".o")
         command = [str(workspace / "msys64/usr/bin/bash.exe"), "scripts/riscv32-musl-cxx.sh", *flags, "-c", str(source), "-o", str(target)]
         if args.link_server and unit == "server":
@@ -257,8 +281,23 @@ def main():
                     built = compile_unit(cmd)
                     (OUT / (source.stem + "-compile.txt")).write_bytes(built.stdout)
                     built.check_returncode()
-                record["entryLink"] = link_server(OUT, units, cxx_cmd, env, nm)
+                extra = []
+                if args.native_session:
+                    extra.append(OUT / "caribe_input.o")
+                    result = compile_unit([*cxx_cmd, "-c", str(driver_dir / "caribe_input.cpp"), "-o", str(extra[0])])
+                    (OUT / "native-input-compile.txt").write_bytes(result.stdout)
+                    result.check_returncode()
+                record["entryLink"] = link_server(OUT, units, cxx_cmd, env, nm, extra)
                 record["linked"] = record["entryLink"]["exitCode"] == 0
+                if record["linked"] and args.native_session:
+                    query = OUT / "syllable-session-probe.elf"
+                    command = record["entryLink"]["command"]
+                    linklibs = command[command.index("-Wl,--gc-sections"):-2]
+                    cmd = [*cxx_cmd, "userland/syllable_server_query.cpp", str(OUT / "dbprintf.o"),
+                           "build/native-cxx-context/eh_globals.o", "build/native-cxx-context/eh_alloc.o",
+                           "build/syllable_cxx_context.o", "build/syllable_heap_runtime.o", *linklibs, "-o", str(query)]
+                    with (OUT / "query-link.txt").open("wb") as log:
+                        subprocess.run(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
                 record["result"] = "NATIVE_LINKED_NOT_RUN" if record["linked"] else "NATIVE_LINK_FAILED"
                 entry = next(r for r in rows if r["unit"] == "server")
                 summary = {"upstreamRevision": REV, "result": record["result"], "runtimeVerified": False,
@@ -267,6 +306,9 @@ def main():
                            "entry": {k: entry[k] for k in ("upstreamSha256", "sourceSha256", "patchSha256", "objectSha256")},
                            "guiSupport": [s for s in sources if s["path"] in entry_support],
                            "link": {k: v for k, v in record["entryLink"].items() if k != "command"}}
+                if args.native_session:
+                    summary["sessionPatches"] = session_patches
+                    summary["keyboardSource"] = next(s for s in sources if s["path"] == keyboard_src)
                 (OUT / "entry-summary.json").write_text(json.dumps(summary, indent=2) + "\n")
                 print("Native AppServer executable link:", record["result"], flush=True)
         elif not args.check_display and all(next(row for row in rows if row["unit"] == unit)["exitCode"] == 0 for unit in ("ddriver", "ddline")):

@@ -15,6 +15,9 @@
                    "generatedFilesMustNotCarryProjectHeader":  true
                },
     "licensedCodeFiles":  [
+                              "ports/syllable/server-native/caribe_input.cpp",
+                              "ports/syllable/server-native/caribe_input.h",
+                              "userland/syllable_server_query.cpp",
                               "ports/syllable/server-native/caribe_display.cpp",
                               "ports/syllable/server-native/caribe_display.h",
                               "ports/syllable/server-native/dbprintf.cpp",
@@ -321,6 +324,21 @@
                               }
                           ],
     "reviewedNonCodeBoundaries":  [
+                                      {
+                                          "path": "ports/syllable/server-patches/session-*.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Native AppServer session changes to pinned historical Syllable sources. Per-file terms and all original notices are retained; not BSD."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-native/appserver.conf",
+                                          "classification": "RUNTIME_DATA",
+                                          "reason": "Read-only server configuration for the QEMU test image."
+                                      },
+                                      {
+                                          "path": "docs/evidence/syllable-server-session-20261128/*",
+                                          "classification": "GENERATED_EVIDENCE",
+                                          "reason": "Linker, UART and QMP session evidence is data, not original source."
+                                      },
                                       {
                                           "path": "ports/syllable/server-patches/server-entry-rv32.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",

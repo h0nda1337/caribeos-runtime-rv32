@@ -16,6 +16,18 @@ runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 
 class ProfileGuards(unittest.TestCase):
+    def test_server_cursor_requires_exact_translation_and_clean_background(self):
+        img = runner.Image.new("RGB", (800, 600))
+        img.paste((125, 125, 125), (0, 0, 10, 14))
+        moved = runner.Image.new("RGB", img.size)
+        moved.paste(img.crop(img.getbbox()), (359, 269))
+        runner.validate_server_pointer(img, moved)
+        for point in ((0, 0), (359, 269), (110, 110)):
+            bad = moved.copy()
+            bad.putpixel(point, (255, 255, 255))
+            with self.assertRaisesRegex(RuntimeError, "stale pixels"):
+                runner.validate_server_pointer(img, bad)
+
     def test_display_damage_preserves_last_presented_pixels_outside_overlap(self):
         image = runner.Image.new("RGB", (800, 600))
         image.paste((23, 64, 91), (90, 80, 154, 128))

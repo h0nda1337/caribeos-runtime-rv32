@@ -1,0 +1,8 @@
+--- a/inputnode.h
++++ b/inputnode.h
+@@ -45,3 +45,4 @@
+     static os::Point GetMousePos();
+-    static uint32 GetMouseButtons();
++    static uint32 GetMouseButtons();
++    static void PollNativeInput();
+   

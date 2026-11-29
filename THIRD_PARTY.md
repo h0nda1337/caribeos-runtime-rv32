@@ -243,3 +243,11 @@ region.cpp and utility shortcutkey.cpp from the verified revision. Upstream
 files and attribution are unchanged; where per-file notices are absent no
 CaribeOS license is inferred. The derived server-entry patch retains the
 original server.cpp grant and historical notices. No executable is published.
+
+The native session builds the original Syllable server with derived input,
+keyboard, lifecycle, font and policy patches and includes only the two key
+tables from the pinned system/sys/kernel/drivers/keyboard/kbd.c, with its
+original copyright and license notice. It does not port the PC keyboard
+driver's hardware code. The local test image embeds unmodified Vera, Vera
+Bold and Vera Sans Mono plus the Bitstream copyright/license file. No
+generated binary or font asset is included in the source commit.

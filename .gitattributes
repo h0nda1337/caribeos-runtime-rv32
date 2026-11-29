@@ -17,4 +17,5 @@ ports/musl/COPYRIGHT text eol=lf
 docs/evidence/syllable-dispatch-v0.16/known-failed-attempts/*.txt whitespace=-blank-at-eol
 docs/evidence/syllable-variant-v0.17/known-failed-attempts/*.txt whitespace=-blank-at-eol
 Makefile text eol=lf
+ports/syllable/server-native/appserver.conf text eol=lf
 *.ps1 text eol=crlf

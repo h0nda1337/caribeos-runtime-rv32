@@ -1,0 +1,145 @@
+--- a/input.cpp
++++ b/input.cpp
+@@ -29,3 +29,4 @@
+ 
+-#include "inputnode.h"
++#include "inputnode.h"
++#include "caribe_input.h"
+ #include "server.h"
+@@ -46,3 +47,2 @@
+ 
+-static thread_id g_hEventThread = -1;
+ 
+@@ -170,3 +170,5 @@
+ 
+-			if( pcEvent->FindPoint( "delta_move", &cDeltaMove ) == 0 )
++			Point absolute;
++			if( pcEvent->FindPoint( "caribe_abs", &absolute ) == 0 ) s_cMousePos = absolute;
++			else if( pcEvent->FindPoint( "delta_move", &cDeltaMove ) == 0 )
+ 			{
+@@ -211,5 +213,6 @@
+ 
+-void InputNode::EventLoop()
+-{
+-	for( ;; )
++void InputNode::PollNativeInput()
++{
++	caribe_collect_input();
++	for( int budget = 0; budget < 64; ++budget )
+ 	{
+@@ -253,3 +256,3 @@
+ 			HandleKeyboard( false, nKeyCode );
+-			snooze( 10000 );
++			break;
+ 		}
+@@ -265,107 +268,5 @@
+ 
+-int32 InputNode::EventLoopEntry( void *pData )
+-{
+-	EventLoop();
+-	return ( 0 );
+-}
+-
+-//----------------------------------------------------------------------------
+-// NAME:
+-// DESC:
+-// NOTE:
+-// SEE ALSO:
+-//----------------------------------------------------------------------------
+-
+-void InitInputSystem()
+-{
+-	char zInputDrvPath[1024] = "/system/drivers/appserver/input/";
+-	int nPathLen = strlen( zInputDrvPath );
+-	DIR *pDir = opendir( zInputDrvPath );
+-	bool bMouseFound = false;
+-
+-	if( pDir != NULL )
+-	{
+-		struct dirent *psEntry;
+-
+-		while( ( psEntry = readdir( pDir ) ) != NULL )
+-		{
+-			if( strcmp( psEntry->d_name, "." ) == 0 || strcmp( psEntry->d_name, ".." ) == 0 )
+-			{
+-				continue;
+-			}
+-			int nError;
+-
+-			dbprintf( "Probe input node %s\n", psEntry->d_name );
+-			zInputDrvPath[nPathLen] = '\0';
+-			strcat( zInputDrvPath, psEntry->d_name );
+-			int nLib = load_library( zInputDrvPath, 0 );
+-
+-			if( nLib < 0 )
+-			{
+-				dbprintf( "failed to load input node %s\n", zInputDrvPath );
+-				continue;
+-			}
+-			in_init *pInitFunc;
+-			in_get_node_count *pGetNodeCount;
+-			in_get_input_node *pGetInputNode;
+-
+-			nError = get_symbol_address( nLib, "init_input_node", -1, ( void ** )&pInitFunc );
+-			if( nError < 0 )
+-			{
+-				dbprintf( "Input node %s does not export entry point init_input_node()\n", psEntry->d_name );
+-				unload_library( nLib );
+-				continue;
+-			}
+-			nError = get_symbol_address( nLib, "get_node_count", -1, ( void ** )&pGetNodeCount );
+-			if( nError < 0 )
+-			{
+-				dbprintf( "Input node %s does not export entry point get_node_count()\n", psEntry->d_name );
+-				unload_library( nLib );
+-				continue;
+-			}
+-			nError = get_symbol_address( nLib, "get_input_node", -1, ( void ** )&pGetInputNode );
+-			if( nError < 0 )
+-			{
+-				dbprintf( "Input node %s does not export entry point get_input_node()\n", psEntry->d_name );
+-				unload_library( nLib );
+-				continue;
+-			}
+-
+-			if( pInitFunc() == false )
+-			{
+-				dbprintf( "Input node %s failed to initialize\n", psEntry->d_name );
+-				unload_library( nLib );
+-				continue;
+-			}
+-			int nCount = pGetNodeCount();
+-
+-			for( int i = 0; i < nCount; ++i )
+-			{
+-				InputNode *pcNode = pGetInputNode( i );
+-
+-				if( pcNode != NULL )
+-				{
+-					if( pcNode->Start() )
+-					{
+-						if( pcNode->GetType() == InputNode::IN_MOUSE )
+-						{
+-							bMouseFound = true;
+-						}
+-					}
+-				}
+-			}
+-		}
+-	}
+-	else
+-	{
+-		dbprintf( "Error: failed to open input driver directory\n" );
+-	}
+-
+-	if( bMouseFound == false )
+-	{
+-		dbprintf( "No mouse input node found!\n" );
+-	}
+-
+-	g_hEventThread = spawn_thread( "input_thread", (void*)InputNode::EventLoopEntry, DISPLAY_PRIORITY, 0, NULL );
+-	resume_thread( g_hEventThread );
++void InitInputSystem()
++{
++	if( !caribe_open_input() ) { perror( "AppServer: open native input" ); exit( EXIT_FAILURE ); }
+ }

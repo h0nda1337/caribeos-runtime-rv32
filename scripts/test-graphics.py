@@ -34,6 +34,19 @@ def guest_failure(text):
             or any(int(value) != 0 for value in re.findall(
                 r"(?m)^SYLLABLE_(?:LOOPER|MESSENGER|VARIANT)_STATUS=([0-9]+)\r?$", text)))
 
+def validate_server_pointer(before, after):
+    # The original software cursor is initially at (0,0). QMP and the device
+    # each use integer coordinate conversion: (360,270) becomes (359,269).
+    bounds = before.getbbox()
+    if (before.size != (800, 600) or not bounds or bounds[:2] != (0, 0) or
+            not (4 <= bounds[2] <= 32 and 8 <= bounds[3] <= 32)):
+        raise RuntimeError("unexpected initial AppServer cursor")
+    expected = Image.new("RGB", before.size)
+    expected.paste(before.crop(bounds), (359, 269))
+    if after.size != before.size or after.tobytes() != expected.tobytes():
+        raise RuntimeError("cursor was not translated exactly or stale pixels remain")
+
+
 def scanout_fnv(image):
     value = 2166136261
     data = image.convert("RGB").tobytes()
@@ -45,7 +58,7 @@ def scanout_fnv(image):
 
 def kernel_boot_args(args):
     flags = ["smp-start", "smp-gate-f"] if args.smp == 2 else []
-    if args.display_disk:
+    if args.display_disk or getattr(args, "session_disk", None):
         # This controller executable links the allocator-channel musl sysroot.
         flags += ["native-threads", "native-futex", "native-heap"]
     else:
@@ -418,13 +431,14 @@ def main():
     disks = parser.add_mutually_exclusive_group()
     disks.add_argument("--raster-disk", type=Path, help="Isolated HFS image with the scalar raster probe")
     disks.add_argument("--display-disk", type=Path, help="Isolated HFS image with the native DisplayDriver probe")
+    disks.add_argument("--session-disk", type=Path, help="Private HFS image with the linked original AppServer and client query")
     parser.add_argument("--visible", action="store_true")
     parser.add_argument("--live", action="store_true", help="Open the real QEMU session; close its window to stop")
     parser.add_argument("--live-seconds", type=float, default=0,
                         help="Optional positive live-preview duration; zero waits for window close")
     args = parser.parse_args()
-    private_disk = args.display_disk or args.raster_disk
-    profile = "display" if args.display_disk else "raster"
+    private_disk = args.session_disk or args.display_disk or args.raster_disk
+    profile = "session" if args.session_disk else "display" if args.display_disk else "raster"
     if private_disk and (private_disk.resolve() == (ROOT / "hfsplus.img").resolve() or
                              any(v is True for k, v in vars(args).items() if k.startswith(("native_", "syllable_"))) or args.freetype):
         parser.error("raster gate requires a private disk and the base graphics profile")
@@ -513,6 +527,10 @@ def main():
         probe = ROOT / f"build/syllable-server-{profile}/syllable-{profile}-probe.elf"
         verify_font_elf(probe)
         artifacts[profile+"Probe"] = hashlib.sha256(probe.read_bytes()).hexdigest()
+        if args.session_disk:
+            server = probe.parent / "appserver.elf"
+            verify_font_elf(server)
+            artifacts["appServer"] = hashlib.sha256(server.read_bytes()).hexdigest()
         artifacts["initrd"] = hashlib.sha256((ROOT / f"build/initrd-{profile}.img").read_bytes()).hexdigest()
         artifacts[profile+"Disk"] = hashlib.sha256(private_disk.read_bytes()).hexdigest()
         from runpy import run_path
@@ -801,6 +819,31 @@ def main():
             qmp = Qmp(qmp_port)
             qmp.call("cont")
             wait("bash-5.3$ ")
+            if args.session_disk:
+                start = len(serial)
+                uart.sendall(b"/bin/appserver & srv=$!\n")
+                wait("[AppServer] native request port ", after=start, timeout=40)
+                if "[AppServer] title and tool glyphs ready" not in pump()[start:]:
+                    raise RuntimeError("no usable original server title fonts")
+                uart.sendall(b"/bin/syllable-session-probe; echo SESSION_STATUS=$?\n")
+                wait("\nSESSION_STATUS=0", after=start, timeout=30)
+                if not re.search(r"\[syllable-session\] client=(\d+) server=(\d+) typed settings and registration rejection PASS", pump()[start:]):
+                    raise RuntimeError("missing cross-process AppServer reply")
+                before = capture("00-server-cursor", minimum_colors=2)
+                input_events(axis("x", 360, 799), axis("y", 270, 599))
+                after = capture("01-server-pointer", minimum_colors=2)
+                validate_server_pointer(before, after)
+                keyboard_start = len(serial)
+                chord = ("ctrl", "alt", "backspace")
+                input_events(*[{"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": k}}}
+                               for down, keys in ((True, chord), (False, reversed(chord))) for k in keys])
+                wait("Load configuration", after=keyboard_start, timeout=5)
+                key("backspace")
+                if pump()[keyboard_start:].count("Load configuration") != 1:
+                    raise RuntimeError("AppServer keyboard modifiers not released")
+                uart.sendall(b"kill -TERM $srv; wait $srv; echo SERVER_REAP=$?\n")
+                wait("\nSERVER_REAP=0", after=start)
+                wait("bash-5.3$ ", after=pump().index("SERVER_REAP=0", start))
             if args.display_disk:
                 start = len(serial)
                 uart.sendall(b"/bin/syllable-display-probe; echo DISPLAY_STATUS=$?\n")
@@ -1159,6 +1202,9 @@ def main():
                       "bios": args.bios, "gates": ["A-video", "B-negative-ABI", "C-userspace-Syllable-component",
                       "D-keyboard-mouse-drag", "E-event-integrity-exit-Bash"],
                       "resolution": [800, 600],
+                      **({"originalAppServer": {"typedSettingsReply": True, "registrationAccepted": False,
+                                               "titleGlyphs": True, "keyboardReload": True, "cursorPixelsCompared": 480000,
+                                               "desktopRunning": False}} if args.session_disk else {}),
                       **({"nativeDisplay": {"screenMode": "XRGB8888", "areaViews": 2, "presentedDamage": 3,
                                             "scanoutPixelsCompared": 3072, "appServerRunning": False}} if args.display_disk else {}),
                       **({"serverRaster": {"overlapCases":7168, "scanoutPixelsCompared":3072,

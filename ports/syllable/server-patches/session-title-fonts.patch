@@ -1,0 +1,14 @@
+--- a/server.cpp
++++ b/server.cpp
+@@ -162,3 +162,10 @@
+ 	psProp = AppserverConfig::GetInstance()->GetFontConfig( DEFAULT_FONT_TOOL_WINDOW );
+-	m_pcToolWindowTitleFont->SetProperties( *psProp );
++	m_pcToolWindowTitleFont->SetProperties( *psProp );
++	Glyph *title = m_pcWindowTitleFont->GetGlyph( 'A' );
++	Glyph *tool = m_pcToolWindowTitleFont->GetGlyph( 'A' );
++	if( !title || !tool || !title->m_pRaster || !tool->m_pRaster ||
++	    title->m_nAdvance.x <= 0 || tool->m_nAdvance.x <= 0 ) {
++		dbprintf( "AppServer: missing title glyphs\n" ); exit( EXIT_FAILURE );
++	}
++	dbprintf( "[AppServer] title and tool glyphs ready\n" );
+ 

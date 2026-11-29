@@ -1,0 +1,23 @@
+--- a/sfont.cpp
++++ b/sfont.cpp
+@@ -1246,3 +1246,5 @@
+ 
+-	if( ( hDir = opendir( pzPath ) ) )
++	std::string directory( pzPath );
++	while( directory.size() > 1 && directory.back() == '/' ) directory.pop_back();
++	if( ( hDir = opendir( directory.c_str() ) ) )
+ 	{
+@@ -1260,4 +1262,4 @@
+ 			}
+-			strcpy( zFullPath, pzPath );
+-			pathcat( zFullPath, psEntry->d_name );
++			int length = snprintf( zFullPath, sizeof( zFullPath ), "%s/%s", directory.c_str(), psEntry->d_name );
++			if( length < 0 || size_t( length ) >= sizeof( zFullPath ) ) continue;
+ 
+@@ -1369,4 +1371,4 @@
+ 		dbprintf( "Directory '%s' scanned %d fonts found\n", pzPath, nCount );
+-		closedir( hDir );
+-	}
++		closedir( hDir );
++	} else { dbprintf( "AppServer: cannot open font directory (errno %d)\n", errno ); }
+       restart:

@@ -39,3 +39,6 @@ decorator selection policy. Privileged shutdown must not use the Syllable
 power API or bind a no-argument reboot call to a different libc ABI. There
 is no AppServer ELF installed or running by this test. The [separate display
 gate](SYLLABLE_NATIVE_DISPLAY.md) remains the last verified guest path.
+
+The subsequent [native session](SYLLABLE_NATIVE_SESSION.md) closes this link
+frontier in a separate profile and tests the resulting executable in QEMU.

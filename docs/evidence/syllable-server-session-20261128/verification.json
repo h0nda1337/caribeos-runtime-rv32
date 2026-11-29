@@ -1,0 +1,416 @@
+{
+  "compile": {
+    "upstreamRevision": "579e480a005321cc320e7e355e8dff398b689be8",
+    "result": "NATIVE_LINKED_NOT_RUN",
+    "runtimeVerified": false,
+    "appServerRunning": false,
+    "compiledOriginalUnits": [
+      "ddriver",
+      "ddline",
+      "ddmemory",
+      "event",
+      "server",
+      "input",
+      "config",
+      "keyboard",
+      "keymap",
+      "defaultkeymap",
+      "sapplication",
+      "swindow",
+      "layer",
+      "toplayer",
+      "render",
+      "bitmap",
+      "crdtrans",
+      "sfont",
+      "fontnode",
+      "wndborder",
+      "desktop",
+      "winselect",
+      "sprite",
+      "clipboard",
+      "windowdecorator",
+      "defaultdecorator"
+    ],
+    "unportedOriginalUnits": [
+      "vesadrv"
+    ],
+    "entry": {
+      "upstreamSha256": "aa0e73b4b1c50b0ae4d09fba089db8ea42686684032f5d70083245740da554fa",
+      "sourceSha256": "a86ba892374ed9cca43c5614637c1a98675266d956b265bf9db79944be94db43",
+      "patchSha256": "d7f7d3363d3e368d6ee9281804b12310cbced26cb9827dfc2731380968395948",
+      "objectSha256": "3eead631f0ad5830dd137efcf6ad5e18da7eb8a2f5b679c65ffd5c203b7d2bec"
+    },
+    "guiSupport": [
+      {
+        "path": "system/sys/appserver/libsyllable/gui/region.cpp",
+        "upstreamGitBlob": "b18aedac102ffbcf741e78f21387dc1d1245ef2d",
+        "normalizedSha256": "c8de69f319d17d2c3754bd14a02c45c70c5d8adc291f02c4d73437a36ea61f05"
+      },
+      {
+        "path": "system/sys/appserver/libsyllable/util/shortcutkey.cpp",
+        "upstreamGitBlob": "3e8446c159596c0ef4a5dfe0d3d246d99717b2e6",
+        "normalizedSha256": "c94a30ad81636a3261f85435c62917f04a11eac86f44d0df8c7da7d1d4b9e95b"
+      }
+    ],
+    "link": {
+      "exitCode": 0,
+      "undefined": [],
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "inputs": [
+        {
+          "path": "build/syllable-server-session/ddriver.o",
+          "sha256": "7d96ce450c96f4a829e595035b9e3a18848b4b7fbeb44ece0a47dae97efe6fef"
+        },
+        {
+          "path": "build/syllable-server-session/ddline.o",
+          "sha256": "3ab4a8c886c414f61024a8f794ceef68670b26b1cb460d0ced48e29bdccc4ce6"
+        },
+        {
+          "path": "build/syllable-server-session/ddmemory.o",
+          "sha256": "cac4f11adef948afe347de4b0c2b7d37dfe655abf90edc9f20f3fa2a87ee3bdd"
+        },
+        {
+          "path": "build/syllable-server-session/event.o",
+          "sha256": "c58dcd3b505aecf644001a109327ca203ba8583097c3e1207016c7eb67f82cdf"
+        },
+        {
+          "path": "build/syllable-server-session/server.o",
+          "sha256": "3eead631f0ad5830dd137efcf6ad5e18da7eb8a2f5b679c65ffd5c203b7d2bec"
+        },
+        {
+          "path": "build/syllable-server-session/input.o",
+          "sha256": "5a8b362b8e12b06489f5bf896c953d02ded1d139659d94e7da7d6f6c46946adc"
+        },
+        {
+          "path": "build/syllable-server-session/config.o",
+          "sha256": "b8b60e502135b9bd0fd814c16f9a3a29c70777cf3a5ac6f97ac96ab76bbf804c"
+        },
+        {
+          "path": "build/syllable-server-session/keyboard.o",
+          "sha256": "16bab81e642d66e56ef5502a94f2fd123471d78dc5b90a3943452a11f6c40409"
+        },
+        {
+          "path": "build/syllable-server-session/keymap.o",
+          "sha256": "8d71575d4c4f76e513efedc8d6097009807d32b725343601c8bee403ee00bccf"
+        },
+        {
+          "path": "build/syllable-server-session/defaultkeymap.o",
+          "sha256": "78261bfe74121a7c268b026a9029e54c749736225761c3101f512fb16544bb5b"
+        },
+        {
+          "path": "build/syllable-server-session/sapplication.o",
+          "sha256": "d0c759a02f387f853b946ea57fdcb35b93dca771fa3ab41e7ea8ef6b822cfc34"
+        },
+        {
+          "path": "build/syllable-server-session/swindow.o",
+          "sha256": "1f0007f50f999864b8fcdf49e2ff8e09ed0783e7bab2db327e211e90f0bb5608"
+        },
+        {
+          "path": "build/syllable-server-session/layer.o",
+          "sha256": "11ad42c38845105c420b10340570554b4c1b364a4ad7e227eb493d073a3e6748"
+        },
+        {
+          "path": "build/syllable-server-session/toplayer.o",
+          "sha256": "da01840f58514163b73031038288fcc3e33875ccfd09fbe4c802929479b0a00b"
+        },
+        {
+          "path": "build/syllable-server-session/render.o",
+          "sha256": "da12e9094a06e3fbc2a9e2427df77717c91d5df4ed2b487dc135f4dc5f96a76e"
+        },
+        {
+          "path": "build/syllable-server-session/bitmap.o",
+          "sha256": "813acc7ae3628d37f7efc41a03a915a6356a0b604f417e13136098ef44848051"
+        },
+        {
+          "path": "build/syllable-server-session/crdtrans.o",
+          "sha256": "87445e3f4e03639682a9a16edda18330f690cbfc3e6729ec785615afb597ff0f"
+        },
+        {
+          "path": "build/syllable-server-session/sfont.o",
+          "sha256": "cd53df5e0b72d7e576d8ca16fa5cc8a5b6af5d33aefa56a57c3653909a32342d"
+        },
+        {
+          "path": "build/syllable-server-session/fontnode.o",
+          "sha256": "427e1c522cdc10d5e7a618fee150dd5c456e41ac61905c789f2ff1866767b15f"
+        },
+        {
+          "path": "build/syllable-server-session/wndborder.o",
+          "sha256": "cc83ae5deae2553eca79e25c55958b6078d468a256d53566c986cf1f265a42f1"
+        },
+        {
+          "path": "build/syllable-server-session/desktop.o",
+          "sha256": "431bb56e7d708f00d9bd9464a5098ce273a196d4d43820b34a10339e4699539e"
+        },
+        {
+          "path": "build/syllable-server-session/winselect.o",
+          "sha256": "4b2a01e21b90d942df9c1de9f3856bbdbb438f42f55e618edb9d974a94e20b01"
+        },
+        {
+          "path": "build/syllable-server-session/sprite.o",
+          "sha256": "96ef596ce609da73e6fd52fded231f9b5bed1b110b81dd1cb30d88d78df569a3"
+        },
+        {
+          "path": "build/syllable-server-session/clipboard.o",
+          "sha256": "cfaa191b2ad97ecd25fedad4c4ec5e6e3c4971d17b169b9a20219a4622f48234"
+        },
+        {
+          "path": "build/syllable-server-session/windowdecorator.o",
+          "sha256": "7a6e277e9b22d43ec3e3a098231942d6da1109e44c9029851fd03f6d679faae5"
+        },
+        {
+          "path": "build/syllable-server-session/defaultdecorator.o",
+          "sha256": "4f854e5802e68079af068445840a0b60db191541a41ffa29e8c6e72b62655421"
+        },
+        {
+          "path": "build/syllable-server-session/caribe_display.o",
+          "sha256": "b73eaaef0eeee978d1cb36ef6b7adf9032643732e0e893f6f8a5bf7c4d27e1c0"
+        },
+        {
+          "path": "build/syllable-server-session/dbprintf.o",
+          "sha256": "e328b4ed188005107141844f00fb1f21dee920e14bb1971f2a86c605bebdaf33"
+        },
+        {
+          "path": "build/syllable-server-session/client-bitmap.o",
+          "sha256": "7a9ff619b6fdbd9dfa6e72b80dd766db1e15b3f6f6203a7634c60f490c507202"
+        },
+        {
+          "path": "build/syllable-server-session/region.o",
+          "sha256": "bfe862a4deca06da1e095b14acf49335b2af3de349ceb43b5ca21bc63a3b6227"
+        },
+        {
+          "path": "build/syllable-server-session/shortcutkey.o",
+          "sha256": "74ce3e01351b66f71c6395cb5dea92dfd5f962ebaf9ecf3a86e097ece59383c4"
+        },
+        {
+          "path": "build/syllable-server-session/caribe_input.o",
+          "sha256": "a3346e01e6cfb9aec9473bb45bf93b0e4c8e0c8f39aa1d8f98807cd2b0298b3e"
+        },
+        {
+          "path": "build/syllable-client-native/application.o",
+          "sha256": "9f8ff7e842e593986e534fa1105eb9a022180580e36ec74d325da9bbb0cbf7e7"
+        },
+        {
+          "path": "build/syllable-client-native/invoker.o",
+          "sha256": "01e3ba1f3b9fbbc0b25fc9b4dfd9316ec77223122f98a4a5e8d8d1e6eca3ee42"
+        },
+        {
+          "path": "build/syllable-client-native/window.o",
+          "sha256": "0a74a5d523d03ded223a2c8a15635925838f5c1559b57fe7bf3a66e514409573"
+        },
+        {
+          "path": "build/syllable-client-native/view.o",
+          "sha256": "3d865d56e3379211efcfa1354ccc236d0888d2eda81cdaa6692f7bae445a0295"
+        },
+        {
+          "path": "build/syllable-client-native/font.o",
+          "sha256": "f6f0ec96c259307ad551d278bd8a6f984f2dfbad5c54e6c031ed554b2a832e9c"
+        },
+        {
+          "path": "build/syllable-client-native/control.o",
+          "sha256": "a146513c0bf9510579e87c12e8e6fb34447cc1465cd73a4778a501bcf1acb223"
+        },
+        {
+          "path": "build/native-cxx-context/eh_globals.o",
+          "sha256": "e1d6b86b4ab655d5ddc77a53443b4bef842dac5a57fc34b76f01f01d192a469d"
+        },
+        {
+          "path": "build/native-cxx-context/eh_alloc.o",
+          "sha256": "3bcb93fe0218ce089cc363c1836c274e9875b0bdb46f1847b1ddb30cefca070b"
+        },
+        {
+          "path": "build/syllable_cxx_context.o",
+          "sha256": "bd5cbfcf58a854cac0f8da19853572eb5148f17177a75318a087876353ee1aec"
+        },
+        {
+          "path": "build/syllable_heap_runtime.o",
+          "sha256": "24d02ead349f07351acff61ecef44217ea7cf2f99ee95b28aa9a7d371229309e"
+        },
+        {
+          "path": "build/libcaribe-syllable-variant.a",
+          "sha256": "b16e73cb268ba93f2847a279f88849b6a8bf626347a3e633f0aa494074dc55ab"
+        },
+        {
+          "path": "build/libcaribe-syllable-messenger.a",
+          "sha256": "1f6de61e3682ad7ac41bec4749860f09abce3030fc5b7896e590287ac9f6f218"
+        },
+        {
+          "path": "build/libcaribe-syllable-looper.a",
+          "sha256": "ab6e0dcb677940302c9d3b94f2a15d19e0dc39a888aea5acfc50dc5ba7c5f2cd"
+        },
+        {
+          "path": "build/libcaribe-syllable-queue.a",
+          "sha256": "5c0989be57c8923bf4833b4eac16b6e25febf68e3d9017b3dd30c30427e57f29"
+        },
+        {
+          "path": "build/libcaribe-syllable-thread.a",
+          "sha256": "7997660ff08a0c2ddc08e81a57e538fb43007b96ffadc9a35fe9906fad9f5a73"
+        },
+        {
+          "path": "build/libcaribe-syllable-string.a",
+          "sha256": "874c14a861cc8d8109200e7d90d08a493a4832175de376ebebae61f30745eaa0"
+        },
+        {
+          "path": "build/libcaribe-syllable-locker.a",
+          "sha256": "c33d7853fd81bf30356867d84da6d4de1b8720bda359b717697172c00f561592"
+        },
+        {
+          "path": "build/libcaribe-syllable-native.a",
+          "sha256": "3c2247c9e71adbb4345d869f571987371d4a908a308873f181ecb8318e06bf6d"
+        },
+        {
+          "path": "build/freetype-rv32-sysroot/usr/lib/libfreetype.a",
+          "sha256": "aa0087f268383543cc09a0cc708b5bf52b448779bdcec3a7e150ded759e1d676"
+        }
+      ],
+      "elfSha256": "ef971c126301a3c7176e53b948801f6fb48b866309af12fdf10dedec38b7985f"
+    },
+    "sessionPatches": [
+      {
+        "path": "session-input-header.patch",
+        "sha256": "03084d3ff40b5544b227463c5ee026356e1072d4f2f866b758029de314d9d9ba"
+      },
+      {
+        "path": "session-server.patch",
+        "sha256": "9ab3335923c877055aed2b5cc3b9f667a7f37fbf1c428e79b99a28d5a354bfd4"
+      },
+      {
+        "path": "session-lifecycle.patch",
+        "sha256": "a1b3a3e4bd8c4b727a71c0a62079753d95dd835893aaed702ab1e2c4e570cebc"
+      },
+      {
+        "path": "session-title-fonts.patch",
+        "sha256": "70341bf2831a16e9c3c3de8ee8e59ffd96d16191bcc37f9b118adb89583f6d87"
+      },
+      {
+        "path": "session-policy.patch",
+        "sha256": "357f1524e575d3bb620769709a5b26511fb0d6a5c4e072e05f527690929f131d"
+      },
+      {
+        "path": "session-input.patch",
+        "sha256": "2abfc1c82ccdae54800c52ce5d229d09486da9bc12aa1ae9f99c415c977eb97a"
+      },
+      {
+        "path": "session-keyboard.patch",
+        "sha256": "e8a644ffb850463887be6ea24d8c3e03e2ce408fa0b965547f060ef580a5a713"
+      },
+      {
+        "path": "session-sfont.patch",
+        "sha256": "5d8b487cc4bcac32a8799c0ab39cac844dfd29421f8702353272d092ae3ee27b"
+      }
+    ],
+    "keyboardSource": {
+      "path": "system/sys/kernel/drivers/keyboard/kbd.c",
+      "upstreamGitBlob": "46d6b22fe33113e057cbec83997d70d062b88b61",
+      "normalizedSha256": "b87fac1f549f9f2f16ce18a8cb228fe50856feee9aaefcb6dfced329b08eb754"
+    }
+  },
+  "runs": [
+    {
+      "case": "opensbi-smp1-imacsu-session",
+      "uartSha256": "fde25cc99b67ecf9bb49e0a547c1140f10fad8b36f12a0ca949270c1bd905209",
+      "uart": [
+        "[CaribeBootX] HFS+ native boot via virtio-blk",
+        "[XNU-CaribeOS] riscv32_kernel_entry",
+        "[linux-exec] execve path=/bin/appserver transactional commit pid=3 generation=1 old-pmap=0x90415d40 new-pmap=0x90415c80 type=EXEC bias=0x00000000 entry=0x00011612 sp=0x7ffefe60 PASS",
+        "Directory '/system/fonts/' scanned 3 fonts found",
+        "[AppServer] title and tool glyphs ready",
+        "[AppServer] native request port 65 ready",
+        "[syllable-session] client=4 server=3 typed settings and registration rejection PASS",
+        "SESSION_STATUS=0",
+        "[AppServer] request port closed",
+        "SERVER_REAP=0",
+        "[process-gate-11] Bash exited status=0 and PID1 reaped PID2 PASS"
+      ],
+      "reloadCountAfterStartup": 1,
+      "artifacts": {
+        "xnu": "2f6df12958747994e625dd648bd24b013fae2e400025bf59f5eedcd2321e9304",
+        "cbx": "b8d7cca7bc52c172947bee825f235f0438959db4a53bb2dc30021e2ccf0908ea",
+        "initrd": "de2a45a0678210e573a408ba302864b29f5c9e604a13bde2637303026d04f3ac",
+        "syllableComponent": "d3883eed28c884365b0cf25ace1cbd97da3b5439003f094c124b716e28bd5bf7",
+        "syllableLibrary": "995e26c6f3f1563d404099c7751820175dde3a6f089be7ec2eb52c7e077edc87",
+        "sessionManager": "e656b7fd32c8adc9791ca5dbac70ecf068650ca3f85435c264947cb9cbad4f04",
+        "privateVmProbe": "b5e7a9da07e253bffb237c01c6fe9b68a86b3aa5f52d7fc2a3e0dbe5c2b11938",
+        "sessionProbe": "0ed9ef56568edde9848d367bf6e6bb9151dabc64451798fd248fc2d6d847133f",
+        "appServer": "ef971c126301a3c7176e53b948801f6fb48b866309af12fdf10dedec38b7985f",
+        "sessionDisk": "4023a7af9f032762db6243f203b2363c76b181fa32eca711dca0bb61130d26b8"
+      },
+      "scanouts": {
+        "00-server-cursor.png": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+        "01-server-pointer.png": "386e107e4fa1196902e576a60f73a8c0c1bec979a79c69f912c54169f5dc0d48"
+      }
+    },
+    {
+      "case": "opensbi-smp2-imacsu-session",
+      "uartSha256": "631cc47d8110453022e894a4db658785dacbfa8eb452b9bd045e260f4f1177cb",
+      "uart": [
+        "[CaribeBootX] HFS+ native boot via virtio-blk",
+        "[XNU-CaribeOS] riscv32_kernel_entry",
+        "[linux-exec] execve path=/bin/appserver transactional commit pid=3 generation=1 old-pmap=0x90415d40 new-pmap=0x90415c80 type=EXEC bias=0x00000000 entry=0x00011612 sp=0x7ffefe60 PASS",
+        "Directory '/system/fonts/' scanned 3 fonts found",
+        "[AppServer] title and tool glyphs ready",
+        "[AppServer] native request port 65 ready",
+        "[syllable-session] client=4 server=3 typed settings and registration rejection PASS",
+        "SESSION_STATUS=0",
+        "[AppServer] request port closed",
+        "SERVER_REAP=0",
+        "[process-gate-11] Bash exited status=0 and PID1 reaped PID2 PASS",
+        "[smp-gate-f] dual-processor kernel scheduler and RV32A locks PASS"
+      ],
+      "reloadCountAfterStartup": 1,
+      "artifacts": {
+        "xnu": "2f6df12958747994e625dd648bd24b013fae2e400025bf59f5eedcd2321e9304",
+        "cbx": "b8d7cca7bc52c172947bee825f235f0438959db4a53bb2dc30021e2ccf0908ea",
+        "initrd": "de2a45a0678210e573a408ba302864b29f5c9e604a13bde2637303026d04f3ac",
+        "syllableComponent": "d3883eed28c884365b0cf25ace1cbd97da3b5439003f094c124b716e28bd5bf7",
+        "syllableLibrary": "995e26c6f3f1563d404099c7751820175dde3a6f089be7ec2eb52c7e077edc87",
+        "sessionManager": "e656b7fd32c8adc9791ca5dbac70ecf068650ca3f85435c264947cb9cbad4f04",
+        "privateVmProbe": "b5e7a9da07e253bffb237c01c6fe9b68a86b3aa5f52d7fc2a3e0dbe5c2b11938",
+        "sessionProbe": "0ed9ef56568edde9848d367bf6e6bb9151dabc64451798fd248fc2d6d847133f",
+        "appServer": "ef971c126301a3c7176e53b948801f6fb48b866309af12fdf10dedec38b7985f",
+        "sessionDisk": "4023a7af9f032762db6243f203b2363c76b181fa32eca711dca0bb61130d26b8"
+      },
+      "scanouts": {
+        "00-server-cursor.png": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+        "01-server-pointer.png": "386e107e4fa1196902e576a60f73a8c0c1bec979a79c69f912c54169f5dc0d48"
+      }
+    },
+    {
+      "case": "securesbi-smp2-imacsu-session",
+      "uartSha256": "ab2958e6893ad4cf11c38153973f3781ea8133924c6a10aa740aae448988fd7d",
+      "uart": [
+        "[CaribeBootX] HFS+ native boot via virtio-blk",
+        "[XNU-CaribeOS] riscv32_kernel_entry",
+        "[linux-exec] execve path=/bin/appserver transactional commit pid=3 generation=1 old-pmap=0x90415d40 new-pmap=0x90415c80 type=EXEC bias=0x00000000 entry=0x00011612 sp=0x7ffefe60 PASS",
+        "Directory '/system/fonts/' scanned 3 fonts found",
+        "[AppServer] title and tool glyphs ready",
+        "[AppServer] native request port 65 ready",
+        "[syllable-session] client=4 server=3 typed settings and registration rejection PASS",
+        "SESSION_STATUS=0",
+        "[AppServer] request port closed",
+        "SERVER_REAP=0",
+        "[process-gate-11] Bash exited status=0 and PID1 reaped PID2 PASS",
+        "[smp-gate-f] dual-processor kernel scheduler and RV32A locks PASS"
+      ],
+      "reloadCountAfterStartup": 1,
+      "artifacts": {
+        "xnu": "2f6df12958747994e625dd648bd24b013fae2e400025bf59f5eedcd2321e9304",
+        "cbx": "b8d7cca7bc52c172947bee825f235f0438959db4a53bb2dc30021e2ccf0908ea",
+        "initrd": "de2a45a0678210e573a408ba302864b29f5c9e604a13bde2637303026d04f3ac",
+        "syllableComponent": "d3883eed28c884365b0cf25ace1cbd97da3b5439003f094c124b716e28bd5bf7",
+        "syllableLibrary": "995e26c6f3f1563d404099c7751820175dde3a6f089be7ec2eb52c7e077edc87",
+        "sessionManager": "e656b7fd32c8adc9791ca5dbac70ecf068650ca3f85435c264947cb9cbad4f04",
+        "privateVmProbe": "b5e7a9da07e253bffb237c01c6fe9b68a86b3aa5f52d7fc2a3e0dbe5c2b11938",
+        "sessionProbe": "0ed9ef56568edde9848d367bf6e6bb9151dabc64451798fd248fc2d6d847133f",
+        "appServer": "ef971c126301a3c7176e53b948801f6fb48b866309af12fdf10dedec38b7985f",
+        "sessionDisk": "4023a7af9f032762db6243f203b2363c76b181fa32eca711dca0bb61130d26b8"
+      },
+      "scanouts": {
+        "00-server-cursor.png": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+        "01-server-pointer.png": "386e107e4fa1196902e576a60f73a8c0c1bec979a79c69f912c54169f5dc0d48"
+      }
+    }
+  ],
+  "originalServerExecuted": true,
+  "desktopRunning": false
+}

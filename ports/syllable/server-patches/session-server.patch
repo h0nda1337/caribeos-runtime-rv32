@@ -1,0 +1,137 @@
+--- a/server.cpp
++++ b/server.cpp
+@@ -93,54 +93,6 @@
+ {
+-	int nPlugin;
+-	op_create_decorator *pfCreate = NULL;
+-	op_unload_decorator *pfUnload = NULL;
+-	
+-	nPlugin = load_library( cPath.c_str(), 0 );
+-	if( nPlugin < 0 )
+-	{
+-		dbprintf( "Error: Failed to load window decorator %s\n", cPath.c_str() );
+-		return ( -1 );
+-	}
+-	op_get_decorator_version *pfGetVersion;
+-
+-	int nError;
+-
+-	nError = get_symbol_address( nPlugin, "get_api_version", -1, ( void ** )&pfGetVersion );
+-	if( nError < 0 )
+-	{
+-		dbprintf( "Error: window decorator '%s' does not export get_api_version()\n", cPath.c_str() );
+-		unload_library( nPlugin );
+-		return ( -1 );
+-	}
+-	int nVersion = pfGetVersion();
+-
+-	if( nVersion != WNDDECORATOR_APIVERSION )
+-	{
+-		if( nVersion < WNDDECORATOR_APIVERSION )
+-		{
+-			dbprintf( "Error: window decorator '%s' too old. VER=%d, CUR VER=%d\n", cPath.c_str(), nVersion, WNDDECORATOR_APIVERSION );
+-		}
+-		else
+-		{
+-			dbprintf( "Error: window decorator '%s' too new. VER=%d, CUR VER=%d\n", cPath.c_str(), nVersion, WNDDECORATOR_APIVERSION );
+-		}
+-		unload_library( nPlugin );
+-		return ( -1 );
+-	}
+-
+-	nError = get_symbol_address( nPlugin, "create_decorator", -1, ( void ** )&pfCreate );
+-	if( nError < 0 )
+-	{
+-		dbprintf( "Error: window decorator '%s' does not export create_decorator()\n", cPath.c_str() );
+-		unload_library( nPlugin );
+-		return ( -1 );
+-	}
+-	*ppfCreate = pfCreate;
+-	
+-	nError = get_symbol_address( nPlugin, "unload_decorator", -1, ( void** )&pfUnload );
+-	if( nError < 0 ) {
+-		pfUnload = NULL;
+-	}
+-	*ppfUnload = pfUnload;
+-	return ( nPlugin );
++	// Static RV32 sessions use the original built-in DefaultDecorator.
++	(void)cPath; (void)ppfCreate; (void)ppfUnload;
++	errno = ENOTSUP;
++	return -1;
+ }
+@@ -156,23 +108,5 @@
+ {
+-	op_create_decorator *pfCreate = NULL;
+-	op_unload_decorator *pfUnload = NULL;
+-	int nLib;
+-
+-	nLib = LoadDecorator( cPath, &pfCreate, &pfUnload );
+-	if( nLib >= 0 )
+-	{
+-		m_pfDecoratorCreator = pfCreate;
+-		int nOldPlugin = m_hCurrentDecorator;
+-
+-		m_hCurrentDecorator = nLib;
+-		SrvApplication::ReplaceDecorators();
+-		if( m_pfDecoratorUnload != NULL ) m_pfDecoratorUnload();
+-		unload_library( nOldPlugin );
+-		m_pfDecoratorUnload = pfUnload;
+-		return ( 0 );
+-	}
+-	else
+-	{
+-		return ( -1 );
+-	}
++	if( cPath.empty() || cPath == "builtin:DefaultDecorator" ) return 0;
++	errno = ENOTSUP;
++	return -1;
+ }
+@@ -227,3 +161,3 @@
+ 
+-	m_hCurrentDecorator = LoadDecorator( AppserverConfig::GetInstance()->GetWindowDecoratorPath(  ).c_str(  ), &m_pfDecoratorCreator, &m_pfDecoratorUnload );
++	m_hCurrentDecorator = -1; // CreateWindowDecorator constructs the built-in implementation.
+ }
+@@ -713,10 +647,10 @@
+ 		{
+-			g_cLayerGate.Close();
+-			int* pnAction = new int;
+-			*pnAction = 0;
+-			pcReq->FindInt( "action", pnAction );
+-			thread_id hCloseThread = spawn_thread( "close_thread", (void*)AppServer::CloseWindows, 0, 0, pnAction );
+-
+-			resume_thread( hCloseThread );
+-			g_cLayerGate.Open();
++			int action = 0;
++			pcReq->FindInt( "action", &action );
++			if( action ) {
++				// Power transitions need a privileged system service, not a public GUI port.
++				Message reply; reply.AddInt32( "error", EPERM ); pcReq->SendReply( &reply ); break;
++			}
++			thread_id thread = spawn_thread( "close_thread", (void*)AppServer::CloseWindows, 0, 0, NULL );
++			if( thread >= 0 ) resume_thread( thread );
+ 			break;
+@@ -882,3 +816,3 @@
+ 	}
+-	// FontServer scans the immutable boot font tree on startup. There is no node watch.
++	dbprintf( "[AppServer] native request port %d ready\n", m_hRequestPort );
+ 
+@@ -888,4 +822,5 @@
+ 
+-		size_t received = 0;
+-		if( caribe_get_message( m_hRequestPort, &nCode, pBuffer, CARIBE_IPC_MAX_PAYLOAD, 1000000, &received ) < 0 )
++		InputNode::PollNativeInput();
++		size_t received = 0;
++		if( caribe_get_message( m_hRequestPort, &nCode, pBuffer, CARIBE_IPC_MAX_PAYLOAD, 10000, &received ) < 0 )
+ 		{
+@@ -1057,3 +992,3 @@
+ {
+-	int* pnAction = (int*)pData;
++	(void)pData;
+ 	
+@@ -1103,6 +1038,2 @@
+ 
+-	g_pcDispDrv->LockBitmap( g_pcScreenBitmap, NULL, IRect(), IRect() );
+-	if( *pnAction == 1 ) { apm_poweroff(); for(;;) { snooze( 10000 ); } } 
+-	else if( *pnAction == 2 ) { reboot(); for(;;) { snooze( 10000 );} }
+-	g_pcDispDrv->UnlockBitmap( g_pcScreenBitmap, NULL, IRect(), IRect() );
+ 

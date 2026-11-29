@@ -1,0 +1,32 @@
+--- a/server.cpp
++++ b/server.cpp
+@@ -262,3 +262,3 @@
+ 		{
+-			reboot();
++			dbprintf( "AppServer: privileged reboot not permitted\n" );
+ 			return;
+@@ -841,13 +841,3 @@
+ 		{
+-			if( AppserverConfig::GetInstance()->IsDirty(  ) )
+-			{
+-				static bigtime_t nLastSaved = 0;
+-				bigtime_t nCurTime = get_system_time();
+-
+-				if( nCurTime > nLastSaved + 1000000 )
+-				{
+-					AppserverConfig::GetInstance()->SaveConfig(  );
+-					nLastSaved = nCurTime;
+-				}
+-			}
++			// Runtime settings are volatile on the read-only boot volume.
+ 			switch ( nCode )
+@@ -884,3 +874,8 @@
+ 
+-						DispatchMessage( &cReq );
++						// The current port ABI carries no authenticated sender identity.
++						// Do not launch a SrvApplication worker based on a self-reported PID.
++						if( nCode == DR_CREATE_APP ) {
++							Message reply; reply.AddInt32( "app_cmd_port", -1 ); reply.AddInt32( "error", ENOTSUP );
++							cReq.SendReply( &reply );
++						} else DispatchMessage( &cReq );
+ 					}

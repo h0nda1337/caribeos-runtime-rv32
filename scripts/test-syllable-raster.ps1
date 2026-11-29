@@ -1,7 +1,7 @@
 # Copyright (c) 2026 h0nda1337
 # SPDX-License-Identifier: BSD-2-Clause
 param([ValidateSet(1,2)][int]$Smp = 1, [string]$Bios = 'default', [string]$PythonPath = '',
-      [ValidateSet('raster','display')][string]$Profile = 'raster')
+      [ValidateSet('raster','display','session')][string]$Profile = 'raster')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $ws = Split-Path -Parent (Split-Path -Parent $root)
@@ -19,7 +19,8 @@ Push-Location $root
 try {
     try { $owned = $lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $owned = $true }
     if (-not $owned) { throw 'Another graphics test is active.' }
-    & $PythonPath scripts/audit-syllable-server-compile.py "--check-$Profile"
+    $compilerMode = if ($Profile -eq 'session') { '--native-session' } else { "--check-$Profile" }
+    & $PythonPath scripts/audit-syllable-server-compile.py $compilerMode
     if ($LASTEXITCODE) { throw 'RV32 raster compiler gate failed.' }
     & make "build/initrd-$Profile.img" "PYTHON=$($PythonPath.Replace('\','/'))"
     if ($LASTEXITCODE) { throw 'Isolated raster initrd build failed.' }
