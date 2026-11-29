@@ -7,6 +7,9 @@
 #include "swindow.h"
 #include "sfont.h"
 #include "caribe_font_wire.h"
+#ifdef CARIBE_SYLLABLE_LABEL
+#include "caribe_label_wire.h"
+#endif
 #include <cerrno>
 #include <cstddef>
 #include <memory>
@@ -46,8 +49,12 @@ bool view_request(SrvWindow &win, uint32 code, const void *wire, size_t size, co
         const char *name=nullptr; void *cookie=nullptr;
         int32 flags, hidden; unsigned children=0;
         for (Layer *c=root->GetBottomChild(); c; c=c->GetHigherSibling()) ++children;
+        int allowed_flags = WID_WILL_DRAW|WID_CLEAR_BACKGROUND;
+#ifdef CARIBE_SYLLABLE_LABEL
+        allowed_flags |= WID_FULL_UPDATE_ON_RESIZE;
+#endif
         if (!own || children>=16 || req.FindInt32("parent_view",&handle) || handle!=top ||
-            req.FindInt32("flags",&flags) || (flags & ~(WID_WILL_DRAW|WID_CLEAR_BACKGROUND)) ||
+            req.FindInt32("flags",&flags) || (flags & ~allowed_flags) ||
             req.FindRect("frame",&frame) || !bounded(frame,0,0,bounds.right,bounds.bottom) ||
             req.FindString("name",&name) || !*name || strlen(name)>63 ||
             !caribe_width::utf8(reinterpret_cast<const uint8_t*>(name),strlen(name)) ||
@@ -123,6 +130,20 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
             if (font <= 0 || !win.GetApp()->GetFont(font)) return false;
             break;
         }
+#ifdef CARIBE_SYLLABLE_LABEL
+        case DRC_DRAW_TEXT: {
+            static_assert(offsetof(GRndDrawText_s,cPos)==12 && offsetof(GRndDrawText_s,nFlags)==28 &&
+                          offsetof(GRndDrawText_s,nLength)==32 && offsetof(GRndDrawText_s,zString)==caribe_label::payload &&
+                          sizeof(GRndDrawText_s)==40);
+            if (!visible || !caribe_label::text(p,cmd.nSize)) return false;
+            float r[4]; memcpy(r,p+offsetof(GRndDrawText_s,cPos),sizeof(r));
+            if (!bounded(Rect(r[0],r[1],r[2],r[3]),0,0,view->GetBounds().right,view->GetBounds().bottom)) return false;
+            break;
+        }
+        case DRC_INVALIDATE_VIEW:
+            if (cmd.nSize!=sizeof(GRndInvalidateView_s) || p[sizeof(cmd)]!=0 || updating || view==root) return false;
+            break;
+#endif
 #ifdef CARIBE_SYLLABLE_WIDGET
         case DRC_SET_COLOR32: {
             int pen;

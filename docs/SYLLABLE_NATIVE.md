@@ -5,6 +5,9 @@ Dock and FileBrowser running on XNU RV32IMACSU. **Neither Wayland nor X11 is
 a dependency.** The current decorated-window component is not the complete
 desktop and does not satisfy that goal.
 
+Current runnable milestone: [native About window and FileBrowser link status](SYLLABLE_ABOUT.md).
+The foundation and earlier component milestones below are historical.
+
 ## Native Ports Foundation
 
 `/dev/caribe-ipc` routes a fixed 128-byte versioned ioctl into XNU. It provides

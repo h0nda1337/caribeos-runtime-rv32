@@ -35,8 +35,5 @@ implement Syllable's display-priority scheduling. Bitmap windows, arbitrary
 nested widgets, client text drawing, Desktop, Dock and FileBrowser are not
 provided by this profile. The upstream patches retain their original terms.
 
-The next stock control to test is `os::StringView`: its original `Paint`
-uses `DrawText`, not `DrawString`, and `SetString` requests invalidation.
-That gate must compare the glyphs before and after a label change and prove
-that the server originated the second paint. The title drawn by the window
-decorator is not evidence of working client text.
+The subsequent [About window milestone](SYLLABLE_ABOUT.md) exercises the
+stock `os::StringView` client text, invalidation and title-bar close.

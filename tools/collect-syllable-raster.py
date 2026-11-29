@@ -116,7 +116,19 @@ def collect(profile="raster"):
     print("PASS: 25 compiled units; three QMP captures, UART and baseline records verified")
 
 
-def verified_workers(lines, server_pid, application=False, metrics=None, window=False, widget=None):
+def about_receipts(lines,server_pid,about):
+    pid,tid=str(about["client"]),str(about["worker"])
+    require(pid!=server_pid and tid not in (pid,server_pid,"0") and about["machine"]=="riscv32" and
+            about["epochs"]==[0,1,2] and about["decorationClose"] is True, "wrong About identity or state")
+    expected=[f"[syllable-label] client={pid} server={server_pid} worker={tid} machine=riscv32",
+              *(f"[syllable-label] paint={tid} epoch={n}" for n in range(3)),
+              "[syllable-label] decoration-close=1 detached=1 joined=1 PASS","LABEL_STATUS=0"]
+    require([l for l in lines if l.startswith(("[syllable-label]", "LABEL_STATUS="))]==expected,
+            "missing or unordered About events")
+    return expected
+
+
+def verified_workers(lines, server_pid, application=False, metrics=None, window=False, widget=None, about=None):
     lines = [line.removeprefix("bash-5.3$ ") for line in lines]
     pattern = re.compile(r"\[syllable-peer\] client=([1-9]\d*) server=([1-9]\d*) channel=([1-9]\d*) qualifiers=0 close=(quit|abandon) PASS")
     clients = [m for line in lines if (m := pattern.fullmatch(line))]
@@ -174,6 +186,11 @@ def verified_workers(lines, server_pid, application=False, metrics=None, window=
                             "missing or unordered widget repaint/input/close")
                     expected.append(f"[AppServer] joined app worker owner={m[1]}")
                     app_lines.extend(callbacks)
+    if about is not None:
+        join=f"[AppServer] joined app worker owner={about['client']}"
+        require(widget is not None and join not in expected, "About reused a client identity")
+        app_lines.extend(about_receipts(lines,server_pid,about))
+        expected.append(join)
     require([line for line in lines if line.startswith("[AppServer] joined app worker ")] == expected and
             [line for line in lines if line.startswith("PEER_STATUS=")] == ["PEER_STATUS=0"] * 2,
             "missing/duplicated worker join or client exit")
@@ -181,7 +198,8 @@ def verified_workers(lines, server_pid, application=False, metrics=None, window=
 
 
 def collect_session(profile="session"):
-    widget = profile == "widget"
+    label = profile == "label"
+    widget = label or profile == "widget"
     window = widget or profile == "window"
     typography = profile == "type" or window
     app = profile == "app" or typography
@@ -222,6 +240,8 @@ def collect_session(profile="session"):
             images.extend(src / (p+".png") for p in ("02-native-window","03-window-closed","04-window-abandoned"))
         if widget:
             images.extend(src / (p+".png") for p in ("05-widget-paint","06-widget-click","07-widget-closed"))
+        if label:
+            images.extend(src / (p+".png") for p in ("08-about-version","09-about-cpu","10-about-restored","11-about-closed"))
         for im in images:
             require(digest(im) == report["screenshots"][im.name], "changed capture")
             files.append((im, case + "-" + im.name))
@@ -236,9 +256,14 @@ def collect_session(profile="session"):
                 with Image.open(images[5]) as painted, Image.open(images[6]) as clicked, Image.open(images[7]) as closed:
                     graphics["validate_server_window"](before,painted,closed)
                     graphics["validate_server_window"](before,clicked,closed,(92,219,161))
+            if label:
+                with Image.open(images[8]) as version, Image.open(images[9]) as cpu, Image.open(images[10]) as again, Image.open(images[11]) as closed:
+                    widths=graphics["validate_about"](before,version,cpu,again,closed)
+                    require(widths==report["originalAppServer"]["about"]["inkWidths"],"changed About glyph extents")
         kernel_dir = ROOT.parent.parent / "xnu-2050.48.11/BUILD/obj/RELEASE_RISCV32/osfmk/RELEASE"
         kernel = kernel_dir / ("xnu-caribeos-rv32-ipc-peer.elf" if peer else "xnu-caribeos-rv32-full-stage0.elf")
-        for key, expected in (("appServer", stage / "appserver.elf"), (profile+"Probe", stage / f"syllable-{profile}-probe.elf"),
+        exe="syllable-about.elf" if label else f"syllable-{profile}-probe.elf"
+        for key, expected in (("appServer", stage / "appserver.elf"), (profile+"Probe", stage / exe),
                               ("initrd", BUILD / f"initrd-{profile}.img"), ("cbx", BUILD / "caribe_rv32.elf"), ("xnu", kernel)):
             require(digest(expected) == report["artifactSha256"][key], "stale guest input " + key)
         if typography:
@@ -264,6 +289,12 @@ def collect_session(profile="session"):
             client = entry["widgetClient"]
             require(client["elfSha256"]==report["artifactSha256"]["widgetProbe"] and
                     client["sourceSha256"]==digest(ROOT / "userland/syllable_widget_probe.cpp"), "stale widget probe")
+        if label:
+            client=entry["about"]
+            require(client["elfSha256"]==report["artifactSha256"]["labelProbe"] and
+                    client["sourceSha256"]==digest(ROOT / "userland/syllable_about.cpp") and
+                    client["stringView"]["normalizedSha256"]==digest(stage / "stringview.cpp") and
+                    client["stringView"]["objectSha256"]==digest(stage / "stringview.o"), "changed StringView or About inputs")
         lines = (src / "serial.txt").read_bytes().decode(errors="replace").splitlines()
         markers = ["[CaribeBootX] HFS+ native boot via virtio-blk", "[XNU-CaribeOS] riscv32_kernel_entry",
                    "[linux-exec] execve path=/bin/appserver transactional commit", "Directory '/system/fonts/' scanned 3 fonts found",
@@ -282,9 +313,10 @@ def collect_session(profile="session"):
         live = lines[lines.index(excerpt[5])+1:lines.index(closed)]
         if peer:
             pid = re.search(r"\bpid=(\d+)\b", excerpt[2])
-            require(pid and report["originalAppServer"]["workersJoined"] == 2 + int(app) + int(typography) + 2*int(window) + int(widget), "missing live server")
+            require(pid and report["originalAppServer"]["workersJoined"] == 2 + int(app) + int(typography) + 2*int(window) + int(widget)+int(label), "missing live server")
             excerpt[6:6] = verified_workers(live, pid[1], app, report["originalAppServer"]["nativeViewFont"] if typography else None,
-                                            window, report["originalAppServer"]["widgetCallbacks"] if widget else None)
+                                            window, report["originalAppServer"]["widgetCallbacks"] if widget else None,
+                                            report["originalAppServer"]["about"] if label else None)
             if app:
                 early = lines[:lines.index(excerpt[2])]
                 rollback = "[syllable-app] absent server: construction rolled back PASS"
@@ -307,9 +339,9 @@ def collect_session(profile="session"):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=("raster", "display", "session", "peer", "app", "type", "window", "widget"), default="raster")
+    parser.add_argument("--profile", choices=("raster", "display", "session", "peer", "app", "type", "window", "widget", "label"), default="raster")
     profile = parser.parse_args().profile
-    if profile in ("session", "peer", "app", "type", "window", "widget"):
+    if profile in ("session", "peer", "app", "type", "window", "widget", "label"):
         collect_session(profile)
     else:
         collect(profile)

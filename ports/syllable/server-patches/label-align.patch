@@ -1,0 +1,15 @@
+--- a/window.cpp
++++ b/window.cpp
+@@ -1064,4 +1064,6 @@
+ 	if( nSize <= RENDER_BUFFER_SIZE )
+ 	{
++		// Native render commands contain RV32 words even after variable-length text.
++		nSize = (nSize + 3U) & ~3U;
+ 		if( m->m_nRndBufSize + nSize > RENDER_BUFFER_SIZE )
+ 		{
+@@ -1070,4 +1072,5 @@
+ 		pObj = ( void * )&m->m_psRenderPkt->aBuffer[m->m_nRndBufSize];
+ 
++		memset(pObj,0,nSize);
+ 		GRndHeader_s *psHdr = ( GRndHeader_s * ) pObj;
+ 

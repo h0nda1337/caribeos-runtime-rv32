@@ -128,6 +128,27 @@ def link_window_client(out, win_sources, app_objects, cxx_cmd, client_libs, orig
     return window_objects
 
 
+def link_about(out, upstream_path, original, compile_unit, command, libs, env, nm):
+    src, obj = out / "stringview.cpp", out / "stringview.o"
+    upstream = original(upstream_path, src)
+    built = compile_unit([*command,"-c",str(src),"-o",str(obj)])
+    (out / "stringview-compile.txt").write_bytes(built.stdout)
+    built.check_returncode()
+    client, exe = ROOT / "userland/syllable_about.cpp", out / "syllable-about.elf"
+    with (out / "about-link.txt").open("wb") as log:
+        subprocess.run([*command,str(client),str(obj),*libs,"-o",str(exe)],cwd=ROOT,env=env,
+                       stdout=log,stderr=subprocess.STDOUT,check=True)
+    required = ("os::StringView::Paint(", "os::StringView::SetString(", "os::View::DrawText(",
+                "os::View::Invalidate(bool)", "os::Window::Show(bool)", "os::Application::Run()")
+    symbols = subprocess.check_output([nm,"-C",exe], text=True)
+    if any(" T "+s not in symbols for s in required) or subprocess.check_output([nm,"-u",exe]).strip():
+        raise RuntimeError("incomplete About application")
+    return {"elfSha256":hashlib.sha256(exe.read_bytes()).hexdigest(),
+            "sourceSha256":hashlib.sha256(client.read_bytes()).hexdigest(), "symbolsChecked":required,
+            "stringView":{"path":upstream_path,"normalizedSha256":hashlib.sha256(upstream).hexdigest(),
+                          "objectSha256":hashlib.sha256(obj.read_bytes()).hexdigest()}}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--retain-evidence", action="store_true", help="Retain truthful partial compiler proof, never server runtime success")
@@ -142,7 +163,13 @@ def main():
     parser.add_argument("--type-session", action="store_true", help="Build the native View/Font metrics runtime gate")
     parser.add_argument("--window-session", action="store_true", help="Build the visible SrvWindow protocol session")
     parser.add_argument("--widget-session", action="store_true", help="Build the original Window looper and child View runtime")
+    parser.add_argument("--label-session", action="store_true", help="Run the stock StringView in the About application")
+    parser.add_argument("--filebrowser-frontier", action="store_true", help="Compile the four original FileBrowser units, no installation or boot claim")
     args = parser.parse_args()
+    if args.filebrowser_frontier and any(v for k,v in vars(args).items() if k!="filebrowser_frontier"):
+        parser.error("FileBrowser compilation must use its own profile")
+    args.label_session |= args.filebrowser_frontier
+    args.widget_session |= args.label_session
     args.window_session |= args.widget_session
     args.type_session |= args.window_session
     args.window_client |= args.type_session
@@ -158,6 +185,10 @@ def main():
         OUT = ROOT / ("build/syllable-server-window" if args.window_session else "build/syllable-server-type")
     if args.widget_session:
         OUT = ROOT / "build/syllable-server-widget"
+    if args.label_session:
+        OUT = ROOT / "build/syllable-server-label"
+    if args.filebrowser_frontier:
+        OUT = ROOT / "build/syllable-filebrowser-frontier"
     if args.check_display and args.retain_evidence:
         parser.error("display evidence is retained separately from the historical compilation audits")
     helpers = client_helpers()
@@ -170,7 +201,11 @@ def main():
     win_prefix = "system/sys/appserver/libsyllable/gui/"
     win_sources = [win_prefix + n for n in ("menu.cpp", "scrollbar.cpp", "stdbitmaps.cpp", "desktop.cpp", "stdbitmaps.h", "pixmaps/submenu.hex")] if args.window_client else []
     font_src = win_prefix + "font.cpp"
-    raw = subprocess.check_output(["git", "-C", str(REPO), "ls-tree", "-rz", REV, "system/sys/include", PREFIX, client_bitmap, *entry_support, *app_sources, *win_sources, font_src, keyboard_src])
+    label_sources = [win_prefix + "stringview.cpp"] if args.label_session else []
+    if args.filebrowser_frontier:
+        from syllable_filebrowser import PREFIX as fb_prefix, LIB, PROVIDERS, compile_frontier
+        label_sources.extend([fb_prefix, *(LIB+p for p in PROVIDERS)])
+    raw = subprocess.check_output(["git", "-C", str(REPO), "ls-tree", "-rz", REV, "system/sys/include", PREFIX, client_bitmap, *entry_support, *app_sources, *win_sources, *label_sources, font_src, keyboard_src])
     objects = {}
     for entry in raw.split(b"\0"):
         if entry:
@@ -247,6 +282,8 @@ def main():
              *["-I" + str(path) for path in includes]]
     if args.widget_session:
         flags.append("-DCARIBE_SYLLABLE_WIDGET")
+    if args.label_session:
+        flags.append("-DCARIBE_SYLLABLE_LABEL")
     def compile_unit(command):
         for attempt in range(16):
             result = subprocess.run(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -264,10 +301,13 @@ def main():
                 break
         return result
 
+    filebrowser_status=1
     rows = []
     for unit in units:
         source = OUT / (unit + ".cpp")
         data = original(PREFIX + unit + ".cpp", source)
+        if args.label_session and unit=="toplayer":
+            session_patch("cursor","label")
         patch = None
         if args.native_raster and unit == "ddriver":
             patch = ROOT / "ports/syllable/server-patches/ddriver-raster-rv32.patch"
@@ -490,6 +530,8 @@ def main():
                                             raise RuntimeError("unverified widget client input: " + unit)
                                         shutil.copyfile(base, src)
                                     session_patch(unit,"widget")
+                                    if unit=="window" and args.label_session:
+                                        session_patch("align","label")
                                     obj = OUT / ("widget-" + unit + ".o")
                                     headers = ["-include", "build/syllable-looper-runtime/include/util/looper.h"] if unit=="looper" else []
                                     built = compile_unit([*cxx_cmd, *headers, "-c", str(src), "-o", str(obj)])
@@ -498,9 +540,11 @@ def main():
                                     replaced[unit] = str(obj)
                                 src = ROOT / "userland/syllable_widget_probe.cpp"
                                 exe = OUT / "syllable-widget-probe.elf"
-                                objects = [replaced.get(Path(p).stem,str(p)) for p in [*app_objects,*win_objs]]
+                                gui_objects = [*(replaced.get(Path(p).stem,str(p)) for p in [*app_objects,*win_objs]),
+                                               replaced["looper"]]
+                                widget_libs = [*gui_objects,*client_libs]
                                 with (OUT / "widget-link.txt").open("wb") as log:
-                                    subprocess.run([*cxx_cmd,str(src),*objects,replaced["looper"],*client_libs,"-o",str(exe)],
+                                    subprocess.run([*cxx_cmd,str(src),*widget_libs,"-o",str(exe)],
                                                    cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,check=True)
                                 syms = subprocess.check_output([nm,"-C",str(exe)], text=True)
                                 required = ("os::Window::Show(bool)", "os::Window::DispatchMessage(", "os::View::_Attached(", "os::Looper::_Loop()")
@@ -508,6 +552,12 @@ def main():
                                     raise RuntimeError("incomplete widget client")
                                 record["widgetClient"] = {"elfSha256":hashlib.sha256(exe.read_bytes()).hexdigest(),
                                     "sourceSha256":hashlib.sha256(src.read_bytes()).hexdigest(), "symbolsChecked":required}
+                                if args.label_session:
+                                    record["about"] = link_about(OUT,label_sources[0],original,compile_unit,cxx_cmd,
+                                        widget_libs,env,nm)
+                                    if args.filebrowser_frontier:
+                                        filebrowser_status=compile_frontier(OUT/"filebrowser",original,objects,REV,cxx_cmd,
+                                            compile_unit,nm,[OUT/"stringview.o",*gui_objects],client_libs,env,ROOT)
                 record["result"] = "NATIVE_LINKED_NOT_RUN" if record["linked"] else "NATIVE_LINK_FAILED"
                 entry = next(r for r in rows if r["unit"] == "server")
                 summary = {"upstreamRevision": REV, "result": record["result"], "runtimeVerified": False,
@@ -524,6 +574,8 @@ def main():
                         summary["windowClient"] = record["windowClient"]
                     if args.widget_session:
                         summary["widgetClient"] = record["widgetClient"]
+                    if args.label_session:
+                        summary["about"] = record["about"]
                     if args.application_session:
                         summary["applicationClient"] = record["applicationClient"]
                     summary["keyboardSource"] = next(s for s in sources if s["path"] == keyboard_src)
@@ -547,6 +599,8 @@ def main():
             record["probe"] = {"sha256": hashlib.sha256(probe.read_bytes()).hexdigest(), "command": command,
                                "scope": "linked scalar raster test executable; not the server executable"}
     (OUT / "audit.json").write_text(json.dumps(record, indent=2) + "\n")
+    if args.filebrowser_frontier:
+        return filebrowser_status
     if args.retain_evidence:
         evidence = ROOT / "docs/evidence" / ("syllable-server-raster-20261128" if args.native_raster else "syllable-server-frontier-20261025")
         evidence.mkdir(parents=True, exist_ok=True)

@@ -19,6 +19,9 @@ WORKSPACE = ROOT.parent.parent
 IMACSU_CPU = "rv32,f=false,d=false,h=false,zfa=false"
 RUN_RESULT_PATH = None
 
+class PreviewClosed(Exception):
+    """The user closed the live emulator, not a passed automated gate."""
+
 def qmp_capture_path(case, label):
     if Path(label).name != label or not re.fullmatch(r"[A-Za-z0-9_-]+", label):
         raise ValueError("unsafe QMP capture label")
@@ -62,6 +65,41 @@ def validate_server_window(before, opened, closed, accent=(235,190,72)):
         raise RuntimeError("window changed unrelated pixels")
 
 
+def validate_about(before, version, cpu, version_again, closed):
+    frames = (before,version,cpu,version_again,closed)
+    if any(im.size!=(800,600) for im in frames) or closed.tobytes()!=before.tobytes():
+        raise RuntimeError("About did not restore the full scanout")
+    rect=(144,128,492,290)
+    clients=[im.crop(rect) for im in frames[1:4]]
+    if clients[0].tobytes()!=clients[2].tobytes():
+        raise RuntimeError("SetString did not restore the original glyphs")
+    regs=((0,55,(24,87,101)),(55,93,(233,238,240)),(93,162,(248,250,247)))
+    widths=[]
+    for screen,client in zip(frames[1:4],clients):
+        exterior=screen.copy()
+        exterior.paste(before.crop((136,97,502,298)),(136,97))
+        if exterior.tobytes()!=before.tobytes() or len(screen.crop((144,105,492,128)).getcolors(10000))<5:
+            raise RuntimeError("invalid exterior or undecorated About window")
+        line_widths=[]
+        for y,end,bg in regs:
+            label=client.crop((0,y,348,end))
+            ink=ImageChops.difference(label,Image.new("RGB",label.size,bg)).getbbox()
+            if not ink or not (abs(ink[0]+ink[2]-348)<=8 and 8<=ink[3]-ink[1]<=45 and
+                               ink[1]>0 and ink[3]<end-y and len(label.getcolors(label.width*label.height))>=6):
+                raise RuntimeError(f"missing centered antialiased StringView glyphs in row {y}: {ink}")
+            line_widths.append(ink[2]-ink[0])
+        widths.append(line_widths)
+    if clients[0].crop((0,0,348,93)).tobytes()!=clients[1].crop((0,0,348,93)).tobytes() or not (
+        55<=widths[1][2]<widths[0][2]-40 and widths[0][2]<346):
+        raise RuntimeError("invalidated label retained old ink or changed sibling labels")
+    # Reviewed guest glyphs for the pinned Bitstream Vera and uname version.
+    hashes=[hashlib.sha256(im.tobytes()).hexdigest() for im in clients[:2]]
+    if hashes!=["e26325a1ff090ccadfd4dc20c3f150aecb783ea776e6bb816102fd5a85070593",
+                "a9e49f38623a63da06587f7dd70fc72a2e439b01bcf6ef0c6540fedb32d4ce9f"]:
+        raise RuntimeError("About label glyphs differ from the reviewed version or CPU rendering")
+    return widths
+
+
 def scanout_fnv(image):
     value = 2166136261
     data = image.convert("RGB").tobytes()
@@ -73,7 +111,7 @@ def scanout_fnv(image):
 
 def kernel_boot_args(args):
     flags = ["smp-start", "smp-gate-f"] if args.smp == 2 else []
-    if args.display_disk or any(getattr(args, p, None) for p in ("session_disk", "peer_disk", "app_disk", "type_disk", "window_disk", "widget_disk")):
+    if args.display_disk or any(getattr(args, p, None) for p in ("session_disk", "peer_disk", "app_disk", "type_disk", "window_disk", "widget_disk", "label_disk")):
         # This controller executable links the allocator-channel musl sysroot.
         flags += ["native-threads", "native-futex", "native-heap"]
     else:
@@ -452,12 +490,14 @@ def main():
     disks.add_argument("--type-disk", type=Path, help="Private HFS with the original View and native font service")
     disks.add_argument("--window-disk", type=Path, help="Private HFS with original SrvWindow and cross-process painting")
     disks.add_argument("--widget-disk", type=Path, help="Private HFS with original Window looper and child callbacks")
+    disks.add_argument("--label-disk", type=Path, help="Private HFS with the original StringView and native About app")
     parser.add_argument("--visible", action="store_true")
     parser.add_argument("--live", action="store_true", help="Open the real QEMU session; close its window to stop")
     parser.add_argument("--live-seconds", type=float, default=0,
                         help="Optional positive live-preview duration; zero waits for window close")
     args = parser.parse_args()
-    window_session = args.widget_disk or args.window_disk
+    widget_session = args.label_disk or args.widget_disk
+    window_session = widget_session or args.window_disk
     type_session = window_session or args.type_disk
     application_session = type_session or args.app_disk
     authenticated = application_session or args.peer_disk
@@ -470,6 +510,8 @@ def main():
         profile = "window"
     if args.widget_disk:
         profile = "widget"
+    if args.label_disk:
+        profile = "label"
     if private_disk and (private_disk.resolve() == (ROOT / "hfsplus.img").resolve() or
                              any(v is True for k, v in vars(args).items() if k.startswith(("native_", "syllable_"))) or args.freetype):
         parser.error("raster gate requires a private disk and the base graphics profile")
@@ -556,9 +598,14 @@ def main():
     artifacts = build_hashes(args.native_cxx, args.syllable_string, args.syllable_message, args.native_sync, args.freetype, args.native_threads)
     if private_disk:
         probe = ROOT / f"build/syllable-server-{profile}/syllable-{profile}-probe.elf"
+        if args.label_disk:
+            probe=probe.with_name("syllable-about.elf")
+            widget_probe=probe.with_name("syllable-widget-probe.elf")
+            verify_font_elf(widget_probe)
+            artifacts["widgetProbe"]=hashlib.sha256(widget_probe.read_bytes()).hexdigest()
         verify_font_elf(probe)
         artifacts[profile+"Probe"] = hashlib.sha256(probe.read_bytes()).hexdigest()
-        if args.widget_disk:
+        if widget_session:
             client = probe.parent / "syllable-window-probe.elf"
             verify_font_elf(client)
             artifacts["windowProbe"] = hashlib.sha256(client.read_bytes()).hexdigest()
@@ -818,6 +865,8 @@ def main():
             if guest_failure(text):
                 raise RuntimeError(f"guest regression: {out / 'serial.txt'}")
             if proc.poll() is not None:
+                if args.label_disk and args.live and proc.returncode==0:
+                    raise PreviewClosed()
                 raise RuntimeError(f"QEMU exited: {out / 'qemu.txt'}")
             return text
         def wait(marker, timeout=90, after=0):
@@ -859,6 +908,12 @@ def main():
             return {"type": "abs", "data": {"axis": axis_name, "value": pixel * 32767 // maximum}}
         def button(down):
             return {"type": "btn", "data": {"down": down, "button": "left"}}
+        def click_at(x,y,reset=True):
+            input_events(axis("x",x,799),axis("y",y,599))
+            input_events(button(True))
+            input_events(button(False))
+            if reset:
+                input_events(axis("x",0,799),axis("y",0,599))
         def key(code):
             input_events({"type": "key", "data": {"down": True, "key": {"type": "qcode", "data": code}}},
                          {"type": "key", "data": {"down": False, "key": {"type": "qcode", "data": code}}})
@@ -878,6 +933,29 @@ def main():
             qmp = Qmp(qmp_port)
             qmp.call("cont")
             wait("bash-5.3$ ")
+            if args.label_disk and args.live:
+                start=len(serial)
+                uart.sendall(b"/bin/appserver & srv=$!\n")
+                wait("[AppServer] native request port ",after=start)
+                uart.sendall(b"/bin/syllable-about --session; echo ABOUT_STATUS=$?\n")
+                wait_line(r"\[syllable-label\] paint=\d+ epoch=0",start,25)
+                print("About is open. Click the system detail to switch fields, or use the title-bar close control.",flush=True)
+                deadline=time.monotonic()+args.live_seconds if args.live_seconds else None
+                while proc.poll() is None and not re.search(r"(?m)^ABOUT_STATUS=\d+\r?$",pump()[start:]):
+                    if deadline and time.monotonic()>=deadline:
+                        click_at(150,116,False)
+                        wait_line(r"ABOUT_STATUS=(\d+)",start,10)
+                        break
+                    time.sleep(0.08)
+                if proc.poll() is not None:
+                    result_path.write_text(json.dumps({"result":"PREVIEW_CLOSED_BY_HOST"})+"\n")
+                    return
+                if wait_line(r"ABOUT_STATUS=(\d+)",start,2)[1]!="0":
+                    raise RuntimeError("About preview did not exit normally")
+                uart.sendall(b"kill -TERM $srv; wait $srv; echo SERVER_REAP=$?\n")
+                wait_line(r"SERVER_REAP=0",start,12)
+                result_path.write_text(json.dumps({"result":"PREVIEW_CLOSED","automatedMatrix":False})+"\n")
+                return
             if server_session:
                 start = len(serial)
                 if application_session:
@@ -957,7 +1035,7 @@ def main():
                         owners.add(ready[1])
                         closed = capture("04-window-abandoned" if abandon else "03-window-closed", minimum_colors=2)
                         validate_server_window(before,opened,closed)
-                if args.widget_disk:
+                if widget_session:
                     pos = len(serial)
                     uart.sendall(b"/bin/syllable-widget-probe; echo WIDGET_STATUS=$?\n")
                     ready = wait_line(r"(?:\[syllable-widget\] client=(\d+) server=(\d+) worker=(\d+) paint=(\d+) rollback=1 ready|WIDGET_STATUS=(\d+))",pos,25)
@@ -984,6 +1062,31 @@ def main():
                     validate_server_window(before,clicked,closed,(92,219,161))
                     widget_callbacks = {"client":int(ready[1]),"paintThread":int(ready[3]),"clickThread":int(ready[3]),
                                         "detached":1,"eventsRevoked":True}
+                if args.label_disk:
+                    pos=len(serial)
+                    uart.sendall(b"/bin/syllable-about --verify; echo LABEL_STATUS=$?\n")
+                    about=wait_line(r"(?:\[syllable-label\] client=(\d+) server=(\d+) worker=(\d+) machine=riscv32|LABEL_STATUS=(\d+))",pos,25)
+                    if about[4] or about[2]!=server_pid or about[1] in owners|{server_pid} or about[3] in (about[1],server_pid,"0"):
+                        raise RuntimeError("About failed to start: "+pump()[pos:][-1200:])
+                    labels=[]
+                    for epoch,name in enumerate(("08-about-version","09-about-cpu","10-about-restored")):
+                        if epoch:
+                            click_at(300,251)
+                        wait_line(r"\[syllable-label\] paint="+about[3]+" epoch="+str(epoch),pos,15)
+                        labels.append(capture(name,minimum_colors=10))
+                    click_at(150,116,False)
+                    status=wait_line(r"LABEL_STATUS=(\d+)",pos,15)
+                    segment=pump()[pos:]
+                    if (status[1]!="0" or "decoration-close=1 detached=1 joined=1 PASS" not in segment or
+                        "render not acknowledged" in segment or "Window::_Cleanup() failed" in segment):
+                        raise RuntimeError("About did not retire cleanly: "+segment[-1200:])
+                    wait_line(r"(?:bash-5\.3\$ )?\[AppServer\] joined app worker owner="+about[1],pos,8)
+                    owners.add(about[1])
+                    input_events(axis("x",0,799),axis("y",0,599))
+                    closed=capture("11-about-closed",minimum_colors=2)
+                    widths=validate_about(before,*labels,closed)
+                    about_ui={"client":int(about[1]),"worker":int(about[3]),"epochs":[0,1,2],
+                              "inkWidths":widths,"machine":"riscv32","decorationClose":True}
                 input_events(axis("x", 360, 799), axis("y", 270, 599))
                 after = capture("01-server-pointer", minimum_colors=2)
                 validate_server_pointer(before, after)
@@ -1361,7 +1464,8 @@ def main():
                                                **({"applicationRun": True, "callbacks": [1, 1, 1], "leftShift": True,
                                                    "singletonAfterQuit": False} if application_session else {}),
                                                **({"nativeViewFont": font_metrics, "windowDisplayed": bool(window_session)} if type_session else {}),
-                                               **({"widgetCallbacks":widget_callbacks} if args.widget_disk else {}),
+                                               **({"widgetCallbacks":widget_callbacks} if widget_session else {}),
+                                               **({"about":about_ui} if args.label_disk else {}),
                                                "titleGlyphs": True, "keyboardReload": True, "cursorPixelsCompared": 480000,
                                                "desktopRunning": False}} if server_session else {}),
                       **({"nativeDisplay": {"screenMode": "XRGB8888", "areaViews": 2, "presentedDamage": 3,
@@ -1470,6 +1574,8 @@ def main():
                       "screenshots": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in captures}}
             result_path.write_text(json.dumps(result, indent=2) + "\n")
             print(f"PASS graphics gates A-E: {out}", flush=True)
+        except PreviewClosed:
+            result_path.write_text(json.dumps({"result":"PREVIEW_CLOSED_BY_HOST","automatedMatrix":False})+"\n")
         except Exception as failure:
             if qmp is not None and proc.poll() is None:
                 try:

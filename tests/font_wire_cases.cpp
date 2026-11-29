@@ -1,6 +1,7 @@
 // Copyright (c) 2026 h0nda1337
 // SPDX-License-Identifier: BSD-2-Clause
 #include "caribe_font_wire.h"
+#include "caribe_label_wire.h"
 #include <cassert>
 #include <vector>
 
@@ -23,6 +24,23 @@ bool parse(const Bytes &b, int reply=7) {
     return true;
 }
 int main() {
+    auto label=[](Bytes str,uint32_t flags=0) {
+        Bytes packet(28);
+        word(packet,flags);
+        word(packet,int32_t(str.size()));
+        packet.insert(packet.end(),str.begin(),str.end());
+        packet.resize((packet.size()+6)&~size_t(3));
+        return packet;
+    };
+    auto accepts=[](const Bytes &p){return caribe_label::text(p.data(),p.size());};
+    assert(accepts(label({})) && accepts(label({'C',0xc3,0xa9},0x101)) && accepts(label(Bytes(512,'a'))));
+    assert(!accepts(label(Bytes(513,'a'))) && !accepts(label({'a',0})) && !accepts(label({0xc2,0x81})) &&
+           !accepts(label({0xc3})) && !accepts(label({27,'r'})) && !accepts(label({'a'},3)) &&
+           !accepts(label({'a'},0x1000)) && !accepts(label({'a'},12)));
+    auto p=label({'a','b'});
+    for(size_t n=0;n<p.size();++n) assert(!caribe_label::text(p.data(),n));
+    p.back()=1; assert(!accepts(p)); p.back()=0;
+    memset(p.data()+32,0xff,4); assert(!accepts(p));
     const auto valid = packet({{'i'}, {}, {0xc2,0x80}, {0xe0,0xa0,0x80}, {0xf4,0x8f,0xbf,0xbf}});
     assert(parse(valid));
     for (size_t n=0; n<valid.size(); ++n) assert(!parse(Bytes(valid.begin(),valid.begin()+n)));

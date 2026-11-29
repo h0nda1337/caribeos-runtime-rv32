@@ -20,6 +20,49 @@ def auditor():
 
 
 class ServerCompilationGuards(unittest.TestCase):
+    def test_filebrowser_catalog_ids_and_link_diagnostics(self):
+        spec = importlib.util.spec_from_file_location("filebrowser", ROOT / "scripts/syllable_filebrowser.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertEqual(mod.catalog_ids(b"// test\nMSG_A first\nMSG_B=100 second\nMSG_C third"),
+                         {"MSG_A":0,"MSG_B":100,"MSG_C":101})
+        for bad in (b"MSG_A=0 a\nMSG_B=0 b", b"MSG_A a\nMSG_A b", b"MSG_A=2147483648 a", b"unrecognized"):
+            with self.assertRaises(ValueError):
+                mod.catalog_ids(bad)
+        self.assertEqual(mod.undefined_symbols(b"undefined reference to `os::A()'\nundefined reference to 'os::B()'\n"
+                                              b"undefined reference to `os::A()'"), ["os::A()", "os::B()"])
+
+    def test_about_requires_ordered_paints_on_window_worker_and_real_close(self):
+        spec = importlib.util.spec_from_file_location("about_evidence", ROOT / "tools/collect-syllable-raster.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        state = dict(client=11,worker=70,machine="riscv32",epochs=[0,1,2],decorationClose=True)
+        rows = ["[syllable-label] client=11 server=3 worker=70 machine=riscv32",
+                *[f"[syllable-label] paint=70 epoch={i}" for i in range(3)],
+                "[syllable-label] decoration-close=1 detached=1 joined=1 PASS", "LABEL_STATUS=0"]
+        self.assertEqual(mod.about_receipts(rows,"3",state), rows)
+        for changed in (rows[:2]+rows[1:], rows[:2]+rows[3:], rows[:-2]+rows[-1:],
+                        [rows[0],rows[1].replace("70","11"),*rows[2:]]):
+            with self.assertRaises(RuntimeError):
+                mod.about_receipts(changed,"3",state)
+
+    def test_about_scanout_rejects_stale_detail_and_incomplete_close(self):
+        from PIL import Image
+        import runpy
+        validate = runpy.run_path(str(ROOT / "scripts/test-graphics.py"))["validate_about"]
+        prefix = ROOT / "docs/evidence/syllable-server-label-20261129"
+        def frame(name):
+            with Image.open(prefix / ("opensbi-smp2-imacsu-label-" + name + ".png")) as source:
+                return source.convert("RGB")
+        before,version,cpu,again,closed = map(frame, ("00-server-cursor","08-about-version","09-about-cpu",
+                                                     "10-about-restored","11-about-closed"))
+        self.assertEqual(validate(before,version,cpu,again,closed), [[130,160,282],[130,160,99],[130,160,282]])
+        with self.assertRaises(RuntimeError):
+            validate(before,version,version,again,closed)
+        closed.putpixel((150,116), (255,0,255))
+        with self.assertRaisesRegex(RuntimeError, "restore"):
+            validate(before,version,cpu,again,closed)
+
     @unittest.skipUnless(shutil.which("g++"), "native C++ compiler unavailable")
     def test_real_width_wire_reader(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -1,0 +1,12 @@
+--- a/toplayer.cpp
++++ b/toplayer.cpp
+@@ -571,5 +571,8 @@
+ 			ENUMCLIPLIST( &cDrawReg.m_cRects, pcClip )
+ 			{
+-				m_pcBitmap->m_pcDriver->FillRect( m_pcBitmap, pcClip->m_cBounds + cTopLeft, sColor, DM_COPY );
++				const IRect damage = pcClip->m_cBounds + cTopLeft;
++				SrvSprite::Hide(damage);
++				m_pcBitmap->m_pcDriver->FillRect(m_pcBitmap,damage,sColor,DM_COPY);
++				SrvSprite::Unhide();
+ 			}
+ 		}
