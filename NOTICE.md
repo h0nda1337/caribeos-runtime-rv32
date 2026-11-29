@@ -193,3 +193,7 @@ umbrella are independently written BSD-2-Clause integration code, not kernel
 or GUI implementations. Original server sources remain unmodified inputs;
 their mixed historical license notices require review and are not reassigned
 to BSD. No external component is relicensed and no binary Release is added.
+
+The later optional RV32 raster profile patches the original DisplayDriver.
+Kurt Skauen, Arno Klenke and Sam Lantinga (SDL) remain credited in the source.
+The patch retains the original grant and notices, not the runtime BSD license.

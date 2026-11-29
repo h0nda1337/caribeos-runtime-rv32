@@ -43,6 +43,17 @@ def scanout_fnv(image):
     return value
 
 
+def validate_raster_tile(image):
+    if image.size != (800, 600):
+        raise RuntimeError("wrong raster scanout geometry")
+    pixels = image.convert("RGB").load()
+    for y in range(48):
+        for x in range(64):
+            sx, sy = (x-7, y-9) if 7 <= x < 55 and 9 <= y < 41 else (x, y)
+            if pixels[20+x, 30+y] != (3*sx+1, 5*sy+2, sx ^ sy):
+                raise RuntimeError(f"raster scanout mismatch at tile ({x},{y})")
+
+
 def validate_futex_log(text, gate, disabled=False):
     """Check every selected guest marker before retaining any gate logs."""
     selected = ["off"] if disabled else list("ABCD"[:ord(gate)-ord("A")+1])
@@ -377,11 +388,15 @@ def main():
     parser.add_argument("--messenger-gate", choices=tuple("ABC"), default="C")
     parser.add_argument("--syllable-variant", action="store_true", help="Original typed GUI values and bounded Message/Variant transport, not complete AppServer/Desktop")
     parser.add_argument("--variant-gate", choices=tuple("ABC"), default="C")
+    parser.add_argument("--raster-disk", type=Path, help="Isolated HFS image with the scalar raster probe and base graphics profile")
     parser.add_argument("--visible", action="store_true")
     parser.add_argument("--live", action="store_true", help="Open the real QEMU session; close its window to stop")
     parser.add_argument("--live-seconds", type=float, default=0,
                         help="Optional positive live-preview duration; zero waits for window close")
     args = parser.parse_args()
+    if args.raster_disk and (args.raster_disk.resolve() == (ROOT / "hfsplus.img").resolve() or
+                             any(v is True for k, v in vars(args).items() if k.startswith(("native_", "syllable_"))) or args.freetype):
+        parser.error("raster gate requires a private disk and the base graphics profile")
     args.syllable_messenger = args.syllable_messenger or args.syllable_variant
     args.syllable_looper = args.syllable_looper or args.syllable_messenger
     if args.syllable_looper and (args.native_heap_disabled or args.native_threads_disabled or args.native_futex_disabled):
@@ -417,6 +432,8 @@ def main():
     name = ("opensbi" if args.bios == "default" else "securesbi") + f"-smp{args.smp}"
     if args.cpu:
         name += "-imacsu" if args.cpu == IMACSU_CPU else "-custom-cpu"
+    if args.raster_disk:
+        name += "-raster"
     if args.live:
         name += "-live"
     if args.native_sync:
@@ -461,6 +478,23 @@ def main():
                           "bios": args.bios, "live": args.live}, indent=2) + "\n")
     verify_abi()
     artifacts = build_hashes(args.native_cxx, args.syllable_string, args.syllable_message, args.native_sync, args.freetype, args.native_threads)
+    if args.raster_disk:
+        probe = ROOT / "build/syllable-server-raster/syllable-raster-probe.elf"
+        verify_font_elf(probe)
+        artifacts.update(rasterProbe=hashlib.sha256(probe.read_bytes()).hexdigest(),
+                         initrd=hashlib.sha256((ROOT / "build/initrd-raster.img").read_bytes()).hexdigest(),
+                         rasterDisk=hashlib.sha256(args.raster_disk.read_bytes()).hexdigest())
+        from runpy import run_path
+        hfs = run_path(str(ROOT / "scripts/update-hfs-kernel.py"))["HFSPlusImage"](args.raster_disk, read_only=True)
+        try:
+            hfs.mount()
+            for entry, key in (("/kernel.elf", "xnu"), ("/initrd.img", "initrd")):
+                rec = hfs.find_file(entry)
+                fork = hfs.fork_from(rec["node"], rec["data_off"] + hfs.FILE_DATA_FORK_OFF)
+                if hashlib.sha256(hfs.read_fork(fork, 0, fork.size)).hexdigest() != artifacts[key]:
+                    raise RuntimeError(f"stale raster HFS file: {entry}")
+        finally:
+            hfs.close()
     if args.native_futex:
         verify_font_elf(ROOT / "build/native-futex-probe.elf")
         artifacts["initrd"] = hashlib.sha256((ROOT / "build/initrd-futex.img").read_bytes()).hexdigest()
@@ -655,7 +689,7 @@ def main():
     qmp_port, uart_port = free_port(), free_port()
     cmd = ["qemu-system-riscv32", "-M", "virt", "-m", "256", "-smp", str(args.smp),
            "-bios", args.bios, "-kernel", str(ROOT / "build/caribe_rv32.elf"),
-           "-drive", f"if=none,file={ROOT / 'hfsplus.img'},format=raw,id=vd0",
+           "-drive", f"if=none,file={args.raster_disk or ROOT / 'hfsplus.img'},format=raw,id=vd0",
            "-device", "virtio-blk-device,drive=vd0",
            "-device", "virtio-gpu-device", "-device", "virtio-keyboard-device",
            "-device", "virtio-tablet-device",
@@ -739,6 +773,16 @@ def main():
             qmp = Qmp(qmp_port)
             qmp.call("cont")
             wait("bash-5.3$ ")
+            if args.raster_disk:
+                start = len(serial)
+                uart.sendall(b"/bin/syllable-raster-probe; echo RASTER_STATUS=$?\n")
+                wait("\nRASTER_STATUS=", after=start)
+                wait("bash-5.3$ ", after=start)
+                lines = pump()[start:].splitlines()
+                if ("[syllable-raster] overlap=7168 padded-rgb565=ok clip=ok blit=1 present=1 PASS" not in lines or
+                        "RASTER_STATUS=0" not in lines):
+                    raise RuntimeError("RV32 server raster guest gate failed")
+                validate_raster_tile(capture("00-server-raster"))
             if args.native_cxx:
                 start = len(serial)
                 uart.sendall(b"/bin/cxx-runtime-probe; echo NATIVE_CXX_STATUS=$?\n")
@@ -1076,6 +1120,8 @@ def main():
                       "bios": args.bios, "gates": ["A-video", "B-negative-ABI", "C-userspace-Syllable-component",
                       "D-keyboard-mouse-drag", "E-event-integrity-exit-Bash"],
                       "resolution": [800, 600],
+                      **({"serverRaster": {"overlapCases":7168, "scanoutPixelsCompared":3072,
+                                          "appServerRunning":False}} if args.raster_disk else {}),
                       "sessionRestarts": 1,
                       "blockedSessionStatuses": {"wayland": 3, "x11": 3, "unknown": 2},
                       "privateVm": {"forkExecIsolationCycles": 32, "zeroingRecycleCycles": 256},

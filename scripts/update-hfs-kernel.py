@@ -55,9 +55,9 @@ class HFSPlusImage:
     ALLOCATION_FILE_OFF = 112
     FILE_DATA_FORK_OFF = 88
 
-    def __init__(self, image_path):
+    def __init__(self, image_path, *, read_only=False):
         self.image_path = pathlib.Path(image_path)
-        self.fp = self.image_path.open("r+b")
+        self.fp = self.image_path.open("rb" if read_only else "r+b")
         self.block_size = 0
         self.total_blocks = 0
         self.free_blocks = 0

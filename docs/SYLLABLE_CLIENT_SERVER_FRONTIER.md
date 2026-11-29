@@ -90,3 +90,7 @@ shared stdio, node monitoring and the older intermittent Thread B counter
 assertion still require work. This milestone publishes source/patches and
 compiler evidence only, not new binary assets. The historical mixed server
 license notices are preserved and classified for review, not relicensed BSD.
+
+**2026-11-28 follow-up:** the separate [scalar DisplayDriver gate](SYLLABLE_SERVER_RASTER.md)
+now compiles 25/27 units and exercises raster operations on real XNU/virtio-gpu.
+The figures above remain the historical pristine-source compilation results.

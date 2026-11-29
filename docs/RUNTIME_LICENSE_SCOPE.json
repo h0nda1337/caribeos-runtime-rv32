@@ -15,6 +15,10 @@
                    "generatedFilesMustNotCarryProjectHeader":  true
                },
     "licensedCodeFiles":  [
+                              "ports/syllable/server-native/caribe_raster.h",
+                              "scripts/test-syllable-raster.ps1",
+                              "userland/syllable_raster_probe.cpp",
+                              "tools/collect-syllable-raster.py",
                               "scripts/prepare-syllable-variant.py",
                               "scripts/audit-syllable-client-compile.py",
                               "scripts/audit-syllable-server-compile.py",
@@ -313,6 +317,16 @@
                               }
                           ],
     "reviewedNonCodeBoundaries":  [
+                                      {
+                                          "path": "ports/syllable/server-patches/ddriver-raster-rv32.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Historical Syllable DisplayDriver including SDL attribution and mixed upstream license wording. Notices unchanged; not BSD, binary redistribution requires review."
+                                      },
+                                      {
+                                          "path": "docs/evidence/syllable-server-raster-20261128/*",
+                                          "classification": "GENERATED_EVIDENCE",
+                                          "reason": "Compiler inventory, guest UART evidence and QMP screen capture for raster operations; not a complete AppServer."
+                                      },
                                       {
                                           "path": "docs/evidence/syllable-client-platform-20261025/*",
                                           "classification": "GENERATED_EVIDENCE",

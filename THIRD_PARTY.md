@@ -226,3 +226,8 @@ LGPL-2.0-only terms. The scoped server include umbrella and independent
 auditors alone are original BSD integration code. Mixed server license text
 is retained for review; compiling it does not authorize relicensing or a new
 binary Release. See [the authentic client/server frontier](docs/SYLLABLE_CLIENT_SERVER_FRONTIER.md).
+
+The RV32 scalar raster profile applies a separate server patch to the same
+pinned DisplayDriver; the pristine compilation audit remains available.
+Its historical GNU Library v2 grant, GPL wording and SDL attribution are
+unchanged. This is not a BSD relicense or a reviewed binary distribution.

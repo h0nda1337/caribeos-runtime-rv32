@@ -1,0 +1,353 @@
+--- a/ddriver.cpp
++++ b/ddriver.cpp
+@@ -20,4 +20,6 @@
+  */
+ 
++// CaribeOS, 2026-11-28: select scalar raster operations on RV32.
++#include "caribe_raster.h"
+ #include <string.h>
+ #include <stdlib.h>
+@@ -43,5 +45,7 @@
+ #define RAS_OFFSET32( ptr, x, y, bpl ) ((uint32*)(((uint8*)(ptr)) + (x*4) + (y) * (bpl)))
+ 
++#ifdef __i386__
+ #include "ddriver_mmx.cpp"
++#endif
+ 
+ Color32_s g_asDefaultPallette[] = {
+@@ -304,5 +308,7 @@
+ };
+ 
++#ifdef __i386__
+ static bool g_bUseMMX = false;
++#endif
+ 
+ //----------------------------------------------------------------------------
+@@ -319,4 +325,5 @@
+ 	m_psFirstMemObj = NULL;
+ 
++#ifdef __i386__
+ 	/* Get system information and check if we have MMX support */
+ 	system_info sSysInfo;
+@@ -324,4 +331,5 @@
+ 	if( get_system_info( &sSysInfo ) == 0 && sSysInfo.nCPUType & CPU_FEATURE_MMX )
+ 		g_bUseMMX = true;
++#endif
+ }
+ 
+@@ -506,30 +514,15 @@
+ //----------------------------------------------------------------------------
+ 
+-void DisplayDriver::FillBlit16( uint16 *pDst, int nMod, int W, int H, uint16 nColor )
+-{
+-	int X, Y;
+-	
+-	bool bAddLast = false;
+-	if( W & 1 )
+-	{
+-		bAddLast = true;
+-		W -= 1;
+-	}
+-	
+-	for( Y = 0; Y < H; Y++ )
+-	{
+-		uint32* pDstConvert = (uint32*)pDst;
+-		for( X = 0; X < W / 2; X++ )
+-		{
+-			
+-			*pDstConvert++ = nColor << 16 | nColor;
+-			pDst += 2;
+-		}
+-		if( bAddLast )
+-		{
+-			*pDst++ = nColor;
+-		}		
+-		pDst += nMod;
+-	}
++void caribe_raster::fill16( uint16 *dst, int mod, int w, int h, uint16 color )
++{
++	for( int y = 0; y < h; ++y ) {
++		for( int x = 0; x < w; ++x ) dst[x] = color;
++		if( y + 1 < h ) dst += w + mod;
++	}
++}
++
++void DisplayDriver::FillBlit16( uint16 *pDst, int nMod, int W, int H, uint16 nColor )
++{
++	caribe_raster::fill16( pDst, nMod, W, H, nColor );
+ }
+ 
+@@ -543,4 +536,5 @@
+ void DisplayDriver::FillBlit32( uint32 *pDst, int nMod, int W, int H, uint32 nColor )
+ {
++#ifdef __i386__
+ 	if( g_bUseMMX )
+ 	{
+@@ -549,4 +543,5 @@
+ 		return;
+ 	}
++#endif
+ 	
+ 	int X, Y;
+@@ -589,4 +584,5 @@
+ void DisplayDriver::FillAlpha32( uint32 *pDst, int nMod, int W, int H, uint32 nColor, uint32 nFlags )
+ {
++#ifdef __i386__
+ 	if( g_bUseMMX )
+ 	{
+@@ -595,4 +591,5 @@
+ 		return;
+ 	}
++#endif
+ 	
+ 	uint32 nAlpha = nColor >> 24;
+@@ -681,4 +678,5 @@
+ //----------------------------------------------------------------------------
+ 
++#ifdef __i386__
+ static inline void Blit( uint8 *Src, uint8 *Dst, int SMod, int DMod, int W, int H, bool Rev )
+ {
+@@ -847,4 +845,23 @@
+ 		emms();
+ }
++#else
++// The renderer supplies clipped spans in one bitmap. Move rows bottom-up
++// when scrolling down; memmove handles either horizontal overlap direction.
++void caribe_raster::move_rows( uint8 *raster, int pitch, int sx, int sy,
++                              int dx, int dy, int bytes, int rows )
++{
++	for( int i = 0; i < rows; ++i ) {
++		int y = dy > sy ? rows - i - 1 : i;
++		memmove( raster + (dy + y) * pitch + dx,
++		         raster + (sy + y) * pitch + sx, bytes );
++	}
++}
++
++static inline void BitBlit( SrvBitmap *sbm, SrvBitmap *dbm, int sx, int sy, int dx, int dy, int w, int h )
++{
++	int bpp = BitsPerPixel( dbm->m_eColorSpc ) / 8;
++	caribe_raster::move_rows( sbm->m_pRaster, sbm->m_nBytesPerLine, sx * bpp, sy, dx * bpp, dy, w * bpp, h );
++}
++#endif
+ 
+ //----------------------------------------------------------------------------
+@@ -881,7 +898,9 @@
+ 					for( int y = cSrcRect.top; y <= cSrcRect.bottom; ++y )
+ 					{
++#ifdef __i386__
+ 						if( g_bUseMMX )
+ 							mmx_memcpy( ( uint8 * )pDst, ( uint8 * )pSrc, ( cSrcRect.right - cSrcRect.left + 1 ) );
+ 						else
++#endif
+ 							memcpy( ( uint8 * )pDst, ( uint8 * )pSrc, ( cSrcRect.right - cSrcRect.left + 1 ) );
+ 						pSrc += ( cSrcRect.right - cSrcRect.left + 1 );
+@@ -890,6 +909,8 @@
+ 						pDst = ( uint8 * )( ( ( uint8 * )pDst ) + nDstModulo );
+ 					}
++#ifdef __i386__
+ 					if( g_bUseMMX )
+ 						emms();
++#endif
+ 					break;
+ 				}
+@@ -952,4 +973,5 @@
+ 					int nWidth = 2 * ( cSrcRect.right - cSrcRect.left + 1 );
+ 
++#ifdef __i386__
+ 					if( g_bUseMMX )
+ 					{
+@@ -964,4 +986,5 @@
+ 					}				
+ 					else
++#endif
+ 					{
+ 						for( int y = cSrcRect.top; y <= cSrcRect.bottom; ++y )
+@@ -985,4 +1008,5 @@
+ 					for( int y = cSrcRect.top; y <= cSrcRect.bottom; ++y )
+ 					{
++#ifdef __i386__
+ 						if( g_bUseMMX )
+ 						{
+@@ -992,4 +1016,5 @@
+ 						}
+ 						else
++#endif
+ 						{
+ 							for( int x = cSrcRect.left; x <= cSrcRect.right; ++x )
+@@ -1001,6 +1026,8 @@
+ 						pDst += nDstModulo;
+ 					}
++#ifdef __i386__
+ 					if( g_bUseMMX )
+ 						emms();
++#endif
+ 					break;
+ 				}
+@@ -1024,4 +1051,5 @@
+ 					for( int y = cSrcRect.top; y <= cSrcRect.bottom; ++y )
+ 					{
++#ifdef __i386__
+ 						if( g_bUseMMX )
+ 						{
+@@ -1031,4 +1059,5 @@
+ 						}
+ 						else
++#endif
+ 						{
+ 							for( int x = cSrcRect.left; x <= cSrcRect.right; ++x )
+@@ -1040,6 +1069,8 @@
+ 						pDst += nDstModulo;
+ 					}
++#ifdef __i386__
+ 					if( g_bUseMMX )
+ 						emms();
++#endif
+ 					break;
+ 				}
+@@ -1057,4 +1088,5 @@
+ 					int nWidth = 4 * ( cSrcRect.right - cSrcRect.left + 1 );
+ 
++#ifdef __i386__
+ 					if( g_bUseMMX )
+ 					{
+@@ -1067,4 +1099,5 @@
+ 					}
+ 					else
++#endif
+ 					{
+ 						for( int y = cSrcRect.top; y <= cSrcRect.bottom; ++y ) {
+@@ -1302,4 +1335,5 @@
+ 			int nDstModulo = pcDst->m_nBytesPerLine - ( cSrcRect.Width() + 1 ) * 4;
+ 
++#ifdef __i386__
+ 			if( g_bUseMMX )
+ 			{
+@@ -1309,4 +1343,5 @@
+ 			}
+ 			else
++#endif
+ 			{
+ 				nSrcModulo >>= 2;
+@@ -1360,7 +1395,9 @@
+ //----------------------------------------------------------------------------
+ 
++#ifdef __i386__
+ extern uint8 g_pCopyRowCode[16384] __attribute__ ((alias ("g_nCopyRow")));
+ static uint8 g_nCopyRow[16834];
+ Locker g_cCopyRowLock( "copy_row_lock" );
++#endif
+ 
+ static inline void blit_convert_stretch_copy( SrvBitmap * pcDst, SrvBitmap * pcSrc, const IRect & cSrcRect, const IRect & cDstRect )
+@@ -1383,4 +1420,5 @@
+ 					int nDstModulo = pcDst->m_nBytesPerLine - ( cDstRect.Width() + 1 ) * 2;
+ 										
++#ifdef __i386__
+ 					if( g_bUseMMX )				
+ 						g_cCopyRowLock.Lock();
+@@ -1403,4 +1441,5 @@
+ 						*pCode++ = 0xC3; // Return
+ 					}
++#endif
+ 					
+ 					for( int y = cDstRect.top; y <= cDstRect.bottom; ++y )
+@@ -1409,4 +1448,5 @@
+ 						uint16 *pSrc = RAS_OFFSET16( pcSrc->m_pRaster, cSrcRect.left, nSrcY, pcSrc->m_nBytesPerLine );
+ 						uint16 nDst = *pSrc;
++#ifdef __i386__
+ 						if( g_bUseMMX )
+ 						{
+@@ -1416,8 +1456,10 @@
+ 						}
+ 						else
++#endif
+ 						{
+ 							for( int x = cDstRect.left; x <= cDstRect.right; ++x )
+ 							{
+ 								*pDst++ = nDst;
++								if( x == cDstRect.right ) break; // Do not prefetch past the last source pixel.
+ 								nCurrentX += nStepX;
+ 								
+@@ -1436,6 +1478,8 @@
+ 						}
+ 					}
++#ifdef __i386__
+ 					if( g_bUseMMX )				
+ 						g_cCopyRowLock.Unlock();
++#endif
+ 					break;
+ 				}
+@@ -1454,4 +1498,5 @@
+ 						{
+ 							*pDst++ = nDst;
++							if( x == cDstRect.right ) break; // Do not prefetch past the last source pixel.
+ 							nCurrentX += nStepX;
+ 							
+@@ -1493,4 +1538,5 @@
+ 						{
+ 							*pDst++ = nDst;
++							if( x == cDstRect.right ) break; // Do not prefetch past the last source pixel.
+ 							nCurrentX += nStepX;
+ 							
+@@ -1517,4 +1563,5 @@
+ 					int nDstModulo = pcDst->m_nBytesPerLine - ( cDstRect.Width() + 1 ) * 4;
+ 										
++#ifdef __i386__
+ 					if( g_bUseMMX )				
+ 						g_cCopyRowLock.Lock();
+@@ -1535,4 +1582,5 @@
+ 						*pCode++ = 0xC3; // Return
+ 					}
++#endif
+ 					
+ 					for( int y = cDstRect.top; y <= cDstRect.bottom; ++y )
+@@ -1541,4 +1589,5 @@
+ 						uint32 *pSrc = RAS_OFFSET32( pcSrc->m_pRaster, cSrcRect.left, nSrcY, pcSrc->m_nBytesPerLine );
+ 						uint32 nDst = *pSrc;
++#ifdef __i386__
+ 						if( g_bUseMMX )
+ 						{
+@@ -1548,8 +1597,10 @@
+ 						}
+ 						else
++#endif
+ 						{
+ 							for( int x = cDstRect.left; x <= cDstRect.right; ++x )
+ 							{
+ 								*pDst++ = nDst;
++								if( x == cDstRect.right ) break; // Do not prefetch past the last source pixel.
+ 								nCurrentX += nStepX;
+ 								
+@@ -1568,6 +1619,8 @@
+ 						}
+ 					}
++#ifdef __i386__
+ 					if( g_bUseMMX )				
+ 						g_cCopyRowLock.Unlock();
++#endif
+ 					break;
+ 				}
+@@ -1619,4 +1672,5 @@
+ 					} else
+ 						pDst++;
++					if( x == cDstRect.right ) break; // Do not prefetch past the last source pixel.
+ 					nCurrentX += nStepX;
+ 						
+@@ -1673,4 +1727,5 @@
+ 						pDst++;
+ 							
++					if( x == cDstRect.right ) break; // Do not prefetch past the last source pixel.
+ 					nCurrentX += nStepX;
+ 							
+@@ -1817,4 +1872,5 @@
+ 		uint32 nFgColor = COL_TO_RGB32( sFgColor );
+ 		
++#ifdef __i386__
+ 		if( g_bUseMMX )
+ 		{
+@@ -1825,4 +1881,5 @@
+ 			return;
+ 		}
++#endif
+ 		
+ 
+

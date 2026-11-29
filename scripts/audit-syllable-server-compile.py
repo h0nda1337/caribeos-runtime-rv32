@@ -15,7 +15,6 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT / "build/syllable-upstream-audit"
-OUT = ROOT / "build/syllable-server-frontier"
 PREFIX = "system/sys/appserver/appserver/server/"
 REV = "579e480a005321cc320e7e355e8dff398b689be8"
 
@@ -41,7 +40,11 @@ def inventory(data):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--retain-evidence", action="store_true", help="Retain truthful partial compiler proof, never server runtime success")
+    parser.add_argument("--native-raster", action="store_true", help="Compile the RV32 scalar DisplayDriver; keep the pristine inventory separate")
+    parser.add_argument("--check-raster", action="store_true", help="Gate only the raster profile and its probe; reject new unported units")
     args = parser.parse_args()
+    args.native_raster |= args.check_raster
+    OUT = ROOT / "build" / ("syllable-server-raster" if args.native_raster else "syllable-server-frontier")
     helpers = client_helpers()
     if subprocess.check_output(["git", "-C", str(REPO), "rev-parse", "HEAD"], text=True).strip() != REV:
         raise RuntimeError("wrong pinned upstream server revision")
@@ -101,7 +104,11 @@ def main():
     rows = []
     for unit in units:
         source = OUT / (unit + ".cpp")
-        original(PREFIX + unit + ".cpp", source)
+        data = original(PREFIX + unit + ".cpp", source)
+        patch = None
+        if args.native_raster and unit == "ddriver":
+            patch = ROOT / "ports/syllable/server-patches/ddriver-raster-rv32.patch"
+            subprocess.run(["git", "apply", "--directory=" + OUT.relative_to(ROOT).as_posix(), str(patch)], cwd=ROOT, check=True)
         target = OUT / (unit + ".o")
         command = [str(workspace / "msys64/usr/bin/bash.exe"), "scripts/riscv32-musl-cxx.sh", *flags, "-c", str(source), "-o", str(target)]
         for attempt in range(16):
@@ -122,6 +129,8 @@ def main():
         errors = [line for line in result.stdout.decode(errors="replace").splitlines() if "error:" in line.lower()][:5]
         row = {"unit": unit, "exitCode": result.returncode, "sourceSha256": hashlib.sha256(source.read_bytes()).hexdigest(),
                "firstCompilerErrors": errors, "command": command, "compilerLogSha256": hashlib.sha256(result.stdout).hexdigest()}
+        if patch:
+            row.update(upstreamSha256=hashlib.sha256(data).hexdigest(), patchSha256=hashlib.sha256(patch.read_bytes()).hexdigest())
         if result.returncode == 0:
             elf = target.read_bytes()
             if elf[:7] != b"\x7fELF\x01\x01\x01" or elf[18:20] != b"\xf3\x00" or int.from_bytes(elf[36:40], "little") & 6:
@@ -140,9 +149,31 @@ def main():
               "displayBackendPorted": False, "appServerRunning": False,
               "scope": "Complete original AppServer compilation frontier, including unported VESA; not an executable server",
               "licenseReviewRequired": ["server.cpp historical mixed LGPL grant/GPL boilerplate; original notices retained"]}
+    if args.native_raster:
+        header = ROOT / "ports/syllable/server-native/caribe_raster.h"
+        record["sourcesModified"] = True
+        record["platformHeaders"].append({"path": header.relative_to(ROOT).as_posix(), "sha256": hashlib.sha256(header.read_bytes()).hexdigest()})
+        record["licenseReviewRequired"].append("ddriver.cpp: original Kurt Skauen, Arno Klenke and SDL notices retained; not BSD")
+        if all(next(row for row in rows if row["unit"] == unit)["exitCode"] == 0 for unit in ("ddriver", "ddline")):
+            probe = OUT / "syllable-raster-probe.elf"
+            command = [str(workspace / "msys64/usr/bin/bash.exe"), "scripts/riscv32-musl-cxx.sh",
+                       *flags, "-Iinclude", "userland/syllable_raster_probe.cpp", str(OUT / "ddriver.o"),
+                       str(OUT / "ddline.o"), "-Wl,--gc-sections", "-Lbuild/cxx-rv32-sysroot/usr/lib/rv32imac/ilp32",
+                       "-lstdc++", "-o", str(probe)]
+            with (OUT / "probe-link.txt").open("wb") as log:
+                subprocess.run(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
+            nm = str(workspace / "msys64/ucrt64/bin/riscv64-unknown-elf-nm.exe")
+            symbols = subprocess.check_output([nm, "-C", str(probe)], text=True)
+            for name in ("DisplayDriver::ClipLine(", "caribe_raster::move_rows(", "caribe_raster::fill16("):
+                if " T " + name not in symbols:
+                    raise RuntimeError("missing server raster provider: " + name)
+            if subprocess.check_output([nm, "-u", str(probe)]).strip():
+                raise RuntimeError("unresolved raster probe symbol")
+            record["probe"] = {"sha256": hashlib.sha256(probe.read_bytes()).hexdigest(), "command": command,
+                               "scope": "linked scalar raster test executable; not the server executable"}
     (OUT / "audit.json").write_text(json.dumps(record, indent=2) + "\n")
     if args.retain_evidence:
-        evidence = ROOT / "docs/evidence/syllable-server-frontier-20261025"
+        evidence = ROOT / "docs/evidence" / ("syllable-server-raster-20261128" if args.native_raster else "syllable-server-frontier-20261025")
         evidence.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(OUT / "audit.json", evidence / "audit.json")
         for row in rows:
@@ -150,6 +181,9 @@ def main():
                 path = OUT / (row["unit"] + suffix)
                 if path.exists() and (suffix == "-compile.txt" or row["exitCode"] == 0):
                     shutil.copyfile(path, evidence / path.name)
+    if args.check_raster:
+        failed = {row["unit"] for row in rows if row["exitCode"]}
+        return 0 if "probe" in record and failed <= {"vesadrv", "server"} else 1
     return 0 if complete else 1
 
 

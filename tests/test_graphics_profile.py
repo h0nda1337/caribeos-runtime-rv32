@@ -16,6 +16,27 @@ runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 
 class ProfileGuards(unittest.TestCase):
+    def test_raster_oracle_rejects_a_single_wrong_pixel(self):
+        # Construct the reference by moving a snapshot, not by reversing the address mapping.
+        image = runner.Image.new("RGB", (800, 600))
+        tile = runner.Image.new("RGB", (64, 48))
+        tile.putdata([(3*x+1, 5*y+2, x^y) for y in range(48) for x in range(64)])
+        tile.paste(tile.crop((0, 0, 48, 32)), (7, 9))
+        image.paste(tile, (20, 30))
+        runner.validate_raster_tile(image)
+        image.putpixel((27, 39), (0, 0, 0))
+        with self.assertRaisesRegex(RuntimeError, "mismatch"):
+            runner.validate_raster_tile(image)
+        with self.assertRaisesRegex(RuntimeError, "geometry"):
+            runner.validate_raster_tile(tile)
+
+    def test_raster_cannot_use_the_shared_disk(self):
+        with patch.object(sys, "argv", ["test-graphics", "--raster-disk", str(ROOT / "hfsplus.img")]), \
+                patch.object(runner.subprocess, "Popen") as qemu:
+            with self.assertRaises(SystemExit):
+                runner.main()
+            qemu.assert_not_called()
+
     def test_looper_terminal_failure_is_detected_without_waiting_for_timeout(self):
         for status in (1, 2, 127, 139):
             self.assertTrue(runner.guest_failure(f"\r\nSYLLABLE_LOOPER_STATUS={status}\r\n"))
