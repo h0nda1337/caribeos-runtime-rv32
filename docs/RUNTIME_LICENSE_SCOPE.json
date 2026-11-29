@@ -17,6 +17,10 @@
     "licensedCodeFiles":  [
                               "ports/syllable/server-native/caribe_peer.cpp",
                               "ports/syllable/server-native/caribe_locale.cpp",
+                              "ports/syllable/server-native/caribe_controller_call.h",
+                              "ports/syllable/server-native/caribe_font_wire.h",
+                              "userland/syllable_type_probe.cpp",
+                              "tests/font_wire_cases.cpp",
                               "ports/syllable/server-native/caribe_locale.h",
                               "userland/syllable_application_probe.cpp",
                               "userland/syllable_window_client.cpp",
@@ -331,6 +335,16 @@
                               }
                           ],
     "reviewedNonCodeBoundaries":  [
+                                      {
+                                          "path": "ports/syllable/server-patches/type-*.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Adaptations of original Syllable Font, SrvApplication and AppServer retain their upstream terms."
+                                      },
+                                      {
+                                          "path": "docs/evidence/syllable-server-type-20261129/*",
+                                          "classification": "GENERATED_EVIDENCE",
+                                          "reason": "Compiler, UART and QMP records; not original code."
+                                      },
                                       {
                                           "path": "docs/evidence/syllable-window-link-20261129/*",
                                           "classification": "GENERATED_EVIDENCE",

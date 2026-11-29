@@ -221,3 +221,7 @@ new standalone runtime peer adapter and test client are original BSD code.
 The native Application lifecycle profile likewise retains the existing
 libsyllable terms on Application, View, Locale and Resources. The new
 preference reader and application test program do not relicense them.
+
+The View/Font profile keeps the original notices on Syllable Font, View,
+SrvApplication and AppServer. The CaribeOS request adapter, packet reader
+and metrics probe do not relicense those sources, FreeType or Bitstream Vera.

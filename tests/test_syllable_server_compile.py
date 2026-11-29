@@ -3,6 +3,8 @@
 """Host-only inventory/source guards, never evidence of a running AppServer."""
 import importlib.util
 import json
+import shutil
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -18,6 +20,14 @@ def auditor():
 
 
 class ServerCompilationGuards(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("g++"), "native C++ compiler unavailable")
+    def test_real_width_wire_reader(self):
+        with tempfile.TemporaryDirectory() as temp:
+            exe = Path(temp) / "font-wire-cases.exe"
+            subprocess.run(["g++", "-std=c++17", "-I", str(ROOT / "ports/syllable/server-native"),
+                            str(ROOT / "tests/font_wire_cases.cpp"), "-o", str(exe)], check=True)
+            subprocess.run([str(exe)], check=True)
+
     def test_peer_evidence_rejects_missing_wrong_or_duplicate_worker(self):
         spec = importlib.util.spec_from_file_location("peer_evidence", ROOT / "tools/collect-syllable-raster.py")
         module = importlib.util.module_from_spec(spec)
@@ -40,6 +50,17 @@ class ServerCompilationGuards(unittest.TestCase):
                     [*live[:8], app.replace("client=6", "client=3"), *live[9:]]):
             with self.assertRaises(RuntimeError):
                 module.verified_workers(bad, "3", application=True)
+
+        proof = "[syllable-type] client=7 server=3 i=4 W=13 W20=27 accent=8 mono=8 asc=13 asc20=25 rollback=1 stale=1 malformed=1 PASS"
+        metrics = dict(i=4, W=13, W20=27, accent=8, mono=8, asc=13, asc20=25)
+        type_lines = [*live, proof, "TYPE_STATUS=0", "[AppServer] joined app worker owner=7"]
+        self.assertIn(proof, module.verified_workers(type_lines, "3", True, metrics))
+        for changed in (type_lines[:-1], [*live, proof, "TYPE_STATUS=1", type_lines[-1]],
+                        [*live, proof.replace("client=7", "client=6"), *type_lines[-2:]]):
+            with self.assertRaises(RuntimeError):
+                module.verified_workers(changed, "3", True, metrics)
+        with self.assertRaisesRegex(RuntimeError, "metrics"):
+            module.verified_workers(type_lines, "3", True, dict(metrics, W20=13))
 
     def test_read_only_locale_fixture_extent(self):
         import struct

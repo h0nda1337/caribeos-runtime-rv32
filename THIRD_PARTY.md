@@ -265,3 +265,8 @@ client executable, upstream source archive or binary Release is published.
 The Window link-only gate additionally compiles pinned upstream Menu,
 ScrollBar, standard bitmap data/header and the client GUI Desktop class.
 All existing notices are retained; no BSD licensing is inferred for these files.
+
+The View/Font profile adapts the original libsyllable Font protocol and
+server dispatch. Glyph advances are computed by the pinned server font
+implementation using FreeType and unmodified Vera faces; their existing
+licenses and font notices continue to apply.

@@ -1,0 +1,9 @@
+--- a/server.cpp
++++ b/server.cpp
+@@ -847,5 +847,5 @@
+ 		{
+ 			// Until each legacy handler has a validated wire contract, expose only these typed calls.
+-			if( (nCode != DR_CREATE_APP && nCode != DR_GET_MOUSE_CFG) ||
++			if( (nCode != DR_CREATE_APP && nCode != DR_GET_MOUSE_CFG && nCode != DR_GET_DEFAULT_FONT) ||
+ 			    !caribe_peer_reply_matches( pBuffer, received, peer ) ) continue;
+ 			switch ( nCode )

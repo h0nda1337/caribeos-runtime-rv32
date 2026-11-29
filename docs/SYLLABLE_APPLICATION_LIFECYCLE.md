@@ -56,3 +56,6 @@ receipt](evidence/syllable-window-link-20261129/link-receipt.json) has
 the upstream source IDs, object hashes, required symbols and ELF digest.
 The build writes into a separate frontier directory. The executable is
 deliberately absent from every initrd and is not counted as a visible window.
+
+The next [View and font metrics gate](SYLLABLE_NATIVE_VIEW_FONT.md)
+now runs the original unattached View against AppServer in a separate process.

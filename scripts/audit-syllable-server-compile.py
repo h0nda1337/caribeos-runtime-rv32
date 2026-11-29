@@ -125,6 +125,7 @@ def link_window_client(out, win_sources, app_objects, cxx_cmd, client_libs, orig
                            for p in [*(Path(a) for a in app_objects), *window_objects]]}
     (win / "link-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
     print("Window/View client executable: LINKED_NOT_RUN", flush=True)
+    return window_objects
 
 
 def main():
@@ -138,7 +139,9 @@ def main():
     parser.add_argument("--peer-session", action="store_true", help="Build the sender-authenticated native AppServer and registration client")
     parser.add_argument("--application-session", action="store_true", help="Also link the real Application/Locale/Looper client")
     parser.add_argument("--window-client", action="store_true", help="Additionally link a real Window/View executable; do not install or run it")
+    parser.add_argument("--type-session", action="store_true", help="Build the native View/Font metrics runtime gate")
     args = parser.parse_args()
+    args.window_client |= args.type_session
     args.application_session |= args.window_client
     args.peer_session |= args.application_session
     args.native_session |= args.peer_session
@@ -147,6 +150,8 @@ def main():
     args.native_raster |= args.check_raster or args.check_display
     OUT = ROOT / "build" / ("syllable-window-frontier" if args.window_client else "syllable-server-app" if args.application_session else "syllable-server-peer" if args.peer_session else "syllable-server-session" if args.native_session else "syllable-server-entry" if args.link_server else "syllable-server-display" if args.check_display else
                             "syllable-server-raster" if args.native_raster else "syllable-server-frontier")
+    if args.type_session:
+        OUT = ROOT / "build/syllable-server-type"
     if args.check_display and args.retain_evidence:
         parser.error("display evidence is retained separately from the historical compilation audits")
     helpers = client_helpers()
@@ -158,7 +163,8 @@ def main():
     app_sources = ["system/sys/appserver/libsyllable/util/" + name + ".cpp" for name in ("application", "locale", "resources")] if args.application_session else []
     win_prefix = "system/sys/appserver/libsyllable/gui/"
     win_sources = [win_prefix + n for n in ("menu.cpp", "scrollbar.cpp", "stdbitmaps.cpp", "desktop.cpp", "stdbitmaps.h", "pixmaps/submenu.hex")] if args.window_client else []
-    raw = subprocess.check_output(["git", "-C", str(REPO), "ls-tree", "-rz", REV, "system/sys/include", PREFIX, client_bitmap, *entry_support, *app_sources, *win_sources, keyboard_src])
+    font_src = win_prefix + "font.cpp"
+    raw = subprocess.check_output(["git", "-C", str(REPO), "ls-tree", "-rz", REV, "system/sys/include", PREFIX, client_bitmap, *entry_support, *app_sources, *win_sources, font_src, keyboard_src])
     objects = {}
     for entry in raw.split(b"\0"):
         if entry:
@@ -195,6 +201,8 @@ def main():
         session_patch("input-header")
         if args.peer_session:
             session_patch("application-header", "peer")
+        if args.type_session:
+            session_patch("header", "type")
         driver = original(keyboard_src, OUT / "upstream-kbd.c")
         license_end = driver.index(b"*/") + 2
         tables = [driver[:license_end]]
@@ -266,6 +274,8 @@ def main():
                 session_patch("policy")
         if args.peer_session and unit in ("server", "sapplication"):
             session_patch("server" if unit == "server" else "application", "peer")
+        if args.type_session and unit in ("server", "sapplication"):
+            session_patch("server" if unit == "server" else "dispatch", "type")
         target = OUT / (unit + ".o")
         command = [str(workspace / "msys64/usr/bin/bash.exe"), "scripts/riscv32-musl-cxx.sh", *flags, "-c", str(source), "-o", str(target)]
         if args.link_server and unit == "server":
@@ -411,7 +421,30 @@ def main():
                                                        "objects": {Path(p).name: hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in [*app_objects, client]}}
                         (OUT / "locale.fixture").write_bytes(locale_fixture())
                         if args.window_client:
-                            link_window_client(OUT, win_sources, app_objects, cxx_cmd, client_libs, original, compile_unit, sources, env, nm)
+                            win_objs = link_window_client(OUT, win_sources, app_objects, cxx_cmd, client_libs, original, compile_unit, sources, env, nm)
+                        if args.type_session:
+                            original(font_src, OUT / "font.cpp")
+                            base = ROOT / "ports/syllable/patches/client-font-platform-rv32.patch"
+                            subprocess.run(["git", "apply", "--directory=" + OUT.relative_to(ROOT).as_posix(), str(base)], cwd=ROOT, check=True)
+                            session_patch("font", "type")
+                            obj = OUT / "type-font.o"
+                            built = compile_unit([*cxx_cmd, "-c", str(OUT / "font.cpp"), "-o", str(obj)])
+                            (OUT / "type-font-compile.txt").write_bytes(built.stdout)
+                            built.check_returncode()
+                            win_objs = [obj if p.name == "font.o" else p for p in win_objs]
+                            exe = OUT / "syllable-type-probe.elf"
+                            src = ROOT / "userland/syllable_type_probe.cpp"
+                            with (OUT / "type-link.txt").open("wb") as log:
+                                subprocess.run([*cxx_cmd, str(src), *app_objects, *map(str, win_objs), *client_libs,
+                                                "-o", str(exe)], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
+                            symbols = subprocess.check_output([nm, "-C", str(exe)], text=True)
+                            required = ("os::View::View(", "os::Font::GetStringWidths(", "os::Application::Application(")
+                            if any(" T " + s not in symbols for s in required) or subprocess.check_output([nm, "-u", str(exe)]).strip():
+                                raise RuntimeError("incomplete View/Font runtime probe")
+                            record["typeClient"] = {"elfSha256": hashlib.sha256(exe.read_bytes()).hexdigest(),
+                                "sourceSha256": hashlib.sha256(src.read_bytes()).hexdigest(), "symbolsChecked": required,
+                                "fontSource": next(s for s in sources if s["path"] == font_src),
+                                "fontBasePatchSha256": hashlib.sha256(base.read_bytes()).hexdigest()}
                 record["result"] = "NATIVE_LINKED_NOT_RUN" if record["linked"] else "NATIVE_LINK_FAILED"
                 entry = next(r for r in rows if r["unit"] == "server")
                 summary = {"upstreamRevision": REV, "result": record["result"], "runtimeVerified": False,
@@ -422,6 +455,8 @@ def main():
                            "link": {k: v for k, v in record["entryLink"].items() if k != "command"}}
                 if args.native_session:
                     summary["sessionPatches"] = session_patches
+                    if args.type_session:
+                        summary["typeClient"] = record["typeClient"]
                     if args.application_session:
                         summary["applicationClient"] = record["applicationClient"]
                     summary["keyboardSource"] = next(s for s in sources if s["path"] == keyboard_src)

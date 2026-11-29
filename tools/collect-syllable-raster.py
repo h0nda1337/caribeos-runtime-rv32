@@ -115,7 +115,7 @@ def collect(profile="raster"):
     print("PASS: 25 compiled units; three QMP captures, UART and baseline records verified")
 
 
-def verified_workers(lines, server_pid, application=False):
+def verified_workers(lines, server_pid, application=False, metrics=None):
     lines = [line.removeprefix("bash-5.3$ ") for line in lines]
     pattern = re.compile(r"\[syllable-peer\] client=([1-9]\d*) server=([1-9]\d*) channel=([1-9]\d*) qualifiers=0 close=(quit|abandon) PASS")
     clients = [m for line in lines if (m := pattern.fullmatch(line))]
@@ -134,6 +134,18 @@ def verified_workers(lines, server_pid, application=False):
         expected.append(f"[AppServer] joined app worker owner={actual[0][1]}")
         app_lines = [actual[0][0], "APP_STATUS=0", "Preferred Language: es (prio 0)", "Preferred Language: en (prio 1)"]
         require(all(lines.count(l) == 1 for l in app_lines), "missing original preferred language/callback evidence")
+        if metrics is not None:
+            font = re.compile(r"\[syllable-type\] client=([1-9]\d*) server=([1-9]\d*) i=(\d+) W=(\d+) W20=(\d+) accent=(\d+) mono=(\d+) asc=(\d+) asc20=(\d+) rollback=1 stale=1 malformed=1 PASS")
+            found = [m for line in lines if (m := font.fullmatch(line))]
+            require(len(found) == 1 and found[0][1] not in {*client_pids, actual[0][1], server_pid} and
+                    found[0][2] == server_pid and [l for l in lines if l.startswith("TYPE_STATUS=")] == ["TYPE_STATUS=0"],
+                    "wrong View/Font client or exit")
+            values = tuple(map(int, found[0].groups()[2:]))
+            i, w, w20, accent, mono, asc, asc20 = values
+            require(0 < i < w < w20 and min(accent, mono) > 0 and 0 < asc < asc20 and
+                    dict(zip(("i","W","W20","accent","mono","asc","asc20"), values)) == metrics, "wrong native font metrics")
+            expected.append(f"[AppServer] joined app worker owner={found[0][1]}")
+            app_lines.extend((found[0][0], "TYPE_STATUS=0"))
     require([line for line in lines if line.startswith("[AppServer] joined app worker ")] == expected and
             [line for line in lines if line.startswith("PEER_STATUS=")] == ["PEER_STATUS=0"] * 2,
             "missing/duplicated worker join or client exit")
@@ -141,8 +153,9 @@ def verified_workers(lines, server_pid, application=False):
 
 
 def collect_session(profile="session"):
-    app = profile == "app"
-    peer = profile in ("peer", "app")
+    typography = profile == "type"
+    app = profile == "app" or typography
+    peer = profile == "peer" or app
     stage = BUILD / f"syllable-server-{profile}"
     entry = load(stage / "entry-summary.json")
     require(entry["unportedOriginalUnits"] == ["vesadrv"] and len(entry["compiledOriginalUnits"]) == 26,
@@ -176,6 +189,12 @@ def collect_session(profile="session"):
         for key, expected in (("appServer", stage / "appserver.elf"), (profile+"Probe", stage / f"syllable-{profile}-probe.elf"),
                               ("initrd", BUILD / f"initrd-{profile}.img"), ("cbx", BUILD / "caribe_rv32.elf"), ("xnu", kernel)):
             require(digest(expected) == report["artifactSha256"][key], "stale guest input " + key)
+        if typography:
+            client = entry["typeClient"]
+            require(client["elfSha256"] == report["artifactSha256"]["typeProbe"] and
+                    digest(ROOT / "userland/syllable_type_probe.cpp") == client["sourceSha256"] and
+                    digest(stage / "syllable-app-probe.elf") == report["artifactSha256"]["appProbe"] and
+                    report["originalAppServer"]["windowDisplayed"] is False, "stale View/Font inputs or window claim")
         if app:
             require(report["originalAppServer"]["applicationRun"] and entry["applicationClient"]["elfSha256"] ==
                     report["artifactSha256"]["appProbe"] and digest(stage / "syllable-peer-probe.elf") ==
@@ -201,8 +220,8 @@ def collect_session(profile="session"):
         live = lines[lines.index(excerpt[5])+1:lines.index(closed)]
         if peer:
             pid = re.search(r"\bpid=(\d+)\b", excerpt[2])
-            require(pid and report["originalAppServer"]["workersJoined"] == (3 if app else 2), "missing live server")
-            excerpt[6:6] = verified_workers(live, pid[1], app)
+            require(pid and report["originalAppServer"]["workersJoined"] == 2 + int(app) + int(typography), "missing live server")
+            excerpt[6:6] = verified_workers(live, pid[1], app, report["originalAppServer"]["nativeViewFont"] if typography else None)
             if app:
                 early = lines[:lines.index(excerpt[2])]
                 rollback = "[syllable-app] absent server: construction rolled back PASS"
@@ -225,9 +244,9 @@ def collect_session(profile="session"):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=("raster", "display", "session", "peer", "app"), default="raster")
+    parser.add_argument("--profile", choices=("raster", "display", "session", "peer", "app", "type"), default="raster")
     profile = parser.parse_args().profile
-    if profile in ("session", "peer", "app"):
+    if profile in ("session", "peer", "app", "type"):
         collect_session(profile)
     else:
         collect(profile)

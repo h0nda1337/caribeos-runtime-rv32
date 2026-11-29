@@ -58,7 +58,7 @@ def scanout_fnv(image):
 
 def kernel_boot_args(args):
     flags = ["smp-start", "smp-gate-f"] if args.smp == 2 else []
-    if args.display_disk or any(getattr(args, p, None) for p in ("session_disk", "peer_disk", "app_disk")):
+    if args.display_disk or any(getattr(args, p, None) for p in ("session_disk", "peer_disk", "app_disk", "type_disk")):
         # This controller executable links the allocator-channel musl sysroot.
         flags += ["native-threads", "native-futex", "native-heap"]
     else:
@@ -434,15 +434,19 @@ def main():
     disks.add_argument("--session-disk", type=Path, help="Private HFS image with the linked original AppServer and client query")
     disks.add_argument("--peer-disk", type=Path, help="Private HFS with authenticated SrvApplication registration and matching kernel")
     disks.add_argument("--app-disk", type=Path, help="Private HFS with original Application and its native Looper client")
+    disks.add_argument("--type-disk", type=Path, help="Private HFS with the original View and native font service")
     parser.add_argument("--visible", action="store_true")
     parser.add_argument("--live", action="store_true", help="Open the real QEMU session; close its window to stop")
     parser.add_argument("--live-seconds", type=float, default=0,
                         help="Optional positive live-preview duration; zero waits for window close")
     args = parser.parse_args()
-    authenticated = args.app_disk or args.peer_disk
+    application_session = args.type_disk or args.app_disk
+    authenticated = application_session or args.peer_disk
     server_session = authenticated or args.session_disk
     private_disk = server_session or args.display_disk or args.raster_disk
     profile = "app" if args.app_disk else "peer" if args.peer_disk else "session" if args.session_disk else "display" if args.display_disk else "raster"
+    if args.type_disk:
+        profile = "type"
     if private_disk and (private_disk.resolve() == (ROOT / "hfsplus.img").resolve() or
                              any(v is True for k, v in vars(args).items() if k.startswith(("native_", "syllable_"))) or args.freetype):
         parser.error("raster gate requires a private disk and the base graphics profile")
@@ -531,7 +535,11 @@ def main():
         probe = ROOT / f"build/syllable-server-{profile}/syllable-{profile}-probe.elf"
         verify_font_elf(probe)
         artifacts[profile+"Probe"] = hashlib.sha256(probe.read_bytes()).hexdigest()
-        if args.app_disk:
+        if args.type_disk:
+            app_client = probe.parent / "syllable-app-probe.elf"
+            verify_font_elf(app_client)
+            artifacts["appProbe"] = hashlib.sha256(app_client.read_bytes()).hexdigest()
+        if application_session:
             peer_client = probe.parent / "syllable-peer-probe.elf"
             verify_font_elf(peer_client)
             artifacts["peerProbe"] = hashlib.sha256(peer_client.read_bytes()).hexdigest()
@@ -841,7 +849,7 @@ def main():
             wait("bash-5.3$ ")
             if server_session:
                 start = len(serial)
-                if args.app_disk:
+                if application_session:
                     uart.sendall(b"/bin/syllable-app-probe absent; echo ABSENT_STATUS=$?\n")
                     absent = wait_line(r"ABSENT_STATUS=(\d+)", start, 15)
                     if absent[1] != "0" or "[syllable-app] absent server: construction rolled back PASS" not in pump()[start:]:
@@ -864,7 +872,7 @@ def main():
                         owners.add(found[1])
                         server_pid = found[2]
                         wait_line(r"(?:bash-5\.3\$ )?\[AppServer\] joined app worker owner=" + found[1], pos, 8)
-                    if args.app_disk:
+                    if application_session:
                         pos = len(serial)
                         shift = lambda down: {"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": "shift"}}}
                         input_events(shift(True))
@@ -878,6 +886,19 @@ def main():
                             owners.add(app[1])
                         finally:
                             input_events(shift(False))
+                    if args.type_disk:
+                        pos = len(serial)
+                        uart.sendall(b"/bin/syllable-type-probe; echo TYPE_STATUS=$?\n")
+                        status = wait_line(r"TYPE_STATUS=(\d+)", pos, 35)
+                        m = re.search(r"\[syllable-type\] client=(\d+) server=(\d+) i=(\d+) W=(\d+) W20=(\d+) accent=(\d+) mono=(\d+) asc=(\d+) asc20=(\d+) rollback=1 stale=1 malformed=1 PASS", pump()[pos:])
+                        if status[1] != "0" or not m or m[1] in owners or m[2] != server_pid or m[1] == server_pid:
+                            raise RuntimeError("View/Font client failed: " + pump()[pos:][-1800:])
+                        i, w, w20, accent, mono, asc, asc20 = map(int, m.groups()[2:])
+                        if not (0 < i < w < w20 and accent > 0 and mono > 0 and 0 < asc < asc20):
+                            raise RuntimeError("invalid proportional, fixed or resized font metrics")
+                        font_metrics = dict(zip(("i","W","W20","accent","mono","asc","asc20"), (i,w,w20,accent,mono,asc,asc20)))
+                        wait_line(r"(?:bash-5\.3\$ )?\[AppServer\] joined app worker owner=" + m[1], pos, 8)
+                        owners.add(m[1])
                 else:
                     uart.sendall(b"/bin/syllable-session-probe; echo SESSION_STATUS=$?\n")
                     wait("\nSESSION_STATUS=0", after=start, timeout=30)
@@ -1259,7 +1280,8 @@ def main():
                       **({"originalAppServer": {"typedSettingsReply": True, "registrationAccepted": bool(authenticated),
                                                **({"workersJoined": len(owners), "clientClose": ["quit", "abandon"]} if authenticated else {}),
                                                **({"applicationRun": True, "callbacks": [1, 1, 1], "leftShift": True,
-                                                   "singletonAfterQuit": False} if args.app_disk else {}),
+                                                   "singletonAfterQuit": False} if application_session else {}),
+                                               **({"nativeViewFont": font_metrics, "windowDisplayed": False} if args.type_disk else {}),
                                                "titleGlyphs": True, "keyboardReload": True, "cursorPixelsCompared": 480000,
                                                "desktopRunning": False}} if server_session else {}),
                       **({"nativeDisplay": {"screenMode": "XRGB8888", "areaViews": 2, "presentedDamage": 3,

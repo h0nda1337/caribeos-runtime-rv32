@@ -1,0 +1,275 @@
+--- a/sapplication.cpp
++++ b/sapplication.cpp
+@@ -44,4 +44,5 @@
+ 
+ #include "caribe_peer.h"
++#include "caribe_font_wire.h"
+ #include "thread_runtime.h"
+ #include <memory>
+@@ -116,6 +117,6 @@
+ 	while( m_cFonts.empty() == false )
+ 	{
+-		std::set < FontNode * >::iterator i = m_cFonts.begin();
++		auto i = m_cFonts.begin();
+-		FontNode *pcNode = ( *i );
++		FontNode *pcNode = i->second;
+ 
+ 		pcNode->Release();
+@@ -333,9 +334,9 @@
+ 	if( m_cFontLock.Lock() == 0 )
+ 	{
+-		std::set < FontNode * >::iterator i = m_cFonts.find( ( FontNode * ) nID );
++		auto i = m_cFonts.find( nID );
+ 
+ 		if( i != m_cFonts.end() )
+ 		{
+-			pcInst = *i;
++			pcInst = i->second;
+ 		}
+ 		else
+@@ -685,5 +686,5 @@
+ 				break;
+ 			}
+-			std::set < FontNode * >::iterator i = m_cFonts.find( ( FontNode * ) hFont );
++			auto i = m_cFonts.find( hFont );
+ 
+ 			if( i == m_cFonts.end() )
+@@ -695,5 +696,5 @@
+ 				break;
+ 			}
+-			FontNode *pcNode = *i;
++			FontNode *pcNode = i->second;
+ 
+ 			SFontInstance *pcInstance = pcNode->GetInstance();
+@@ -743,59 +744,42 @@
+ 			break;
+ 		}
+-	case AR_CREATE_FONT:
+-		{
+-			FontNode *pcNode;
+-
+-			try
+-			{
+-				pcNode = new FontNode;
+-			}
+-			catch( ... )
+-			{
+-				dbprintf( "SrvApplication::DispatchMessage() Failed to create font node\n" );
+-				Message cReply;
+-
+-				cReply.AddInt32( "handle", -ENOMEM );
+-				pcReq->SendReply( &cReply );
+-				break;
+-			}
+-
+-			int hFontToken = int32 ( pcNode );
+-
+-			if( m_cFontLock.Lock() == 0 )
+-			{	// FIXME: Report the error
+-				m_cFonts.insert( pcNode );
+-				m_cFontLock.Unlock();
+-			}
+-			Message cReply;
+-
+-			cReply.AddInt32( "handle", hFontToken );
+-			pcReq->SendReply( &cReply );
+-			break;
+-		}
+-	case AR_DELETE_FONT:
+-		{
+-			int hFont = -1;
+-
+-			pcReq->FindInt( "handle", &hFont );
+-
+-			if( m_cFontLock.Lock() == 0 )
+-			{
+-				std::set < FontNode * >::iterator i = m_cFonts.find( ( FontNode * ) hFont );
+-
+-				if( i == m_cFonts.end() )
+-				{
+-					dbprintf( "Error: Attempt to delete invalid font %d\n", hFont );
+-					m_cFontLock.Unlock();
+-					break;
+-				}
+-				FontNode *pcNode = *i;
+-
+-				m_cFonts.erase( pcNode );
+-				pcNode->Release();
+-				m_cFontLock.Unlock();
+-			}
+-			break;
+-		}
++	case AR_CREATE_FONT:
++		{
++			Message reply;
++			int id = -ENOSPC;
++			if( m_cFonts.size() < 32 && m_nextFont < INT_MAX ) {
++				auto release = [](FontNode *n) { n->Release(); };
++				std::unique_ptr<FontNode, decltype(release)> node(new FontNode, release);
++				id = m_nextFont++;
++				m_cFonts.emplace(id, node.get());
++				node.release();
++			}
++			struct Unsent {
++				std::map<int,FontNode*> &fonts;
++				int id;
++				~Unsent() {
++					auto it = fonts.find(id);
++					if( it != fonts.end() ) { it->second->Release(); fonts.erase(it); }
++				}
++			} rollback{m_cFonts, id};
++			if( reply.AddInt32("handle", id) == 0 && pcReq->SendReply(&reply, (Handler*)NULL, 200000) == 0 )
++				rollback.id = -1;
++			break;
++		}
++	case AR_DELETE_FONT:
++		{
++			int32 id = 0;
++			pcReq->FindInt32("handle", &id);
++			auto it = m_cFonts.find(id);
++			int error = -ENOENT;
++			if( it != m_cFonts.end() ) {
++				it->second->Release();
++				m_cFonts.erase(it);
++				error = 0;
++			}
++			Message reply; reply.AddInt32("error", error);
++			pcReq->SendReply(&reply, (Handler*)NULL, 200000);
++			break;
++		}
+ 	case AR_SET_FONT_FAMILY_AND_STYLE:
+ 		{
+@@ -817,5 +801,5 @@
+ 				break;
+ 			}
+-			std::set < FontNode * >::iterator i = m_cFonts.find( ( FontNode * ) hFont );
++			auto i = m_cFonts.find( hFont );
+ 
+ 			if( i == m_cFonts.end() )
+@@ -827,5 +811,5 @@
+ 				break;
+ 			}
+-			FontNode *pcNode = *i;
++			FontNode *pcNode = i->second;
+ 
+ 			int nError = pcNode->SetFamilyAndStyle( pzFamily, pzStyle );
+@@ -883,5 +867,5 @@
+ 				break;
+ 			}
+-			std::set < FontNode * >::iterator i = m_cFonts.find( ( FontNode * ) hFont );
++			auto i = m_cFonts.find( hFont );
+ 
+ 			if( i == m_cFonts.end() )
+@@ -893,5 +877,5 @@
+ 				break;
+ 			}
+-			FontNode *pcNode = *i;
++			FontNode *pcNode = i->second;
+ 
+ 			pcNode->SnapPointSize( &vSize );
+@@ -1322,5 +1306,5 @@
+ 			if( m_cFontLock.Lock() == 0 )
+ 			{
+-				std::set < FontNode * >::iterator i = m_cFonts.find( ( FontNode * ) psReq->hFontToken );
++				auto i = m_cFonts.find( psReq->hFontToken );
+ 
+ 				if( i == m_cFonts.end() )
+@@ -1333,5 +1317,5 @@
+ 				}
+ 
+-				SFontInstance *pcFont = ( *i )->GetInstance();
++				SFontInstance *pcFont = i->second->GetInstance();
+ 
+ 				if( NULL == pcFont )
+@@ -1381,5 +1365,5 @@
+ 			if( m_cFontLock.Lock() == 0 )
+ 			{
+-				std::set < FontNode * >::iterator i = m_cFonts.find( ( FontNode * ) psReq->hFontToken );
++				auto i = m_cFonts.find( psReq->hFontToken );
+ 
+ 				if( i == m_cFonts.end() )
+@@ -1392,5 +1376,5 @@
+ 				}
+ 
+-				SFontInstance *pcFont = ( *i )->GetInstance();
++				SFontInstance *pcFont = i->second->GetInstance();
+ 
+ 				if( NULL == pcFont )
+@@ -1437,5 +1421,5 @@
+ 			{
+ 
+-				std::set < FontNode * >::iterator i = m_cFonts.find( ( FontNode * ) psReq->hFontToken );
++				auto i = m_cFonts.find( psReq->hFontToken );
+ 
+ 				if( i == m_cFonts.end() )
+@@ -1447,5 +1431,5 @@
+ 					return ( true );
+ 				}
+-				SFontInstance *pcFont = ( *i )->GetInstance();
++				SFontInstance *pcFont = i->second->GetInstance();
+ 
+ 				if( NULL == pcFont )
+@@ -1690,4 +1674,9 @@
+ 		}
+ 		if( peer.pid != m_hOwner ) continue;
++		if( code == AR_CREATE_FONT || code == AR_DELETE_FONT || code == AR_SET_FONT_FAMILY_AND_STYLE ||
++		    code == AR_SET_FONT_PROPERTIES || code == AR_GET_STRING_WIDTHS ) {
++			m_controller.submit({code, bytes, len, peer});
++			continue;
++		}
+ 		if( code == M_QUIT && len == 0 ) { Lock(); DispatchMessage( bytes, code ); Unlock(); return; }
+ 		if( code == AR_GET_QUALIFIERS && len == sizeof(AR_GetQualifiers_s) ) {
+@@ -1716,4 +1705,47 @@
+ }
+ 
++void SrvApplication::ControllerDispatch(const CaribeControllerCall::Request &r)
++{
++	if( r.peer.pid != m_hOwner || r.peer.reply <= 0 ) return;
++	if( r.code == AR_GET_STRING_WIDTHS ) {
++		int32 result[1 + caribe_width::limit] = {-EINVAL};
++		int32 font = 0, count = 0;
++		caribe_width::Slice slices[caribe_width::limit];
++		if( caribe_width::parse(r.bytes, r.size, r.peer.reply, font, count, slices) ) {
++			auto it = m_cFonts.find(font);
++			auto face = it == m_cFonts.end() ? nullptr : it->second->GetInstance();
++			result[0] = face ? 0 : -ENOENT;
++			if( face ) for( int i=0; i<count; ++i )
++				result[i+1] = face->GetStringWidth(slices[i].text, slices[i].size);
++		}
++		send_msg_x(r.peer.reply, 0, result, sizeof(int32)*(1+(result[0] ? 0 : count)), 200000);
++		return;
++	}
++	if( !caribe_peer_reply_matches(r.bytes, r.size, r.peer) ) return;
++	Message req;
++	if( req.Unflatten(static_cast<const uint8*>(r.bytes), r.size) || uint32(req.GetCode()) != r.code ) return;
++	int error = 0;
++	if( r.code == AR_SET_FONT_PROPERTIES || r.code == AR_SET_FONT_FAMILY_AND_STYLE ) {
++		int32 id = 0;
++		req.FindInt32("handle", &id);
++		auto it = m_cFonts.find(id);
++		if( it == m_cFonts.end() ) error = ENOENT;
++		else if( r.code == AR_SET_FONT_PROPERTIES ) {
++			float size, rot, shear; int32 flags;
++			if( !it->second->GetInstance() || req.FindFloat("size", &size) || !(size >= 1 && size <= 96) ||
++			    req.FindFloat("rotation", &rot) || !(rot >= -360 && rot <= 360) ||
++			    req.FindFloat("shear", &shear) || !(shear >= -90 && shear <= 90) ||
++			    req.FindInt32("flags", &flags) || (uint32(flags) & ~0x8000000fU) ) error = EINVAL;
++		} else {
++			const char *family, *style;
++			if( req.FindString("family", &family) || req.FindString("style", &style) ||
++			    !*family || !*style || strlen(family) >= FONT_FAMILY_LENGTH || strlen(style) >= FONT_STYLE_LENGTH ) error = EINVAL;
++		}
++	}
++	if( error ) {
++		Message reply; reply.AddInt32("error", -error); req.SendReply(&reply, (Handler*)NULL, 200000);
++	} else DispatchMessage(&req);
++}
++
+ void SrvApplication::ReapWorkers( bool stopping )
+ {
+@@ -1721,4 +1753,5 @@
+ 	for( SrvApplication *app = s_pcFirstApp, *next; app; app = next ) {
+ 		next = app->m_pcNext;
++		app->m_controller.drain(stopping, [app](const CaribeControllerCall::Request &r) { app->ControllerDispatch(r); });
+ 		if( stopping ) delete_port( app->m_hReqPort );
+ 		else if( !__atomic_load_n( &app->m_workerDone, __ATOMIC_ACQUIRE ) ) continue;

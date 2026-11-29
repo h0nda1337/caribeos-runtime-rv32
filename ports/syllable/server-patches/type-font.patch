@@ -1,0 +1,248 @@
+--- a/font.cpp
++++ b/font.cpp
+@@ -50,4 +50,15 @@
+ };
+ 
++#include "caribe_font_wire.h"
++#include "caribe_peer.h"
++
++namespace {
++struct NativeReply {
++	port_id id;
++	explicit NativeReply(port_id dst) : id(caribe_peer_reply_port(dst)) {}
++	~NativeReply() { if( id > 0 ) delete_port(id); }
++};
++}
++
+ void Font::_CommonInit()
+ {
+@@ -65,10 +76,12 @@
+ 	m_sProps.m_nFlags = 0;
+ 	m_hFontHandle = -1;
+-	m_hReplyPort = create_port( "font_reply", DEFAULT_PORT_SIZE );
+-
+-	port_id hPort = Application::GetInstance()->GetAppPort(  );
+-
+-	Messenger( hPort ).SendMessage( &cReq, &cReply );
+-	cReply.FindInt( "handle", &m_hFontHandle );
++	m_sHeight = {};
++	port_id dst = Application::GetInstance()->GetAppPort();
++	NativeReply reply(dst);
++	if( reply.id <= 0 || Messenger(dst).SendMessage(&cReq, &cReply, 2000000, 2000000) ||
++	    cReply.FindInt32("handle", &m_hFontHandle) || m_hFontHandle <= 0 )
++		throw std::runtime_error("font allocation");
++	m_hReplyPort = reply.id;
++	reply.id = -1;
+ }
+ 
+@@ -78,46 +91,20 @@
+ }
+ 
+-Font::Font( const Font & cOrig )
+-{
+-	_CommonInit();
+-
+-	// Make sure SetProperties() really takes action
+-	m_sProps.m_vSize = -1.0f;
+-	m_sProps.m_vRotation = -2.0f;
+-	m_sProps.m_vShear = -3.0f;
+-
+-
+-	SetFamilyAndStyle( cOrig.m_sProps.m_cFamily.c_str(), cOrig.m_sProps.m_cStyle.c_str(  ) );
+-	_SetProperties(cOrig.m_sProps);
+-}
+-
+-Font::Font( const String & cConfigName )
+-{
+-	_CommonInit();
+-	font_properties sProps;
+-
+-	if( GetDefaultFont( cConfigName, &sProps ) != 0 )
+-	{
+-		throw( std::runtime_error( "Configuration not found" ) );
+-	}
+-
+-	SetFamilyAndStyle(sProps.m_cFamily.c_str(),sProps.m_cStyle.c_str());
+-
+-	if( SetProperties( sProps ) != 0 )
+-	{
+-		throw( std::runtime_error( "Failed to set properties" ) );
+-	}
+-}
+-
+-Font::Font( const font_properties & sProps )
+-{
+-	_CommonInit();
+-	if( SetProperties( sProps ) != 0 )
+-	{
+-		throw( std::runtime_error( "Failed to set properties" ) );
+-	}
+-}
+-
+-
++Font::Font( const Font & cOrig ) : Font(cOrig.m_sProps) {}
++
++Font::Font( const String & cConfigName ) : Font()
++{
++	try {
++		if( SetProperties(cConfigName) ) throw std::runtime_error("configured font");
++	} catch (...) { atomic_set(&m_nRefCount, 0); throw; }
++}
++
++Font::Font( const font_properties & sProps ) : Font()
++{
++	try {
++		if( SetProperties(sProps) ) throw std::runtime_error("font properties");
++	} catch (...) { atomic_set(&m_nRefCount, 0); throw; }
++}
++
+ Font::~Font()
+ {
+@@ -125,11 +112,9 @@
+ 	assert( atomic_read( &m_nRefCount ) == 0 );
+ 
+-	Message cReq( AR_DELETE_FONT );
+-
+-	cReq.AddInt32( "handle", m_hFontHandle );
+-
+-	port_id hPort = Application::GetInstance()->GetAppPort(  );
+-
+-	Messenger( hPort ).SendMessage( &cReq );
++	try {
++		Message req(AR_DELETE_FONT), reply;
++		if( !req.AddInt32("handle", m_hFontHandle) )
++			Messenger(Application::GetInstance()->GetAppPort()).SendMessage(&req, &reply, 200000, 200000);
++	} catch (...) {} // App teardown also releases any remaining nodes.
+ 	delete_port( m_hReplyPort );
+ }
+@@ -199,5 +184,5 @@
+ 	port_id hPort = Application::GetInstance()->GetAppPort(  );
+ 
+-	Messenger( hPort ).SendMessage( &cReq, &cReply );
++	if( Messenger(hPort).SendMessage(&cReq, &cReply, 2000000, 2000000) ) return -1;
+ 
+ 	int nError = -EINVAL;
+@@ -211,7 +196,5 @@
+ 		int32 nLineGap;
+ 
+-		cReply.FindInt( "ascender", &nAscender );
+-		cReply.FindInt( "descender", &nDescender );
+-		cReply.FindInt( "line_gap", &nLineGap );
++		if( cReply.FindInt("ascender", &nAscender) || cReply.FindInt("descender", &nDescender) || cReply.FindInt("line_gap", &nLineGap) ) { errno = EINVAL; return -1; }
+ 
+ 		m_sHeight.ascender = nAscender;
+@@ -281,5 +264,5 @@
+ 		port_id hPort = Application::GetInstance()->GetAppPort(  );
+ 
+-		Messenger( hPort ).SendMessage( &cReq, &cReply );
++		if( Messenger(hPort).SendMessage(&cReq, &cReply, 2000000, 2000000) ) return -1;
+ 
+ 		int nError = -EINVAL;
+@@ -293,7 +276,5 @@
+ 			int32 nLineGap;
+ 
+-			cReply.FindInt( "ascender", &nAscender );
+-			cReply.FindInt( "descender", &nDescender );
+-			cReply.FindInt( "line_gap", &nLineGap );
++			if( cReply.FindInt("ascender", &nAscender) || cReply.FindInt("descender", &nDescender) || cReply.FindInt("line_gap", &nLineGap) ) { errno = EINVAL; return -1; }
+ 
+ 			m_sHeight.ascender = nAscender;
+@@ -367,7 +348,8 @@
+ {
+ 	const char *apzStrPtr[] = { pzString };
+-	float vWidth;
++	float vWidth = 0;
+ 
+-	if( nLength == -1 ) nLength = strlen( pzString );
++	if( !pzString ) { errno = EINVAL; return 0; }
++	if( nLength == -1 ) nLength = strnlen(pzString, caribe_width::max_bytes);
+ 
+ 	GetStringWidths( apzStrPtr, &nLength, 1, &vWidth );
+@@ -383,60 +365,31 @@
+ void Font::GetStringWidths( const char **apzStringArray, const int *anLengthArray, int nStringCount, float *avWidthArray ) const
+ {
+-	int i;
+-
+-	// The first string size, and one byte of the first string is already included
+-	int nBufSize = sizeof( AR_GetStringWidths_s ) - sizeof( int ) - 1;
+-
+-	for( i = 0; i < nStringCount; ++i )
+-	{
+-		nBufSize += anLengthArray[i] + sizeof( int );
+-	}
+-
+-	AR_GetStringWidths_s *psReq;
+-
+-	char *pBuffer = new char[nBufSize];
+-
+-	psReq = ( AR_GetStringWidths_s * ) pBuffer;
+-
+-	psReq->hReply = m_hReplyPort;
+-	psReq->hFontToken = m_hFontHandle;
+-	psReq->nStringCount = nStringCount;
+-
+-	int *pnLen = &psReq->sFirstHeader.nLength;
+-
+-	for( i = 0; i < nStringCount; ++i )
+-	{
+-		int nLen = anLengthArray[i];
+-
+-		*pnLen = nLen;
+-		pnLen++;
+-
+-		memcpy( pnLen, apzStringArray[i], nLen );
+-		pnLen = ( int * )( ( ( uint8 * )pnLen ) + nLen );
+-	}
+-	if( send_msg( Application::GetInstance()->GetAppPort(  ), AR_GET_STRING_WIDTHS, psReq, nBufSize ) == 0 )
+-	{
+-		AR_GetStringWidthsReply_s *psReply = ( AR_GetStringWidthsReply_s * ) pBuffer;
+-
+-		if( get_msg( m_hReplyPort, NULL, psReply, nBufSize ) == 0 )
+-		{
+-			if( 0 == psReply->nError )
+-			{
+-				for( i = 0; i < nStringCount; ++i )
+-				{
+-					avWidthArray[i] = psReply->anLengths[i];
+-				}
+-			}
+-		}
+-		else
+-		{
+-			dbprintf( "Error: Font::GetStringWidths() failed to get reply from %d (%p) (%p)\n", m_hReplyPort, &m_hReplyPort, this );
+-		}
+-	}
+-	else
+-	{
+-		dbprintf( "Error: Font::GetStringWidths() failed to send AR_GET_STRING_WIDTHS to server\n" );
+-	}
+-	delete[]pBuffer;
++	if( nStringCount < 1 || nStringCount > caribe_width::limit || !avWidthArray ) { errno=EINVAL; return; }
++	for( int i=0; i<nStringCount; ++i ) avWidthArray[i] = 0;
++	if( !apzStringArray || !anLengthArray ) { errno=EINVAL; return; }
++	uint8 wire[caribe_width::max_bytes];
++	static_assert(offsetof(AR_GetStringWidths_s, sFirstHeader) == 3*sizeof(int32));
++	size_t used = 3*sizeof(int32);
++	for( int i=0; i<nStringCount; ++i ) {
++		int32 n = anLengthArray[i];
++		if( !apzStringArray[i] || n < 0 || sizeof(wire)-used < sizeof(n) ||
++		    size_t(n) > sizeof(wire)-used-sizeof(n) ) { errno=EINVAL; return; }
++		memcpy(wire+used, &n, sizeof(n)); used+=sizeof(n);
++		memcpy(wire+used, apzStringArray[i], n); used+=n;
++	}
++	auto app = Application::GetInstance();
++	port_info server{};
++	if( get_port_info(app->GetServerPort(), &server) ) return;
++	NativeReply reply(app->GetAppPort());
++	if( reply.id <= 0 ) return;
++	int32 header[] = {reply.id, m_hFontHandle, nStringCount};
++	memcpy(wire, header, sizeof(header));
++	if( caribe_peer_send(app->GetAppPort(), AR_GET_STRING_WIDTHS, wire, used, 2000000, 0, reply.id) ) return;
++	int32 result[1+caribe_width::limit]; uint32 code; size_t size; CaribePeer peer;
++	if( caribe_peer_receive(reply.id, &code, result, sizeof(result), 2000000, &size, &peer) ) return;
++	if( code || peer.pid != server.pi_owner || size < sizeof(int32) ) { errno=EPROTO; return; }
++	if( result[0] != 0 ) { errno = result[0] == -ENOENT ? ENOENT : EINVAL; return; }
++	if( size != (1+nStringCount)*sizeof(int32) ) { errno=EPROTO; return; }
++	for( int i=0; i<nStringCount; ++i ) avWidthArray[i] = result[i+1];
+ }
+ 
