@@ -197,3 +197,9 @@ to BSD. No external component is relicensed and no binary Release is added.
 The later optional RV32 raster profile patches the original DisplayDriver.
 Kurt Skauen, Arno Klenke and Sam Lantinga (SDL) remain credited in the source.
 The patch retains the original grant and notices, not the runtime BSD license.
+
+The native display profile also patches the same upstream server's desktop
+initialization. That patch is derived and retains the original terms. The
+original server bitmap and client bitmap/color tables retain their notices;
+only the independent CaribeOS display backend, diagnostic adapter and test
+integration are runtime BSD-2-Clause code. No binary release is included.

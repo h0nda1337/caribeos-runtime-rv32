@@ -56,3 +56,6 @@ address and stride. Implement a native display driver that owns that
 backing area and presents damage to the graphics device. The original
 `server.cpp` also needs the filesystem/watch and typed message-code path
 resolved before the server can service the original clients.
+
+The subsequent [native display profile](SYLLABLE_NATIVE_DISPLAY.md) exercises
+that area ownership and damage path using a real driver and SrvBitmap.

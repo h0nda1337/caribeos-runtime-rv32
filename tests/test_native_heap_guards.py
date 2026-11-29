@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -98,7 +99,22 @@ class HeapGuards(unittest.TestCase):
         self.assertNotEqual(result.returncode,0); self.assertIn("Heap gates are supported",result.stderr)
         self.assertIn("-SyllableHeap:$SyllableHeap -DisableNativeHeap:$DisableNativeHeap -HeapGate $HeapGate",(ROOT/"testproject.ps1").read_text())
     def test_boot_optin_not_default(self):
-        self.assertIn('("native-heap " if args.native_heap else "")',(ROOT/"scripts/test-graphics.py").read_text())
+        args = SimpleNamespace(smp=1, native_heap=False, native_threads=False, native_futex=False,
+                               native_threads_disabled=False, native_futex_disabled=False, display_disk=None)
+        self.assertEqual(runner.kernel_boot_args(args), "process-gate-11")
+        args.smp = 2
+        args.native_threads = args.native_futex = True
+        prefix = "smp-start smp-gate-f native-threads native-futex "
+        self.assertEqual(runner.kernel_boot_args(args), prefix + "process-gate-11")
+        args.native_heap = True
+        self.assertEqual(runner.kernel_boot_args(args), prefix + "native-heap process-gate-11")
+        args.native_heap = False
+        args.native_threads_disabled = args.native_futex_disabled = True
+        self.assertEqual(runner.kernel_boot_args(args), "smp-start smp-gate-f process-gate-11")
+        args.native_threads_disabled = args.native_futex_disabled = False
+        args.native_threads = args.native_futex = False
+        args.display_disk = Path("isolated-display.img")
+        self.assertEqual(runner.kernel_boot_args(args), prefix + "native-heap process-gate-11")
     def test_paired_kernel_protects_rounded_stack_and_defers_cancel(self):
         path=ROOT.parent.parent/"xnu-2050.48.11/osfmk/riscv32"
         if not path.exists(): self.skipTest("paired kernel required")

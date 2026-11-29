@@ -16,6 +16,16 @@ runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 
 class ProfileGuards(unittest.TestCase):
+    def test_display_damage_preserves_last_presented_pixels_outside_overlap(self):
+        image = runner.Image.new("RGB", (800, 600))
+        image.paste((23, 64, 91), (90, 80, 154, 128))
+        image.paste((238, 179, 62), (90, 84, 154, 85))
+        image.paste(image.crop((90, 82, 126, 86)), (98, 83))
+        runner.validate_display_tile(image)
+        image.putpixel((140, 110), (18, 238, 18))
+        with self.assertRaisesRegex(RuntimeError, "native display mismatch"):
+            runner.validate_display_tile(image)
+
     def test_raster_oracle_rejects_a_single_wrong_pixel(self):
         # Construct the reference by moving a snapshot, not by reversing the address mapping.
         image = runner.Image.new("RGB", (800, 600))

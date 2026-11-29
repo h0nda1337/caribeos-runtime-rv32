@@ -43,6 +43,33 @@ def scanout_fnv(image):
     return value
 
 
+def kernel_boot_args(args):
+    flags = ["smp-start", "smp-gate-f"] if args.smp == 2 else []
+    if args.display_disk:
+        # This controller executable links the allocator-channel musl sysroot.
+        flags += ["native-threads", "native-futex", "native-heap"]
+    else:
+        if args.native_threads and not args.native_threads_disabled:
+            flags.append("native-threads")
+        if args.native_futex and not args.native_futex_disabled:
+            flags.append("native-futex")
+        if args.native_heap:
+            flags.append("native-heap")
+    return " ".join([*flags, "process-gate-11"])
+
+
+def validate_display_tile(image):
+    if image.size != (800, 600):
+        raise RuntimeError("wrong native display geometry")
+    pixels = image.convert("RGB").load()
+    for y in range(80, 128):
+        for x in range(90, 154):
+            source_y = y-1 if 98 <= x <= 133 and 83 <= y <= 86 else y
+            expected = (238, 179, 62) if source_y == 84 else (23, 64, 91)
+            if pixels[x, y] != expected:
+                raise RuntimeError(f"native display mismatch at ({x},{y}): {pixels[x,y]} != {expected}")
+
+
 def validate_raster_tile(image):
     if image.size != (800, 600):
         raise RuntimeError("wrong raster scanout geometry")
@@ -388,13 +415,17 @@ def main():
     parser.add_argument("--messenger-gate", choices=tuple("ABC"), default="C")
     parser.add_argument("--syllable-variant", action="store_true", help="Original typed GUI values and bounded Message/Variant transport, not complete AppServer/Desktop")
     parser.add_argument("--variant-gate", choices=tuple("ABC"), default="C")
-    parser.add_argument("--raster-disk", type=Path, help="Isolated HFS image with the scalar raster probe and base graphics profile")
+    disks = parser.add_mutually_exclusive_group()
+    disks.add_argument("--raster-disk", type=Path, help="Isolated HFS image with the scalar raster probe")
+    disks.add_argument("--display-disk", type=Path, help="Isolated HFS image with the native DisplayDriver probe")
     parser.add_argument("--visible", action="store_true")
     parser.add_argument("--live", action="store_true", help="Open the real QEMU session; close its window to stop")
     parser.add_argument("--live-seconds", type=float, default=0,
                         help="Optional positive live-preview duration; zero waits for window close")
     args = parser.parse_args()
-    if args.raster_disk and (args.raster_disk.resolve() == (ROOT / "hfsplus.img").resolve() or
+    private_disk = args.display_disk or args.raster_disk
+    profile = "display" if args.display_disk else "raster"
+    if private_disk and (private_disk.resolve() == (ROOT / "hfsplus.img").resolve() or
                              any(v is True for k, v in vars(args).items() if k.startswith(("native_", "syllable_"))) or args.freetype):
         parser.error("raster gate requires a private disk and the base graphics profile")
     args.syllable_messenger = args.syllable_messenger or args.syllable_variant
@@ -432,8 +463,8 @@ def main():
     name = ("opensbi" if args.bios == "default" else "securesbi") + f"-smp{args.smp}"
     if args.cpu:
         name += "-imacsu" if args.cpu == IMACSU_CPU else "-custom-cpu"
-    if args.raster_disk:
-        name += "-raster"
+    if private_disk:
+        name += "-" + profile
     if args.live:
         name += "-live"
     if args.native_sync:
@@ -478,14 +509,14 @@ def main():
                           "bios": args.bios, "live": args.live}, indent=2) + "\n")
     verify_abi()
     artifacts = build_hashes(args.native_cxx, args.syllable_string, args.syllable_message, args.native_sync, args.freetype, args.native_threads)
-    if args.raster_disk:
-        probe = ROOT / "build/syllable-server-raster/syllable-raster-probe.elf"
+    if private_disk:
+        probe = ROOT / f"build/syllable-server-{profile}/syllable-{profile}-probe.elf"
         verify_font_elf(probe)
-        artifacts.update(rasterProbe=hashlib.sha256(probe.read_bytes()).hexdigest(),
-                         initrd=hashlib.sha256((ROOT / "build/initrd-raster.img").read_bytes()).hexdigest(),
-                         rasterDisk=hashlib.sha256(args.raster_disk.read_bytes()).hexdigest())
+        artifacts[profile+"Probe"] = hashlib.sha256(probe.read_bytes()).hexdigest()
+        artifacts["initrd"] = hashlib.sha256((ROOT / f"build/initrd-{profile}.img").read_bytes()).hexdigest()
+        artifacts[profile+"Disk"] = hashlib.sha256(private_disk.read_bytes()).hexdigest()
         from runpy import run_path
-        hfs = run_path(str(ROOT / "scripts/update-hfs-kernel.py"))["HFSPlusImage"](args.raster_disk, read_only=True)
+        hfs = run_path(str(ROOT / "scripts/update-hfs-kernel.py"))["HFSPlusImage"](private_disk, read_only=True)
         try:
             hfs.mount()
             for entry, key in (("/kernel.elf", "xnu"), ("/initrd.img", "initrd")):
@@ -689,7 +720,7 @@ def main():
     qmp_port, uart_port = free_port(), free_port()
     cmd = ["qemu-system-riscv32", "-M", "virt", "-m", "256", "-smp", str(args.smp),
            "-bios", args.bios, "-kernel", str(ROOT / "build/caribe_rv32.elf"),
-           "-drive", f"if=none,file={args.raster_disk or ROOT / 'hfsplus.img'},format=raw,id=vd0",
+           "-drive", f"if=none,file={private_disk or ROOT / 'hfsplus.img'},format=raw,id=vd0",
            "-device", "virtio-blk-device,drive=vd0",
            "-device", "virtio-gpu-device", "-device", "virtio-keyboard-device",
            "-device", "virtio-tablet-device",
@@ -697,10 +728,7 @@ def main():
            "-monitor", "none", "-qmp", f"tcp:127.0.0.1:{qmp_port},server=on,wait=off",
            "-serial", f"tcp:127.0.0.1:{uart_port},server=on,wait=off",
            "-snapshot", "-no-reboot", "-S",
-           "-append", ("smp-start smp-gate-f " if args.smp == 2 else "") +
-           ("native-threads " if args.native_threads and not args.native_threads_disabled else "") +
-           ("native-futex " if args.native_futex and not args.native_futex_disabled else "") +
-           ("native-heap " if args.native_heap else "") + "process-gate-11"]
+           "-append", kernel_boot_args(args)]
     if args.cpu:
         cmd += ["-cpu", args.cpu]
     serial = bytearray()
@@ -734,14 +762,14 @@ def main():
             until = time.monotonic() + 1.0
             while time.monotonic() < until:
                 pump(); time.sleep(0.01)
-        def capture(label):
+        def capture(label, minimum_colors=10):
             settle()
             # QEMU's Windows file API still rejects long screendump paths.
             ppm = qmp_capture_path(name, label)
             qmp.call("screendump", filename=str(ppm))
             with Image.open(ppm) as source:
                 img = source.convert("RGB")
-            if img.size != (800, 600) or len(img.getcolors(480000) or []) < 10:
+            if img.size != (800, 600) or len(img.getcolors(480000) or []) < minimum_colors:
                 raise RuntimeError(f"blank/incorrect scanout: {ppm}")
             img.save(out / f"{label}.png")
             ppm.unlink()
@@ -773,6 +801,17 @@ def main():
             qmp = Qmp(qmp_port)
             qmp.call("cont")
             wait("bash-5.3$ ")
+            if args.display_disk:
+                start = len(serial)
+                uart.sendall(b"/bin/syllable-display-probe; echo DISPLAY_STATUS=$?\n")
+                wait("\nDISPLAY_STATUS=", after=start)
+                wait("bash-5.3$ ", after=start)
+                lines = pump()[start:].splitlines()
+                if ("[syllable-display] SrvBitmap registered; object=1 views=2 fill/line/overlap=3 offscreen=0 released PASS" not in lines or
+                        "[syllable-display] clone ENOSPC: backing allocation reclaimed, no published bitmap PASS" not in lines or
+                        "DISPLAY_STATUS=0" not in lines):
+                    raise RuntimeError("native DisplayDriver guest gate failed")
+                validate_display_tile(capture("00-native-display", minimum_colors=3))
             if args.raster_disk:
                 start = len(serial)
                 uart.sendall(b"/bin/syllable-raster-probe; echo RASTER_STATUS=$?\n")
@@ -1120,6 +1159,8 @@ def main():
                       "bios": args.bios, "gates": ["A-video", "B-negative-ABI", "C-userspace-Syllable-component",
                       "D-keyboard-mouse-drag", "E-event-integrity-exit-Bash"],
                       "resolution": [800, 600],
+                      **({"nativeDisplay": {"screenMode": "XRGB8888", "areaViews": 2, "presentedDamage": 3,
+                                            "scanoutPixelsCompared": 3072, "appServerRunning": False}} if args.display_disk else {}),
                       **({"serverRaster": {"overlapCases":7168, "scanoutPixelsCompared":3072,
                                           "appServerRunning":False}} if args.raster_disk else {}),
                       "sessionRestarts": 1,

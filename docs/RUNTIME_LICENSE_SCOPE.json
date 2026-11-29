@@ -15,6 +15,10 @@
                    "generatedFilesMustNotCarryProjectHeader":  true
                },
     "licensedCodeFiles":  [
+                              "ports/syllable/server-native/caribe_display.cpp",
+                              "ports/syllable/server-native/caribe_display.h",
+                              "ports/syllable/server-native/dbprintf.cpp",
+                              "userland/syllable_display_probe.cpp",
                               "ports/syllable/server-native/caribe_raster.h",
                               "scripts/test-syllable-raster.ps1",
                               "userland/syllable_raster_probe.cpp",
@@ -317,6 +321,16 @@
                               }
                           ],
     "reviewedNonCodeBoundaries":  [
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-display-rv32.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Selects the native screen in original desktop.cpp. Upstream GNU Library v2 grant and other original notices remain; not BSD."
+                                      },
+                                      {
+                                          "path": "docs/evidence/syllable-server-display-20261128/*",
+                                          "classification": "GENERATED_EVIDENCE",
+                                          "reason": "Real driver and SrvBitmap test only; not evidence of a running AppServer or desktop."
+                                      },
                                       {
                                           "path": "ports/syllable/server-patches/ddriver-raster-rv32.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",

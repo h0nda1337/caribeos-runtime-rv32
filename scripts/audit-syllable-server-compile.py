@@ -42,13 +42,18 @@ def main():
     parser.add_argument("--retain-evidence", action="store_true", help="Retain truthful partial compiler proof, never server runtime success")
     parser.add_argument("--native-raster", action="store_true", help="Compile the RV32 scalar DisplayDriver; keep the pristine inventory separate")
     parser.add_argument("--check-raster", action="store_true", help="Gate only the raster profile and its probe; reject new unported units")
+    parser.add_argument("--check-display", action="store_true", help="Build the native DisplayDriver used by desktop.cpp and its separate guest test")
     args = parser.parse_args()
-    args.native_raster |= args.check_raster
-    OUT = ROOT / "build" / ("syllable-server-raster" if args.native_raster else "syllable-server-frontier")
+    args.native_raster |= args.check_raster or args.check_display
+    OUT = ROOT / "build" / ("syllable-server-display" if args.check_display else
+                            "syllable-server-raster" if args.native_raster else "syllable-server-frontier")
+    if args.check_display and args.retain_evidence:
+        parser.error("display evidence is retained separately from the historical compilation audits")
     helpers = client_helpers()
     if subprocess.check_output(["git", "-C", str(REPO), "rev-parse", "HEAD"], text=True).strip() != REV:
         raise RuntimeError("wrong pinned upstream server revision")
-    raw = subprocess.check_output(["git", "-C", str(REPO), "ls-tree", "-rz", REV, "system/sys/include", PREFIX])
+    client_bitmap = "system/sys/appserver/libsyllable/gui/bitmap.cpp"
+    raw = subprocess.check_output(["git", "-C", str(REPO), "ls-tree", "-rz", REV, "system/sys/include", PREFIX, client_bitmap])
     objects = {}
     for entry in raw.split(b"\0"):
         if entry:
@@ -83,7 +88,8 @@ def main():
             sources.append({"path": name, "upstreamGitBlob": objects[name], "normalizedSha256": hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()})
     for path in sorted((OUT / "include").rglob("*")):
         if path.is_file():
-            name = "system/sys/include/" + path.relative_to(OUT / "include").as_posix()
+            alias = path.relative_to(OUT / "include").as_posix()
+            name = "system/sys/include/" + ("atheos/sysinfo.h" if alias == "syllable/sysinfo.h" else alias)
             helpers.verify_header(path.read_bytes(), objects.get(name), name)
 
     workspace = ROOT.parent.parent
@@ -101,22 +107,14 @@ def main():
              "-DCARIBE_SYLLABLE_MESSAGE_VARIANT", "-include", "third_party/syllable/system/sys/include/atheos/kdebug.h",
              "-include", "string.h", "-include", "limits.h", "-include", "ports/syllable/native/atheos/types.h",
              *["-I" + str(path) for path in includes]]
-    rows = []
-    for unit in units:
-        source = OUT / (unit + ".cpp")
-        data = original(PREFIX + unit + ".cpp", source)
-        patch = None
-        if args.native_raster and unit == "ddriver":
-            patch = ROOT / "ports/syllable/server-patches/ddriver-raster-rv32.patch"
-            subprocess.run(["git", "apply", "--directory=" + OUT.relative_to(ROOT).as_posix(), str(patch)], cwd=ROOT, check=True)
-        target = OUT / (unit + ".o")
-        command = [str(workspace / "msys64/usr/bin/bash.exe"), "scripts/riscv32-musl-cxx.sh", *flags, "-c", str(source), "-o", str(target)]
+    def compile_unit(command):
         for attempt in range(16):
             result = subprocess.run(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             missing = re.search(rb"fatal error: ([A-Za-z0-9_./-]+): No such file or directory", result.stdout)
             if not missing:
                 break
-            name = "system/sys/include/" + missing[1].decode()
+            alias = missing[1].decode()
+            name = "system/sys/include/" + ("atheos/sysinfo.h" if alias == "syllable/sysinfo.h" else alias)
             private = PREFIX + missing[1].decode()
             if private in objects:
                 original(private, OUT / missing[1].decode())
@@ -124,6 +122,22 @@ def main():
                 original(name, OUT / "include" / missing[1].decode())
             else:
                 break
+        return result
+
+    rows = []
+    for unit in units:
+        source = OUT / (unit + ".cpp")
+        data = original(PREFIX + unit + ".cpp", source)
+        patch = None
+        if args.native_raster and unit == "ddriver":
+            patch = ROOT / "ports/syllable/server-patches/ddriver-raster-rv32.patch"
+        if args.check_display and unit == "desktop":
+            patch = ROOT / "ports/syllable/server-patches/desktop-display-rv32.patch"
+        if patch:
+            subprocess.run(["git", "apply", "--directory=" + OUT.relative_to(ROOT).as_posix(), str(patch)], cwd=ROOT, check=True)
+        target = OUT / (unit + ".o")
+        command = [str(workspace / "msys64/usr/bin/bash.exe"), "scripts/riscv32-musl-cxx.sh", *flags, "-c", str(source), "-o", str(target)]
+        result = compile_unit(command)
         log = OUT / (unit + "-compile.txt")
         log.write_bytes(result.stdout)
         errors = [line for line in result.stdout.decode(errors="replace").splitlines() if "error:" in line.lower()][:5]
@@ -154,7 +168,40 @@ def main():
         record["sourcesModified"] = True
         record["platformHeaders"].append({"path": header.relative_to(ROOT).as_posix(), "sha256": hashlib.sha256(header.read_bytes()).hexdigest()})
         record["licenseReviewRequired"].append("ddriver.cpp: original Kurt Skauen, Arno Klenke and SDL notices retained; not BSD")
-        if all(next(row for row in rows if row["unit"] == unit)["exitCode"] == 0 for unit in ("ddriver", "ddline")):
+        if args.check_display and all(r["exitCode"] == 0 for r in rows if r["unit"] not in ("server", "vesadrv")):
+            original(client_bitmap, OUT / "client-bitmap.cpp")
+            driver_dir = ROOT / "ports/syllable/server-native"
+            local = [driver_dir / "caribe_display.cpp", driver_dir / "dbprintf.cpp", ROOT / "userland/syllable_display_probe.cpp"]
+            cxx_cmd = [str(workspace / "msys64/usr/bin/bash.exe"), "scripts/riscv32-musl-cxx.sh", *flags, "-Iinclude"]
+            inputs = [OUT / (u + ".o") for u in ("ddriver", "ddline", "bitmap", "sprite", "ddmemory")]
+            with (OUT / "display-link.txt").open("wb") as log:
+                for src in [OUT / "client-bitmap.cpp", *local]:
+                    obj = OUT / (src.stem + ".o")
+                    result = compile_unit([*cxx_cmd, "-c", str(src), "-o", str(obj)])
+                    log.write(result.stdout)
+                    result.check_returncode()
+                    inputs.append(obj)
+                probe = OUT / "syllable-display-probe.elf"
+                link = [*cxx_cmd, *map(str, inputs), "-Wl,--gc-sections", "-Wl,--start-group",
+                        "build/libcaribe-syllable-locker.a", "build/libcaribe-syllable-native.a",
+                        "-Lbuild/cxx-rv32-sysroot/usr/lib/rv32imac/ilp32", "-lstdc++", "-Wl,--end-group", "-o", str(probe)]
+                subprocess.run(link, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
+            nm = str(workspace / "msys64/ucrt64/bin/riscv64-unknown-elf-nm.exe")
+            desktop_imports = (OUT / "desktop-unresolved.txt").read_text()
+            if "caribe_open_screen(" not in desktop_imports or "VesaDriver" in desktop_imports:
+                raise RuntimeError("desktop does not select the native framebuffer")
+            syms = subprocess.check_output([nm, "-C", str(probe)], text=True)
+            for name in ("caribe_open_screen(", "DisplayDriver::FillRect(", "DisplayDriver::DrawLine(", "DisplayDriver::BltBitmap(",
+                         "SrvBitmap::SrvBitmap(", "clone_area", "create_area", "get_area_info"):
+                if name not in syms:
+                    raise RuntimeError("missing native display provider: " + name)
+            if subprocess.check_output([nm, "-u", str(probe)]).strip():
+                raise RuntimeError("unresolved display probe symbol")
+            record["displayBackendPorted"] = True
+            record["displayProbe"] = {"sha256": hashlib.sha256(probe.read_bytes()).hexdigest(),
+                                      "sources": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in [*local, driver_dir / "caribe_display.h"]},
+                                      "command": link}
+        elif not args.check_display and all(next(row for row in rows if row["unit"] == unit)["exitCode"] == 0 for unit in ("ddriver", "ddline")):
             probe = OUT / "syllable-raster-probe.elf"
             command = [str(workspace / "msys64/usr/bin/bash.exe"), "scripts/riscv32-musl-cxx.sh",
                        *flags, "-Iinclude", "userland/syllable_raster_probe.cpp", str(OUT / "ddriver.o"),
@@ -181,6 +228,8 @@ def main():
                 path = OUT / (row["unit"] + suffix)
                 if path.exists() and (suffix == "-compile.txt" or row["exitCode"] == 0):
                     shutil.copyfile(path, evidence / path.name)
+    if args.check_display:
+        return 0 if "displayProbe" in record else 1
     if args.check_raster:
         failed = {row["unit"] for row in rows if row["exitCode"]}
         return 0 if "probe" in record and failed <= {"vesadrv", "server"} else 1

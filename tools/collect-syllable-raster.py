@@ -2,6 +2,7 @@
 # Copyright (c) 2026 h0nda1337
 # SPDX-License-Identifier: BSD-2-Clause
 """Collect compact evidence from three real boots. Never synthesizes a guest run."""
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -12,8 +13,6 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
-OUT = ROOT / "docs/evidence/syllable-server-raster-20261128"
-SERVER = BUILD / "syllable-server-raster"
 
 
 def digest(path):
@@ -29,7 +28,9 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
-def collect():
+def collect(profile="raster"):
+    SERVER = BUILD / f"syllable-server-{profile}"
+    OUT = ROOT / f"docs/evidence/syllable-server-{profile}-20261128"
     audit = load(SERVER / "audit.json")
     require(audit["sourcesModified"] and not audit["linked"] and not audit["appServerRunning"], "wrong server profile")
     units = audit["units"]
@@ -42,8 +43,20 @@ def collect():
     dd = next(row for row in units if row["unit"] == "ddriver")
     require(digest(ROOT / "ports/syllable/server-patches/ddriver-raster-rv32.patch") == dd["patchSha256"], "stale patch")
     require(digest(SERVER / "ddriver.cpp") == dd["sourceSha256"], "stale prepared driver")
-    probe = digest(SERVER / "syllable-raster-probe.elf")
-    require(probe == audit["probe"]["sha256"], "stale probe")
+    probe = digest(SERVER / f"syllable-{profile}-probe.elf")
+    detail = audit["displayProbe" if profile == "display" else "probe"]
+    require(probe == detail["sha256"], "stale probe")
+    display_inputs = {}
+    if profile == "display":
+        desktop = next(r for r in units if r["unit"] == "desktop")
+        require(desktop["patchSha256"] == digest(ROOT / "ports/syllable/server-patches/desktop-display-rv32.patch"), "stale desktop patch")
+        display_inputs = {"desktopPatchSha256": desktop["patchSha256"], "sources": detail["sources"]}
+        for file, sha in detail["sources"].items():
+            directory = ROOT / ("userland" if file == "syllable_display_probe.cpp" else "ports/syllable/server-native")
+            require(digest(directory / file) == sha, "stale display source " + file)
+        bitmap = next(s for s in audit["sources"] if s["path"].endswith("/libsyllable/gui/bitmap.cpp"))
+        require(digest(SERVER / "client-bitmap.cpp") == bitmap["normalizedSha256"], "stale client Bitmap")
+        display_inputs["clientBitmap"] = bitmap
     kernel = ROOT.parent.parent / "xnu-2050.48.11/BUILD/obj/RELEASE_RISCV32/osfmk/RELEASE/xnu-caribeos-rv32-full-stage0.elf"
     old = {}
     for name in ("syllable-heap-v0.15", "syllable-dispatch-v0.16", "syllable-variant-v0.17"):
@@ -52,28 +65,32 @@ def collect():
             path = record["path"]
             require(digest(kernel if path == "xnu" else ROOT / path) == record["sha256"], "changed baseline " + path)
         old[name] = len(after)
-    validate = runpy.run_path(str(ROOT / "scripts/test-graphics.py"))["validate_raster_tile"]
+    validate = runpy.run_path(str(ROOT / "scripts/test-graphics.py"))[f"validate_{profile}_tile"]
     cases = []
     files = []
     for name, smp in (("opensbi", 1), ("opensbi", 2), ("securesbi", 2)):
-        case = f"{name}-smp{smp}-imacsu-raster"
+        case = f"{name}-smp{smp}-imacsu-{profile}"
         src = BUILD / "graphics-tests" / case
         report = load(src / "result.json")
         require(report["result"] == "PASS" and report["baseIsa"] == "rv32imac" and report["smp"] == smp and
                 (report["bios"] == "default") == (name == "opensbi"), "wrong guest " + case)
-        for key, want in (("rasterProbe", probe), ("xnu", digest(kernel)), ("cbx", digest(BUILD / "caribe_rv32.elf")),
-                          ("initrd", digest(BUILD / "initrd-raster.img"))):
+        for key, want in ((profile+"Probe", probe), ("xnu", digest(kernel)), ("cbx", digest(BUILD / "caribe_rv32.elf")),
+                          ("initrd", digest(BUILD / f"initrd-{profile}.img"))):
             require(report["artifactSha256"][key] == want, "stale guest input " + key)
-        frame = src / "00-server-raster.png"
+        frame = src / ("00-native-display.png" if profile == "display" else "00-server-raster.png")
         require(digest(frame) == report["screenshots"][frame.name], "stale scanout")
         with Image.open(frame) as img:
             validate(img)
         uart = (src / "serial.txt").read_bytes()
         lines = uart.decode(errors="replace").splitlines()
         markers = ["[CaribeBootX] HFS+ native boot via virtio-blk", "[XNU-CaribeOS] riscv32_kernel_entry",
-                   "[linux-exec] execve path=/bin/syllable-raster-probe transactional commit",
-                   "[syllable-raster] overlap=7168 padded-rgb565=ok clip=ok blit=1 present=1 PASS",
-                   "RASTER_STATUS=0", "[process-gate-11] Bash exited status=0 and PID1 reaped PID2 PASS"]
+                   f"[linux-exec] execve path=/bin/syllable-{profile}-probe transactional commit"]
+        if profile == "display":
+            markers.extend(["[syllable-display] clone ENOSPC: backing allocation reclaimed, no published bitmap PASS",
+                            "[syllable-display] SrvBitmap registered; object=1 views=2 fill/line/overlap=3 offscreen=0 released PASS"])
+        else:
+            markers.append("[syllable-raster] overlap=7168 padded-rgb565=ok clip=ok blit=1 present=1 PASS")
+        markers.extend([profile.upper()+"_STATUS=0", "[process-gate-11] Bash exited status=0 and PID1 reaped PID2 PASS"])
         if smp == 2:
             markers.append("[smp-gate-f] dual-processor kernel scheduler and RV32A locks PASS")
         excerpt = []
@@ -91,10 +108,13 @@ def collect():
     summary = {"upstreamRevision": audit["upstreamRevision"],
                "compiledObjects": [{"unit": r["unit"], "elfSha256": r["objectSha256"]} for r in units if not r["exitCode"]],
                "unported": failed, "driver": {k: v for k, v in dd.items() if k.endswith("Sha256")},
+               **({"display": display_inputs} if display_inputs else {}),
                "baselineRecordsRechecked": old, "cases": cases, "appServerRunning": False}
     (OUT / "verification.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print("PASS: 25 compiled units; three QMP captures, UART and baseline records verified")
 
 
 if __name__ == "__main__":
-    collect()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", choices=("raster", "display"), default="raster")
+    collect(parser.parse_args().profile)

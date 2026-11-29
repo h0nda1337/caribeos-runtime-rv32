@@ -231,3 +231,9 @@ The RV32 scalar raster profile applies a separate server patch to the same
 pinned DisplayDriver; the pristine compilation audit remains available.
 Its historical GNU Library v2 grant, GPL wording and SDL attribution are
 unchanged. This is not a BSD relicense or a reviewed binary distribution.
+
+The [native display profile](docs/SYLLABLE_NATIVE_DISPLAY.md) uses the same
+pinned server bitmap, sprite, line and raster sources and original client
+bitmap color tables. The patch to desktop.cpp remains under that file's
+existing terms; its notices and upstream attribution are retained. The
+independently authored native driver and probe do not change those grants.

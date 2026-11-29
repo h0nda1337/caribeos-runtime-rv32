@@ -1,0 +1,237 @@
+{
+  "upstreamRevision": "579e480a005321cc320e7e355e8dff398b689be8",
+  "compiledObjects": [
+    {
+      "unit": "ddriver",
+      "elfSha256": "7d96ce450c96f4a829e595035b9e3a18848b4b7fbeb44ece0a47dae97efe6fef"
+    },
+    {
+      "unit": "ddline",
+      "elfSha256": "3ab4a8c886c414f61024a8f794ceef68670b26b1cb460d0ced48e29bdccc4ce6"
+    },
+    {
+      "unit": "ddmemory",
+      "elfSha256": "19d105cac836731c321f205dc83e5888c1bf64e7ee1d5073164b17d72ae7711a"
+    },
+    {
+      "unit": "event",
+      "elfSha256": "c58dcd3b505aecf644001a109327ca203ba8583097c3e1207016c7eb67f82cdf"
+    },
+    {
+      "unit": "input",
+      "elfSha256": "58382ab3620dced7fce2ab234dafd39b49e1e9a828f3bc707c17eb2d49c14d9f"
+    },
+    {
+      "unit": "config",
+      "elfSha256": "b8b60e502135b9bd0fd814c16f9a3a29c70777cf3a5ac6f97ac96ab76bbf804c"
+    },
+    {
+      "unit": "keyboard",
+      "elfSha256": "34124f3eccbca5789f6f28c00591a837cbf908c785b34c7fffd134858c6b0bf7"
+    },
+    {
+      "unit": "keymap",
+      "elfSha256": "8d71575d4c4f76e513efedc8d6097009807d32b725343601c8bee403ee00bccf"
+    },
+    {
+      "unit": "defaultkeymap",
+      "elfSha256": "78261bfe74121a7c268b026a9029e54c749736225761c3101f512fb16544bb5b"
+    },
+    {
+      "unit": "sapplication",
+      "elfSha256": "8d7da7053723a33f9eb992035b1a43d5779dc322d17c37018616d6ce39622de4"
+    },
+    {
+      "unit": "swindow",
+      "elfSha256": "8e1d1dcd62a8739918775476e9051cc800968bfeeafce3c71e4d3f7409f1e3ad"
+    },
+    {
+      "unit": "layer",
+      "elfSha256": "9f4fae1ec46ae8d0f76e52e433e895044f83051be501123d1e2b29fbeddf514e"
+    },
+    {
+      "unit": "toplayer",
+      "elfSha256": "737fd9b3fb5e221e2544d1fe89669ff95627d3f6094af1a25be8aa82bbf8eeae"
+    },
+    {
+      "unit": "render",
+      "elfSha256": "4f780f9e1aa091ef0ad8e8df3adf85654d8e6386a60c8f87992afe9b6dc0b883"
+    },
+    {
+      "unit": "bitmap",
+      "elfSha256": "813acc7ae3628d37f7efc41a03a915a6356a0b604f417e13136098ef44848051"
+    },
+    {
+      "unit": "crdtrans",
+      "elfSha256": "87445e3f4e03639682a9a16edda18330f690cbfc3e6729ec785615afb597ff0f"
+    },
+    {
+      "unit": "sfont",
+      "elfSha256": "458dd99b2febbd7caffc3f4b23e0ee26dbf3dfc0b4c07db93f6f5de47227ce4a"
+    },
+    {
+      "unit": "fontnode",
+      "elfSha256": "427e1c522cdc10d5e7a618fee150dd5c456e41ac61905c789f2ff1866767b15f"
+    },
+    {
+      "unit": "wndborder",
+      "elfSha256": "cc83ae5deae2553eca79e25c55958b6078d468a256d53566c986cf1f265a42f1"
+    },
+    {
+      "unit": "desktop",
+      "elfSha256": "3ca03670b770bbf554570b7f2b7feda9ec9619996e33a034dc0fff31064abfaa"
+    },
+    {
+      "unit": "winselect",
+      "elfSha256": "4b2a01e21b90d942df9c1de9f3856bbdbb438f42f55e618edb9d974a94e20b01"
+    },
+    {
+      "unit": "sprite",
+      "elfSha256": "96ef596ce609da73e6fd52fded231f9b5bed1b110b81dd1cb30d88d78df569a3"
+    },
+    {
+      "unit": "clipboard",
+      "elfSha256": "cfaa191b2ad97ecd25fedad4c4ec5e6e3c4971d17b169b9a20219a4622f48234"
+    },
+    {
+      "unit": "windowdecorator",
+      "elfSha256": "7a6e277e9b22d43ec3e3a098231942d6da1109e44c9029851fd03f6d679faae5"
+    },
+    {
+      "unit": "defaultdecorator",
+      "elfSha256": "4f854e5802e68079af068445840a0b60db191541a41ffa29e8c6e72b62655421"
+    }
+  ],
+  "unported": [
+    "vesadrv",
+    "server"
+  ],
+  "driver": {
+    "sourceSha256": "520171936b41c2722414e9ad8fb8c8ad49e9cacb91b1a14bf952e89f77641f68",
+    "compilerLogSha256": "5aebfe117fe48d9f373bc5e7f138e51ef21dd2c3c668c430e59b5860c3c789c1",
+    "upstreamSha256": "705e20b3f421f5a8da84af40c929c945c2936344a69d11d18ca1003298b6d043",
+    "patchSha256": "1a8ba697c63f1bc2ae629142fbd7945628c9c25fd6fc16c494c122533ae774ab",
+    "objectSha256": "7d96ce450c96f4a829e595035b9e3a18848b4b7fbeb44ece0a47dae97efe6fef",
+    "unresolvedSha256": "6fa4bda40905ee3fb8842957f177d9a08c7f29d560ca8a21a060e6c6fb37ef00"
+  },
+  "display": {
+    "desktopPatchSha256": "11390a5dba702a8dd8f402554de292b6373a1f61f85a690499881ebde375452c",
+    "sources": {
+      "caribe_display.cpp": "300bbe4f771e20abdfa5cafbdbba291db5ce347279829f1ebdd9172001877db7",
+      "dbprintf.cpp": "67e6ddfd344f562d260742f4ce29625868b5ea32462412e047055cd4563d5bba",
+      "syllable_display_probe.cpp": "cd5f24641bdaab9b005cd7281f110790109baa621762608ca2ffdb02df30b90f",
+      "caribe_display.h": "b8f6847d325ec2033249bb0006251f71625f24f4502e9bf4177c3fa576cf7259"
+    },
+    "clientBitmap": {
+      "path": "system/sys/appserver/libsyllable/gui/bitmap.cpp",
+      "upstreamGitBlob": "106edfde280fcc1441e81355ee63f1eb0e86cfd7",
+      "normalizedSha256": "9a14d25e023700b8457dd6ccd2f7af63ca012b990920c1db6ae5c1bc27c9bd03"
+    }
+  },
+  "baselineRecordsRechecked": {
+    "syllable-heap-v0.15": 38,
+    "syllable-dispatch-v0.16": 20,
+    "syllable-variant-v0.17": 7
+  },
+  "cases": [
+    {
+      "case": "opensbi-smp1-imacsu-display",
+      "uartSha256": "dbe50cc7aefe2eff729d7df3be42169124cf6f6420546ee0e2e751e856c468f8",
+      "uartLines": [
+        "[CaribeBootX] HFS+ native boot via virtio-blk",
+        "[XNU-CaribeOS] riscv32_kernel_entry",
+        "[linux-exec] execve path=/bin/syllable-display-probe transactional commit pid=3 generation=1 old-pmap=0x9041ad40 new-pmap=0x9041ac80 type=EXEC bias=0x00000000 entry=0x00011a96 sp=0x7ffefe40 PASS",
+        "[syllable-display] clone ENOSPC: backing allocation reclaimed, no published bitmap PASS",
+        "[syllable-display] SrvBitmap registered; object=1 views=2 fill/line/overlap=3 offscreen=0 released PASS",
+        "DISPLAY_STATUS=0",
+        "[process-gate-11] Bash exited status=0 and PID1 reaped PID2 PASS"
+      ],
+      "graphicsGates": [
+        "A-video",
+        "B-negative-ABI",
+        "C-userspace-Syllable-component",
+        "D-keyboard-mouse-drag",
+        "E-event-integrity-exit-Bash"
+      ],
+      "inputHashes": {
+        "xnu": "2f6df12958747994e625dd648bd24b013fae2e400025bf59f5eedcd2321e9304",
+        "cbx": "b8d7cca7bc52c172947bee825f235f0438959db4a53bb2dc30021e2ccf0908ea",
+        "initrd": "794404147ad018b62bec5ee33dc0ca3339ad382609a1108114496781442a4b2d",
+        "syllableComponent": "d3883eed28c884365b0cf25ace1cbd97da3b5439003f094c124b716e28bd5bf7",
+        "syllableLibrary": "995e26c6f3f1563d404099c7751820175dde3a6f089be7ec2eb52c7e077edc87",
+        "sessionManager": "e656b7fd32c8adc9791ca5dbac70ecf068650ca3f85435c264947cb9cbad4f04",
+        "privateVmProbe": "b5e7a9da07e253bffb237c01c6fe9b68a86b3aa5f52d7fc2a3e0dbe5c2b11938",
+        "displayProbe": "87c11cabdc2276f8424cdfb0d4720c24a7c881eb838a16c7004677a2dda25205",
+        "displayDisk": "48fe2630e2f1e8488ce6b576e6302b97b449ce3d913e02a0ea06433d46c24fe3"
+      },
+      "captureSha256": "f5e709e5faf206b07b1b020f270acbbacaf2595c03ac514d2a71ca72e8dd305c"
+    },
+    {
+      "case": "opensbi-smp2-imacsu-display",
+      "uartSha256": "32708379718ab85fd99a5573e1391793156366cc7f8a52c9a38cde69793d87bc",
+      "uartLines": [
+        "[CaribeBootX] HFS+ native boot via virtio-blk",
+        "[XNU-CaribeOS] riscv32_kernel_entry",
+        "[linux-exec] execve path=/bin/syllable-display-probe transactional commit pid=3 generation=1 old-pmap=0x9041ad40 new-pmap=0x9041ac80 type=EXEC bias=0x00000000 entry=0x00011a96 sp=0x7ffefe40 PASS",
+        "[syllable-display] clone ENOSPC: backing allocation reclaimed, no published bitmap PASS",
+        "[syllable-display] SrvBitmap registered; object=1 views=2 fill/line/overlap=3 offscreen=0 released PASS",
+        "DISPLAY_STATUS=0",
+        "[process-gate-11] Bash exited status=0 and PID1 reaped PID2 PASS",
+        "[smp-gate-f] dual-processor kernel scheduler and RV32A locks PASS"
+      ],
+      "graphicsGates": [
+        "A-video",
+        "B-negative-ABI",
+        "C-userspace-Syllable-component",
+        "D-keyboard-mouse-drag",
+        "E-event-integrity-exit-Bash"
+      ],
+      "inputHashes": {
+        "xnu": "2f6df12958747994e625dd648bd24b013fae2e400025bf59f5eedcd2321e9304",
+        "cbx": "b8d7cca7bc52c172947bee825f235f0438959db4a53bb2dc30021e2ccf0908ea",
+        "initrd": "794404147ad018b62bec5ee33dc0ca3339ad382609a1108114496781442a4b2d",
+        "syllableComponent": "d3883eed28c884365b0cf25ace1cbd97da3b5439003f094c124b716e28bd5bf7",
+        "syllableLibrary": "995e26c6f3f1563d404099c7751820175dde3a6f089be7ec2eb52c7e077edc87",
+        "sessionManager": "e656b7fd32c8adc9791ca5dbac70ecf068650ca3f85435c264947cb9cbad4f04",
+        "privateVmProbe": "b5e7a9da07e253bffb237c01c6fe9b68a86b3aa5f52d7fc2a3e0dbe5c2b11938",
+        "displayProbe": "87c11cabdc2276f8424cdfb0d4720c24a7c881eb838a16c7004677a2dda25205",
+        "displayDisk": "48fe2630e2f1e8488ce6b576e6302b97b449ce3d913e02a0ea06433d46c24fe3"
+      },
+      "captureSha256": "f5e709e5faf206b07b1b020f270acbbacaf2595c03ac514d2a71ca72e8dd305c"
+    },
+    {
+      "case": "securesbi-smp2-imacsu-display",
+      "uartSha256": "715a588335f7189b504a95c05bcc369fbb076796a64735b8241fcb82a80eda48",
+      "uartLines": [
+        "[CaribeBootX] HFS+ native boot via virtio-blk",
+        "[XNU-CaribeOS] riscv32_kernel_entry",
+        "[linux-exec] execve path=/bin/syllable-display-probe transactional commit pid=3 generation=1 old-pmap=0x9041ad40 new-pmap=0x9041ac80 type=EXEC bias=0x00000000 entry=0x00011a96 sp=0x7ffefe40 PASS",
+        "[syllable-display] clone ENOSPC: backing allocation reclaimed, no published bitmap PASS",
+        "[syllable-display] SrvBitmap registered; object=1 views=2 fill/line/overlap=3 offscreen=0 released PASS",
+        "DISPLAY_STATUS=0",
+        "[process-gate-11] Bash exited status=0 and PID1 reaped PID2 PASS",
+        "[smp-gate-f] dual-processor kernel scheduler and RV32A locks PASS"
+      ],
+      "graphicsGates": [
+        "A-video",
+        "B-negative-ABI",
+        "C-userspace-Syllable-component",
+        "D-keyboard-mouse-drag",
+        "E-event-integrity-exit-Bash"
+      ],
+      "inputHashes": {
+        "xnu": "2f6df12958747994e625dd648bd24b013fae2e400025bf59f5eedcd2321e9304",
+        "cbx": "b8d7cca7bc52c172947bee825f235f0438959db4a53bb2dc30021e2ccf0908ea",
+        "initrd": "794404147ad018b62bec5ee33dc0ca3339ad382609a1108114496781442a4b2d",
+        "syllableComponent": "d3883eed28c884365b0cf25ace1cbd97da3b5439003f094c124b716e28bd5bf7",
+        "syllableLibrary": "995e26c6f3f1563d404099c7751820175dde3a6f089be7ec2eb52c7e077edc87",
+        "sessionManager": "e656b7fd32c8adc9791ca5dbac70ecf068650ca3f85435c264947cb9cbad4f04",
+        "privateVmProbe": "b5e7a9da07e253bffb237c01c6fe9b68a86b3aa5f52d7fc2a3e0dbe5c2b11938",
+        "displayProbe": "87c11cabdc2276f8424cdfb0d4720c24a7c881eb838a16c7004677a2dda25205",
+        "displayDisk": "48fe2630e2f1e8488ce6b576e6302b97b449ce3d913e02a0ea06433d46c24fe3"
+      },
+      "captureSha256": "f5e709e5faf206b07b1b020f270acbbacaf2595c03ac514d2a71ca72e8dd305c"
+    }
+  ],
+  "appServerRunning": false
+}

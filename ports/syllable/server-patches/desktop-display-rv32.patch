@@ -1,0 +1,30 @@
+--- a/desktop.cpp
++++ b/desktop.cpp
+@@ -47,5 +47,10 @@
+ #include "sprite.h"
+ #include "inputnode.h"
++#ifdef __riscv
++// CaribeOS 2026-11-28: fixed native scanout; no VESA BIOS or video plug-in.
++#include "caribe_display.h"
++#else
+ #include "vesadrv.h"
++#endif
+ 
+ #include <macros.h>
+@@ -769,3 +774,10 @@
+ bool init_desktops()
+ {
++#ifdef __riscv
++	if( !caribe_open_screen( g_pcDispDrv, g_pcScreenBitmap, g_nFrameBufferArea ) )
++	{
++		dbprintf( "AppServer: cannot initialize native framebuffer (errno %d)\n", errno );
++		exit( EXIT_FAILURE );
++	}
++#else
+ 	g_pcScreenBitmap = new SrvBitmap( 0, 0, g_asDesktops[0].m_sScreenMode.m_eColorSpace, NULL, 0 );
+@@ -883,3 +895,4 @@
+ 	g_pcScreenBitmap->m_hArea = g_nFrameBufferArea;
+ 	g_pcScreenBitmap->m_pRaster = ( uint8 * )sFBAreaInfo.pAddress;
++#endif
+ 
+
