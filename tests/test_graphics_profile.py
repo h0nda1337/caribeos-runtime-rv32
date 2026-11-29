@@ -24,6 +24,11 @@ class ProfileGuards(unittest.TestCase):
         for x in range(5):
             opened.putpixel((150+x,120),(x+1,0,0))
         runner.validate_server_window(before, opened, before)
+        clicked = opened.copy()
+        clicked.paste((92,219,161), (168,156,238,196))
+        runner.validate_server_window(before, clicked, before, (92,219,161))
+        with self.assertRaisesRegex(RuntimeError,"damage"):
+            runner.validate_server_window(before, opened, before, (92,219,161))
         for point in ((144,128),(237,195),(399,128)):
             wrong = opened.copy()
             wrong.putpixel(point,(122,33,222))

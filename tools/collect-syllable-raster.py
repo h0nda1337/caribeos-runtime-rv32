@@ -116,7 +116,7 @@ def collect(profile="raster"):
     print("PASS: 25 compiled units; three QMP captures, UART and baseline records verified")
 
 
-def verified_workers(lines, server_pid, application=False, metrics=None, window=False):
+def verified_workers(lines, server_pid, application=False, metrics=None, window=False, widget=None):
     lines = [line.removeprefix("bash-5.3$ ") for line in lines]
     pattern = re.compile(r"\[syllable-peer\] client=([1-9]\d*) server=([1-9]\d*) channel=([1-9]\d*) qualifiers=0 close=(quit|abandon) PASS")
     clients = [m for line in lines if (m := pattern.fullmatch(line))]
@@ -158,6 +158,22 @@ def verified_workers(lines, server_pid, application=False, metrics=None, window=
                         "missing separate window paints, closes or owner identities")
                 expected.extend(f"[AppServer] joined app worker owner={m[1]}" for m in draws)
                 app_lines.extend([m[0] for m in draws]+[close,"WINDOW_STATUS=0"])
+                if widget is not None:
+                    pattern_widget = re.compile(r"\[syllable-widget\] client=([1-9]\d*) server=([1-9]\d*) worker=([1-9]\d*) paint=([1-9]\d*) rollback=1 ready")
+                    ready = [m for line in lines if (m := pattern_widget.fullmatch(line))]
+                    require(len(ready)==1, "missing/duplicate widget ready")
+                    m = ready[0]
+                    require(m[1] not in others | {d[1] for d in draws} and m[2]==server_pid and
+                            m[3]==m[4] and m[3] not in (m[1],m[2]) and
+                            widget=={"client":int(m[1]),"paintThread":int(m[3]),"clickThread":int(m[3]),
+                                     "detached":1,"eventsRevoked":True}, "unexpected widget/worker identity")
+                    callbacks = [m[0], "[syllable-widget] click="+m[3],
+                                 "[syllable-widget] detached=1 joined=1 events=revoked PASS","WIDGET_STATUS=0"]
+                    require([l for l in lines if l.startswith(("[syllable-widget]", "WIDGET_STATUS="))]==callbacks and
+                            not any("render not acknowledged" in l or "Window::_Cleanup() failed" in l for l in lines),
+                            "missing or unordered widget repaint/input/close")
+                    expected.append(f"[AppServer] joined app worker owner={m[1]}")
+                    app_lines.extend(callbacks)
     require([line for line in lines if line.startswith("[AppServer] joined app worker ")] == expected and
             [line for line in lines if line.startswith("PEER_STATUS=")] == ["PEER_STATUS=0"] * 2,
             "missing/duplicated worker join or client exit")
@@ -165,7 +181,8 @@ def verified_workers(lines, server_pid, application=False, metrics=None, window=
 
 
 def collect_session(profile="session"):
-    window = profile == "window"
+    widget = profile == "widget"
+    window = widget or profile == "window"
     typography = profile == "type" or window
     app = profile == "app" or typography
     peer = profile == "peer" or app
@@ -203,6 +220,8 @@ def collect_session(profile="session"):
         images = [src / (p + ".png") for p in ("00-server-cursor", "01-server-pointer")]
         if window:
             images.extend(src / (p+".png") for p in ("02-native-window","03-window-closed","04-window-abandoned"))
+        if widget:
+            images.extend(src / (p+".png") for p in ("05-widget-paint","06-widget-click","07-widget-closed"))
         for im in images:
             require(digest(im) == report["screenshots"][im.name], "changed capture")
             files.append((im, case + "-" + im.name))
@@ -210,9 +229,13 @@ def collect_session(profile="session"):
             graphics["validate_server_pointer"](before, after)
             if window:
                 with Image.open(images[2]) as opened:
-                    for path in images[3:]:
+                    for path in images[3:5]:
                         with Image.open(path) as closed:
                             graphics["validate_server_window"](before, opened, closed)
+            if widget:
+                with Image.open(images[5]) as painted, Image.open(images[6]) as clicked, Image.open(images[7]) as closed:
+                    graphics["validate_server_window"](before,painted,closed)
+                    graphics["validate_server_window"](before,clicked,closed,(92,219,161))
         kernel_dir = ROOT.parent.parent / "xnu-2050.48.11/BUILD/obj/RELEASE_RISCV32/osfmk/RELEASE"
         kernel = kernel_dir / ("xnu-caribeos-rv32-ipc-peer.elf" if peer else "xnu-caribeos-rv32-full-stage0.elf")
         for key, expected in (("appServer", stage / "appserver.elf"), (profile+"Probe", stage / f"syllable-{profile}-probe.elf"),
@@ -237,6 +260,10 @@ def collect_session(profile="session"):
             for obj, expected in entry["applicationClient"]["objects"].items():
                 directory = BUILD / "syllable-client-native" if obj == "view.o" else stage
                 require(digest(directory / obj) == expected, "changed application object: " + obj)
+        if widget:
+            client = entry["widgetClient"]
+            require(client["elfSha256"]==report["artifactSha256"]["widgetProbe"] and
+                    client["sourceSha256"]==digest(ROOT / "userland/syllable_widget_probe.cpp"), "stale widget probe")
         lines = (src / "serial.txt").read_bytes().decode(errors="replace").splitlines()
         markers = ["[CaribeBootX] HFS+ native boot via virtio-blk", "[XNU-CaribeOS] riscv32_kernel_entry",
                    "[linux-exec] execve path=/bin/appserver transactional commit", "Directory '/system/fonts/' scanned 3 fonts found",
@@ -255,8 +282,9 @@ def collect_session(profile="session"):
         live = lines[lines.index(excerpt[5])+1:lines.index(closed)]
         if peer:
             pid = re.search(r"\bpid=(\d+)\b", excerpt[2])
-            require(pid and report["originalAppServer"]["workersJoined"] == 2 + int(app) + int(typography) + 2*int(window), "missing live server")
-            excerpt[6:6] = verified_workers(live, pid[1], app, report["originalAppServer"]["nativeViewFont"] if typography else None, window)
+            require(pid and report["originalAppServer"]["workersJoined"] == 2 + int(app) + int(typography) + 2*int(window) + int(widget), "missing live server")
+            excerpt[6:6] = verified_workers(live, pid[1], app, report["originalAppServer"]["nativeViewFont"] if typography else None,
+                                            window, report["originalAppServer"]["widgetCallbacks"] if widget else None)
             if app:
                 early = lines[:lines.index(excerpt[2])]
                 rollback = "[syllable-app] absent server: construction rolled back PASS"
@@ -279,9 +307,9 @@ def collect_session(profile="session"):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=("raster", "display", "session", "peer", "app", "type", "window"), default="raster")
+    parser.add_argument("--profile", choices=("raster", "display", "session", "peer", "app", "type", "window", "widget"), default="raster")
     profile = parser.parse_args().profile
-    if profile in ("session", "peer", "app", "type", "window"):
+    if profile in ("session", "peer", "app", "type", "window", "widget"):
         collect_session(profile)
     else:
         collect(profile)

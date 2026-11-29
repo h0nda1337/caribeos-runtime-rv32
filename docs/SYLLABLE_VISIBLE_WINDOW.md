@@ -32,3 +32,6 @@ still run. See the [receipts](evidence/syllable-server-window-20261129/verificat
 This is a real server window, not yet the full client-side os::Window event
 loop. The current client speaks the protocol explicitly. Child View creation,
 normal widget callbacks, Desktop, Dock and FileBrowser are separate milestones.
+
+The subsequent [Window/child View profile](SYLLABLE_WINDOW_CALLBACKS.md) keeps
+this protocol gate as a regression and exercises the higher-level client API.

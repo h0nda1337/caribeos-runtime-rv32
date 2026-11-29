@@ -1,0 +1,60 @@
+--- a/view.cpp
++++ b/view.cpp
+@@ -19,4 +19,5 @@
+  */
+ 
++#include <stdexcept>
+ #include <stdio.h>
+ #include <atheos/types.h>
+@@ -724,12 +725,17 @@
+ 			cReq.AddColor32( "bg_color", m->m_sBgColor );
+ 			cReq.AddColor32( "er_color", m->m_sEraseColor );
+-			cReq.AddInt32( "hide_count", ( hHandle == -1 ) ? m->m_nHideCount : 0 );
++			cReq.AddInt32("hide_count", m->m_nHideCount - nHideCount);
+ 			cReq.AddPoint( "scroll_offset", m->m_cScrollOffset );
+ 
+ 			Message cReply;
+ 
+-			Messenger( pcWindow->_GetAppserverPort() ).SendMessage( &cReq, &cReply );
+-
+-			cReply.FindInt( "handle", &m->m_hViewHandle );
++			int32 error=-1, handle=-1;
++			if (Messenger(pcWindow->_GetAppserverPort()).SendMessage(&cReq,&cReply,2000000,2000000) ||
++			    cReply.FindInt32("error",&error) || error || cReply.FindInt32("handle",&handle) || handle<0) {
++				pcWindow->RemoveHandler(this);
++				m->m_nHideCount -= nHideCount;
++				throw std::runtime_error("AppServer rejected child view");
++			}
++			m->m_hViewHandle=handle;
+ 		}
+ 		SetNextHandler( pcParent );
+@@ -888,5 +894,9 @@
+ 	}
+ 
+-	pcChild->_Attached( GetWindow(), this, -1, m->m_nHideCount );
++	try {	pcChild->_Attached( GetWindow(), this, -1, m->m_nHideCount ); }
++	catch (...) {
++		if (!pcChild->GetWindow()) _UnlinkChild(pcChild);
++		throw;
++	}
+ }
+ 
+@@ -979,17 +989,5 @@
+ 	}
+ 	
+-	Window *pcWindow = GetWindow();
+-	if( pcWindow != NULL )
+-	{
+-		GRndShowView_s *psCmd;
+-
+-		psCmd = ( GRndShowView_s * ) pcWindow->_AllocRenderCmd( DRC_SHOW_VIEW, this, sizeof( GRndShowView_s ) );
+-
+-		if( psCmd != NULL )
+-		{
+-			psCmd->bVisible = bVisible;
+-		}
+-		pcWindow->_PutRenderCmd();
+-	}
++	// The server propagates the originating show/hide to descendant layers.
+ 	for( View * pcChild = m->m_pcBottomChild; pcChild != NULL; pcChild = pcChild->m->m_pcHigherSibling )
+ 	{

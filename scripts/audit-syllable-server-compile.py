@@ -141,7 +141,9 @@ def main():
     parser.add_argument("--window-client", action="store_true", help="Additionally link a real Window/View executable; do not install or run it")
     parser.add_argument("--type-session", action="store_true", help="Build the native View/Font metrics runtime gate")
     parser.add_argument("--window-session", action="store_true", help="Build the visible SrvWindow protocol session")
+    parser.add_argument("--widget-session", action="store_true", help="Build the original Window looper and child View runtime")
     args = parser.parse_args()
+    args.window_session |= args.widget_session
     args.type_session |= args.window_session
     args.window_client |= args.type_session
     args.application_session |= args.window_client
@@ -154,6 +156,8 @@ def main():
                             "syllable-server-raster" if args.native_raster else "syllable-server-frontier")
     if args.type_session:
         OUT = ROOT / ("build/syllable-server-window" if args.window_session else "build/syllable-server-type")
+    if args.widget_session:
+        OUT = ROOT / "build/syllable-server-widget"
     if args.check_display and args.retain_evidence:
         parser.error("display evidence is retained separately from the historical compilation audits")
     helpers = client_helpers()
@@ -241,6 +245,8 @@ def main():
              "-DCARIBE_SYLLABLE_MESSAGE_VARIANT", "-include", "third_party/syllable/system/sys/include/atheos/kdebug.h",
              "-include", "string.h", "-include", "limits.h", "-include", "ports/syllable/native/atheos/types.h",
              *["-I" + str(path) for path in includes]]
+    if args.widget_session:
+        flags.append("-DCARIBE_SYLLABLE_WIDGET")
     def compile_unit(command):
         for attempt in range(16):
             result = subprocess.run(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -470,6 +476,38 @@ def main():
                                 record["windowClient"] = {"elfSha256": hashlib.sha256(exe.read_bytes()).hexdigest(),
                                     "sourceSha256": hashlib.sha256(src.read_bytes()).hexdigest(),
                                     "serviceSha256": hashlib.sha256((driver_dir / "caribe_window_service.cpp").read_bytes()).hexdigest()}
+                            if args.widget_session:
+                                replaced = {}
+                                prepared = {"looper": ("looper-runtime","9efeccd3f7f7398e790d6cb2faacb957ecdfa62c629d71f7b9ccc95bd36a4a50"),
+                                    "view": ("client-native","e53ba686b8bb88aafed98fec2b5e740ebbb61428f086bcca3d98377f31d25a8b"),
+                                    "window": ("client-native","d3efb866a4e4254eca22ce90c494c5b9404e2a78ad79be6c193d4c39974f17b3")}
+                                for unit in ("application", *prepared):
+                                    src = OUT / (unit + ".cpp")
+                                    if unit in prepared:
+                                        package, digest = prepared[unit]
+                                        base = ROOT / f"build/syllable-{package}" / src.name
+                                        if hashlib.sha256(base.read_bytes()).hexdigest() != digest:
+                                            raise RuntimeError("unverified widget client input: " + unit)
+                                        shutil.copyfile(base, src)
+                                    session_patch(unit,"widget")
+                                    obj = OUT / ("widget-" + unit + ".o")
+                                    headers = ["-include", "build/syllable-looper-runtime/include/util/looper.h"] if unit=="looper" else []
+                                    built = compile_unit([*cxx_cmd, *headers, "-c", str(src), "-o", str(obj)])
+                                    obj.with_suffix(".log").write_bytes(built.stdout)
+                                    built.check_returncode()
+                                    replaced[unit] = str(obj)
+                                src = ROOT / "userland/syllable_widget_probe.cpp"
+                                exe = OUT / "syllable-widget-probe.elf"
+                                objects = [replaced.get(Path(p).stem,str(p)) for p in [*app_objects,*win_objs]]
+                                with (OUT / "widget-link.txt").open("wb") as log:
+                                    subprocess.run([*cxx_cmd,str(src),*objects,replaced["looper"],*client_libs,"-o",str(exe)],
+                                                   cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,check=True)
+                                syms = subprocess.check_output([nm,"-C",str(exe)], text=True)
+                                required = ("os::Window::Show(bool)", "os::Window::DispatchMessage(", "os::View::_Attached(", "os::Looper::_Loop()")
+                                if any(" T " + s not in syms for s in required) or subprocess.check_output([nm,"-u",str(exe)]).strip():
+                                    raise RuntimeError("incomplete widget client")
+                                record["widgetClient"] = {"elfSha256":hashlib.sha256(exe.read_bytes()).hexdigest(),
+                                    "sourceSha256":hashlib.sha256(src.read_bytes()).hexdigest(), "symbolsChecked":required}
                 record["result"] = "NATIVE_LINKED_NOT_RUN" if record["linked"] else "NATIVE_LINK_FAILED"
                 entry = next(r for r in rows if r["unit"] == "server")
                 summary = {"upstreamRevision": REV, "result": record["result"], "runtimeVerified": False,
@@ -484,6 +522,8 @@ def main():
                         summary["typeClient"] = record["typeClient"]
                     if args.window_session:
                         summary["windowClient"] = record["windowClient"]
+                    if args.widget_session:
+                        summary["widgetClient"] = record["widgetClient"]
                     if args.application_session:
                         summary["applicationClient"] = record["applicationClient"]
                     summary["keyboardSource"] = next(s for s in sources if s["path"] == keyboard_src)

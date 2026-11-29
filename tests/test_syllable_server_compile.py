@@ -61,6 +61,21 @@ class ServerCompilationGuards(unittest.TestCase):
                 module.verified_workers(changed, "3", True, metrics)
         with self.assertRaisesRegex(RuntimeError, "metrics"):
             module.verified_workers(type_lines, "3", True, dict(metrics, W20=13))
+        window_lines = list(type_lines)
+        for pid, channel in ((8,73),(9,74)):
+            window_lines.append(f"[syllable-window] client={pid} server=3 channel={channel} layer=4 paint=1 malformed=1 ready")
+            if pid==8:
+                window_lines.append("[syllable-window] close acknowledged; channel revoked PASS")
+            window_lines.extend(["WINDOW_STATUS=0", f"[AppServer] joined app worker owner={pid}"])
+        callbacks = ["[syllable-widget] client=10 server=3 worker=71 paint=71 rollback=1 ready",
+                     "[syllable-widget] click=71", "[syllable-widget] detached=1 joined=1 events=revoked PASS",
+                     "WIDGET_STATUS=0", "[AppServer] joined app worker owner=10"]
+        state = dict(client=10, paintThread=71, clickThread=71, detached=1, eventsRevoked=True)
+        self.assertIn(callbacks[1], module.verified_workers(window_lines+callbacks,"3",True,metrics,True,state))
+        for mutated in (callbacks[:-1], callbacks[1:], [callbacks[0],callbacks[1].replace("71","10"),*callbacks[2:]],
+                        [callbacks[0],callbacks[2],callbacks[1],*callbacks[3:]]):
+            with self.assertRaises(RuntimeError):
+                module.verified_workers(window_lines+mutated,"3",True,metrics,True,state)
 
     def test_read_only_locale_fixture_extent(self):
         import struct

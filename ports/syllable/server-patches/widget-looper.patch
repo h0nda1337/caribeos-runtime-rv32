@@ -1,0 +1,20 @@
+--- a/looper.cpp
++++ b/looper.cpp
+@@ -55,4 +55,6 @@
+ 
+ using namespace os;
++#include "caribe_peer.h"
++#include <stdexcept>
+ #include "message_io.h"
+ #include "looper_runtime.h"
+@@ -131,5 +133,9 @@
+ 	m->m_nPriority = nPriority;
+ 	m->m_hThread = -1;
+-	m->m_hPort = create_port( ( String( "l:" ) + cName ).c_str(), nPortSize );
++	if (nPortSize == CARIBE_WINDOW_EVENT_QUEUE)
++		m->m_hPort = caribe_window_event_port(get_app_server_port());
++	else
++		m->m_hPort = create_port( ( String( "l:" ) + cName ).c_str(), nPortSize );
++	if (m->m_hPort < 0) { delete m; throw std::runtime_error("Looper event port"); }
+ 	m->m_pcDefaultHandler = NULL;
+ 	m->m_pcFirstTimer = NULL;

@@ -47,11 +47,11 @@ def validate_server_pointer(before, after):
         raise RuntimeError("cursor was not translated exactly or stale pixels remain")
 
 
-def validate_server_window(before, opened, closed):
+def validate_server_window(before, opened, closed, accent=(235,190,72)):
     if before.size != (800,600) or opened.size != before.size or closed.size != before.size or closed.tobytes() != before.tobytes():
         raise RuntimeError("closing SrvWindow did not restore the screen")
     client = Image.new("RGB",(240,128),(30,125,144))
-    client.paste((235,190,72),(24,28,94,68))
+    client.paste(accent,(24,28,94,68))
     if opened.crop((144,128,384,256)).tobytes() != client.tobytes():
         raise RuntimeError("wrong SrvWindow client origin, extent or rendered damage")
     if len(opened.crop((144,100,384,128)).getcolors(240*28)) < 5:
@@ -73,7 +73,7 @@ def scanout_fnv(image):
 
 def kernel_boot_args(args):
     flags = ["smp-start", "smp-gate-f"] if args.smp == 2 else []
-    if args.display_disk or any(getattr(args, p, None) for p in ("session_disk", "peer_disk", "app_disk", "type_disk", "window_disk")):
+    if args.display_disk or any(getattr(args, p, None) for p in ("session_disk", "peer_disk", "app_disk", "type_disk", "window_disk", "widget_disk")):
         # This controller executable links the allocator-channel musl sysroot.
         flags += ["native-threads", "native-futex", "native-heap"]
     else:
@@ -451,12 +451,14 @@ def main():
     disks.add_argument("--app-disk", type=Path, help="Private HFS with original Application and its native Looper client")
     disks.add_argument("--type-disk", type=Path, help="Private HFS with the original View and native font service")
     disks.add_argument("--window-disk", type=Path, help="Private HFS with original SrvWindow and cross-process painting")
+    disks.add_argument("--widget-disk", type=Path, help="Private HFS with original Window looper and child callbacks")
     parser.add_argument("--visible", action="store_true")
     parser.add_argument("--live", action="store_true", help="Open the real QEMU session; close its window to stop")
     parser.add_argument("--live-seconds", type=float, default=0,
                         help="Optional positive live-preview duration; zero waits for window close")
     args = parser.parse_args()
-    type_session = args.window_disk or args.type_disk
+    window_session = args.widget_disk or args.window_disk
+    type_session = window_session or args.type_disk
     application_session = type_session or args.app_disk
     authenticated = application_session or args.peer_disk
     server_session = authenticated or args.session_disk
@@ -466,6 +468,8 @@ def main():
         profile = "type"
     if args.window_disk:
         profile = "window"
+    if args.widget_disk:
+        profile = "widget"
     if private_disk and (private_disk.resolve() == (ROOT / "hfsplus.img").resolve() or
                              any(v is True for k, v in vars(args).items() if k.startswith(("native_", "syllable_"))) or args.freetype):
         parser.error("raster gate requires a private disk and the base graphics profile")
@@ -554,7 +558,11 @@ def main():
         probe = ROOT / f"build/syllable-server-{profile}/syllable-{profile}-probe.elf"
         verify_font_elf(probe)
         artifacts[profile+"Probe"] = hashlib.sha256(probe.read_bytes()).hexdigest()
-        if args.window_disk:
+        if args.widget_disk:
+            client = probe.parent / "syllable-window-probe.elf"
+            verify_font_elf(client)
+            artifacts["windowProbe"] = hashlib.sha256(client.read_bytes()).hexdigest()
+        if window_session:
             type_client = probe.parent / "syllable-type-probe.elf"
             verify_font_elf(type_client)
             artifacts["typeProbe"] = hashlib.sha256(type_client.read_bytes()).hexdigest()
@@ -928,7 +936,7 @@ def main():
                     if not re.search(r"\[syllable-session\] client=(\d+) server=(\d+) typed settings and registration rejection PASS", pump()[start:]):
                         raise RuntimeError("missing cross-process AppServer reply")
                 before = capture("00-server-cursor", minimum_colors=2)
-                if args.window_disk:
+                if window_session:
                     for abandon in (False, True):
                         pos = len(serial)
                         arg = " abandon" if abandon else ""
@@ -949,6 +957,33 @@ def main():
                         owners.add(ready[1])
                         closed = capture("04-window-abandoned" if abandon else "03-window-closed", minimum_colors=2)
                         validate_server_window(before,opened,closed)
+                if args.widget_disk:
+                    pos = len(serial)
+                    uart.sendall(b"/bin/syllable-widget-probe; echo WIDGET_STATUS=$?\n")
+                    ready = wait_line(r"(?:\[syllable-widget\] client=(\d+) server=(\d+) worker=(\d+) paint=(\d+) rollback=1 ready|WIDGET_STATUS=(\d+))",pos,25)
+                    if (ready[5] or ready[2]!=server_pid or ready[1]==server_pid or ready[1] in owners or
+                        ready[3]!=ready[4] or ready[3] in (ready[1],server_pid,"0")):
+                        raise RuntimeError("invalid Window paint dispatch: "+pump()[pos:][-1000:])
+                    painted = capture("05-widget-paint", minimum_colors=5)
+                    input_events(axis("x",192,799),axis("y",170,599))
+                    input_events(button(True))
+                    input_events(button(False))
+                    wait_line(r"\[syllable-widget\] click="+ready[3]+r"\b",pos,8)
+                    input_events(axis("x",0,799),axis("y",0,599))
+                    clicked = capture("06-widget-click", minimum_colors=5)
+                    uart.sendall(b"close\n")
+                    status = wait_line(r"WIDGET_STATUS=(\d+)",pos,15)
+                    segment = pump()[pos:]
+                    if (status[1]!="0" or "detached=1 joined=1 events=revoked PASS" not in segment or
+                        "render not acknowledged" in segment or "Window::_Cleanup() failed" in segment):
+                        raise RuntimeError("window worker did not retire: "+pump()[pos:][-1000:])
+                    wait_line(r"(?:bash-5\.3\$ )?\[AppServer\] joined app worker owner="+ready[1],pos,8)
+                    owners.add(ready[1])
+                    closed = capture("07-widget-closed", minimum_colors=2)
+                    validate_server_window(before,painted,closed)
+                    validate_server_window(before,clicked,closed,(92,219,161))
+                    widget_callbacks = {"client":int(ready[1]),"paintThread":int(ready[3]),"clickThread":int(ready[3]),
+                                        "detached":1,"eventsRevoked":True}
                 input_events(axis("x", 360, 799), axis("y", 270, 599))
                 after = capture("01-server-pointer", minimum_colors=2)
                 validate_server_pointer(before, after)
@@ -1325,7 +1360,8 @@ def main():
                                                **({"workersJoined": len(owners), "clientClose": ["quit", "abandon"]} if authenticated else {}),
                                                **({"applicationRun": True, "callbacks": [1, 1, 1], "leftShift": True,
                                                    "singletonAfterQuit": False} if application_session else {}),
-                                               **({"nativeViewFont": font_metrics, "windowDisplayed": bool(args.window_disk)} if type_session else {}),
+                                               **({"nativeViewFont": font_metrics, "windowDisplayed": bool(window_session)} if type_session else {}),
+                                               **({"widgetCallbacks":widget_callbacks} if args.widget_disk else {}),
                                                "titleGlyphs": True, "keyboardReload": True, "cursorPixelsCompared": 480000,
                                                "desktopRunning": False}} if server_session else {}),
                       **({"nativeDisplay": {"screenMode": "XRGB8888", "areaViews": 2, "presentedDamage": 3,

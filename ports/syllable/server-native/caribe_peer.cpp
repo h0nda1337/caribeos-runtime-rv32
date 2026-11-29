@@ -60,3 +60,9 @@ port_id caribe_peer_reply_port(port_id destination) {
     memcpy(r.name, "gui_reply", sizeof("gui_reply"));
     return call(r) ? -1 : port_id(r.id);
 }
+port_id caribe_window_event_port(port_id server) {
+    auto r = request(CARIBE_IPC_CREATE_REPLY, server);
+    r.limit = 15;
+    memcpy(r.name, "window_events", sizeof("window_events"));
+    return call(r) ? -1 : port_id(r.id);
+}

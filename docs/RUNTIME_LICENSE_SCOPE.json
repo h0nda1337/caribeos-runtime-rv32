@@ -21,6 +21,7 @@
                               "ports/syllable/server-native/caribe_font_wire.h",
                               "userland/syllable_type_probe.cpp",
                               "userland/syllable_window_probe.cpp",
+                              "userland/syllable_widget_probe.cpp",
                               "ports/syllable/server-native/caribe_window_service.cpp",
                               "tests/font_wire_cases.cpp",
                               "ports/syllable/server-native/caribe_locale.h",

@@ -25,6 +25,46 @@ bool bounded(Rect r, float left, float top, float right, float bottom) {
     return r.left >= left && r.top >= top && r.right <= right && r.bottom <= bottom &&
            r.left <= r.right && r.top <= r.bottom;
 }
+#ifdef CARIBE_SYLLABLE_WIDGET
+Layer *owned_view(Layer *root, uint32 handle) {
+    if (uint32(root->GetHandle()) == handle) return root;
+    for (Layer *c=root->GetBottomChild(); c; c=c->GetHigherSibling())
+        if (uint32(c->GetHandle()) == handle) return c;
+    return nullptr;
+}
+bool view_request(SrvWindow &win, uint32 code, const void *wire, size_t size, const CaribePeer &peer) {
+    if (code == WR_CREATE_VIEW ? !caribe_peer_reply_matches(wire,size,peer) : peer.reply != 0) return false;
+    Message req;
+    if (req.Unflatten(static_cast<const uint8*>(wire),size) || req.GetCode()!=code) return false;
+    Layer *root=win.GetClientView();
+    int32 top=-1, handle=-1;
+    bool own=!req.FindInt32("top_view",&top) && top==root->GetHandle();
+    if (code == WR_DELETE_VIEW) {
+        if (!own || req.FindInt32("handle",&handle) || handle==top || !owned_view(root,handle)) return false;
+    } else {
+        Rect frame, bounds=root->GetBounds(); Point scroll; Color32_s color;
+        const char *name=nullptr; void *cookie=nullptr;
+        int32 flags, hidden; unsigned children=0;
+        for (Layer *c=root->GetBottomChild(); c; c=c->GetHigherSibling()) ++children;
+        if (!own || children>=16 || req.FindInt32("parent_view",&handle) || handle!=top ||
+            req.FindInt32("flags",&flags) || (flags & ~(WID_WILL_DRAW|WID_CLEAR_BACKGROUND)) ||
+            req.FindRect("frame",&frame) || !bounded(frame,0,0,bounds.right,bounds.bottom) ||
+            req.FindString("name",&name) || !*name || strlen(name)>63 ||
+            !caribe_width::utf8(reinterpret_cast<const uint8_t*>(name),strlen(name)) ||
+            req.FindPointer("user_object",&cookie) || !cookie ||
+            req.FindInt32("hide_count",&hidden) || hidden<0 || hidden>1 ||
+            req.FindPoint("scroll_offset",&scroll) || scroll.x!=0 || scroll.y!=0 ||
+            req.FindColor32("fg_color",&color) || req.FindColor32("bg_color",&color) ||
+            req.FindColor32("er_color",&color)) {
+            Message denied; denied.AddInt32("error",-EINVAL);
+            req.SendReply(&denied,(Handler*)nullptr,200000);
+            return false;
+        }
+    }
+    win.DispatchMessage(&req);
+    return true;
+}
+#endif
 bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePeer &peer) {
     constexpr size_t header = sizeof(WR_Render_s)-RENDER_BUFFER_SIZE;
     static_assert(header == 12);
@@ -35,14 +75,26 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
     size -= header;
     size_t used = 0;
     bool visible = view->IsVisible(), updating = false;
+#ifdef CARIBE_SYLLABLE_WIDGET
+    Layer *root=view, *update_target=nullptr;
+#endif
     for (int i=0; i<packet.nCount; ++i) {
         GRndHeader_s cmd;
         if (size-used < sizeof(cmd)) return false;
         const uint8 *p = packet.aBuffer+used;
         memcpy(&cmd,p,sizeof(cmd));
+#ifdef CARIBE_SYLLABLE_WIDGET
+        view=owned_view(root,cmd.hViewToken);
+        if (!view || (updating && view!=update_target)) return false;
+        visible=view->IsVisible();
+#endif
         if (cmd.hViewToken != uint32(view->GetHandle()) || cmd.nSize > size-used) return false;
         switch (cmd.nCmd) {
         case DRC_SHOW_VIEW: {
+#ifdef CARIBE_SYLLABLE_WIDGET
+            // Visibility changes the entire subtree. Later commands need a new batch.
+            if (i+1 != packet.nCount) return false;
+#endif
             if (cmd.nSize != sizeof(GRndShowView_s) || updating || p[sizeof(cmd)] > 1 ||
                 bool(p[sizeof(cmd)]) == visible) return false;
             visible = !visible;
@@ -50,6 +102,9 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
         }
         case DRC_BEGIN_UPDATE:
             if (cmd.nSize != sizeof(cmd) || updating || !win.GetPaintCounter()) return false;
+#ifdef CARIBE_SYLLABLE_WIDGET
+            update_target=view;
+#endif
             updating = true; break;
         case DRC_END_UPDATE:
             if (cmd.nSize != sizeof(cmd) || !updating) return false;
@@ -68,6 +123,15 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
             if (font <= 0 || !win.GetApp()->GetFont(font)) return false;
             break;
         }
+#ifdef CARIBE_SYLLABLE_WIDGET
+        case DRC_SET_COLOR32: {
+            int pen;
+            if (cmd.nSize != sizeof(GRndSetColor32_s)) return false;
+            memcpy(&pen,p+offsetof(GRndSetColor32_s,nWhichPen),sizeof(pen));
+            if (pen!=PEN_HIGH && pen!=PEN_LOW && pen!=PEN_ERASE) return false;
+            break;
+        }
+#endif
         default: return false;
         }
         used += cmd.nSize;
@@ -133,6 +197,11 @@ void SrvApplication::PollNativeWindows(bool shutdown) {
                 if (errno != ENOENT) continue;
                 close = true; // XNU revoked the peer event anchor.
             } else if (peer.pid != m_hOwner) continue;
+#ifdef CARIBE_SYLLABLE_WIDGET
+            else if (code==WR_CREATE_VIEW || code==WR_DELETE_VIEW) {
+                view_request(*win,code,&packet,len,peer);
+            }
+#endif
             else if (code == WR_RENDER) {
                 if (render_ok(*win,packet,len,peer)) win->DispatchMessage(&packet,code);
                 else if (peer.reply > 0) {
