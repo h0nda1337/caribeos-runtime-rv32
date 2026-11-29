@@ -1,0 +1,110 @@
+--- a/server.cpp
++++ b/server.cpp
+@@ -62,3 +62,5 @@
+ #include "wndborder.h"
+-#include "event.h"
++#include "event.h"
++#include "message_io.h"
++#include <uapi/caribe_ipc.h>
+ 
+@@ -466,5 +468,11 @@
+ 
+-			pcReq->FindInt( "process_id", &hOwner );
+-			pcReq->FindInt( "event_port", &hEventPort );
+-			pcReq->FindString( "app_name", &pzName );
++			if( pcReq->FindInt( "process_id", &hOwner ) < 0 || hOwner <= 0 ||
++			    pcReq->FindInt( "event_port", &hEventPort ) < 0 || hEventPort < 0 ||
++			    pcReq->FindString( "app_name", &pzName ) < 0 || !pzName || !*pzName )
++			{
++				Message cReply;
++				cReply.AddInt32( "app_cmd_port", -1 );
++				pcReq->SendReply( &cReply );
++				break;
++			}
+ 
+@@ -858,3 +866,6 @@
+ 
+-	m_hRequestPort = create_port( "gui_server_cmd", DEFAULT_PORT_SIZE );
++	static_assert( DEFAULT_PORT_SIZE > 0 && DEFAULT_PORT_SIZE <= CARIBE_IPC_MAX_QUEUE );
++	static_assert( e_MessageSize >= CARIBE_IPC_MAX_PAYLOAD );
++	m_hRequestPort = create_port( "gui_server_cmd", DEFAULT_PORT_SIZE );
++	if( m_hRequestPort < 0 ) { perror( "AppServer: create request port" ); exit( EXIT_FAILURE ); }
+ 
+@@ -865,11 +876,9 @@
+ 
+-	set_app_server_port( m_hRequestPort );
+-
+-	int nFile = open( "/system/fonts/", O_RDONLY | O_NOTRAVERSE );
+-
+-	if( nFile > -1 )
+-	{
+-		watch_node( nFile, m_hRequestPort, NWATCH_DIR, ( void * )NULL );	// (void*)NULL = userdata, not used since we only have one node monitor
+-	}
+-
++	if( set_app_server_port( m_hRequestPort ) < 0 )
++	{
++		perror( "AppServer: publish request port" );
++		delete_port( m_hRequestPort );
++		exit( EXIT_FAILURE );
++	}
++	// FontServer scans the immutable boot font tree on startup. There is no node watch.
+ 
+@@ -879,3 +888,9 @@
+ 
+-		if( get_msg_x( m_hRequestPort, &nCode, pBuffer, e_MessageSize, 1000000 ) >= 0 )
++		size_t received = 0;
++		if( caribe_get_message( m_hRequestPort, &nCode, pBuffer, CARIBE_IPC_MAX_PAYLOAD, 1000000, &received ) < 0 )
++		{
++			if( errno == ETIMEDOUT || errno == EINTR ) continue;
++			perror( "AppServer: receive request" );
++			exit( EXIT_FAILURE );
++		}
+ 		{
+@@ -894,4 +909,4 @@
+ 			{
+-			case -1:
+-				R_ClientDied( ( ( DR_ThreadDied_s * ) pBuffer )->hThread );
++			case UINT32_MAX:
++				// A public port message is not a kernel-authenticated death notification.
+ 				break;
+@@ -921,3 +936,4 @@
+ 					{
+-						Message cReq( pBuffer );
++						Message cReq;
++						if( cReq.Unflatten( pBuffer, received ) < 0 || uint32( cReq.GetCode() ) != nCode ) break;
+ 
+@@ -939,3 +955,9 @@
+ 					 */
+-					DR_SetClipboardData_s *psReq = ( DR_SetClipboardData_s * ) pBuffer;
++					constexpr size_t header = offsetof( DR_SetClipboardData_s, m_anBuffer );
++					if( received < header ) break;
++					DR_SetClipboardData_s *psReq = ( DR_SetClipboardData_s * ) pBuffer;
++					// Until multi-writer fragment staging exists, only commit complete values.
++					if( psReq->m_nOffset != 0 || psReq->m_nFragmentSize < 0 ||
++					    psReq->m_nTotalSize != psReq->m_nFragmentSize ||
++					    size_t( psReq->m_nFragmentSize ) != received - header ) break;
+ 
+@@ -949,3 +971,4 @@
+ 				{
+-					DR_GetClipboardData_s *psReq = ( DR_GetClipboardData_s * ) pBuffer;
++					if( received != sizeof( DR_GetClipboardData_s ) ) break;
++					DR_GetClipboardData_s *psReq = ( DR_GetClipboardData_s * ) pBuffer;
+ 					DR_GetClipboardDataReply_s sReply;
+@@ -986,3 +1009,4 @@
+ 
+-					AppserverConfig::GetInstance()->SetWindowDecoratorPath( psReq->m_zDecoratorPath );
++					if( received == sizeof( *psReq ) && memchr( psReq->m_zDecoratorPath, 0, sizeof( psReq->m_zDecoratorPath ) ) )
++						AppserverConfig::GetInstance()->SetWindowDecoratorPath( psReq->m_zDecoratorPath );
+ 					break;
+@@ -1000,3 +1024,4 @@
+ 					{
+-						Message cReq( pBuffer );
++						Message cReq;
++						if( cReq.Unflatten( pBuffer, received ) < 0 || uint32( cReq.GetCode() ) != nCode ) break;
+ 
+@@ -1012,4 +1037,3 @@
+ 				{
+-					dbprintf( "Font directory has changed, scanning font directory!\n" );
+-					FontServer::GetInstance()->ScanDirectory( "/system/fonts/" );
++					// No kernel node monitor is registered on the read-only boot filesystem.
+ 					break;

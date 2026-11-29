@@ -322,6 +322,16 @@
                           ],
     "reviewedNonCodeBoundaries":  [
                                       {
+                                          "path": "ports/syllable/server-patches/server-entry-rv32.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Native receive and boot adaptation to the original server.cpp; original GNU Library v2 grant and notices retained, not BSD."
+                                      },
+                                      {
+                                          "path": "docs/evidence/syllable-server-entry-20261128/*",
+                                          "classification": "GENERATED_EVIDENCE",
+                                          "reason": "Compiler and failed executable link evidence, not source code or a runtime test."
+                                      },
+                                      {
                                           "path": "ports/syllable/server-patches/desktop-display-rv32.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",
                                           "reason": "Selects the native screen in original desktop.cpp. Upstream GNU Library v2 grant and other original notices remain; not BSD."

@@ -237,3 +237,9 @@ pinned server bitmap, sprite, line and raster sources and original client
 bitmap color tables. The patch to desktop.cpp remains under that file's
 existing terms; its notices and upstream attribution are retained. The
 independently authored native driver and probe do not change those grants.
+
+The experimental executable link also compiles the complete original GUI
+region.cpp and utility shortcutkey.cpp from the verified revision. Upstream
+files and attribution are unchanged; where per-file notices are absent no
+CaribeOS license is inferred. The derived server-entry patch retains the
+original server.cpp grant and historical notices. No executable is published.

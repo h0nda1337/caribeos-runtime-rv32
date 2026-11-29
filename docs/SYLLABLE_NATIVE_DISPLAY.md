@@ -49,3 +49,6 @@ probe does not test worker file-descriptor sharing or automatically present
 arbitrary direct writes to the area. Of the 27 original server units, 25
 compile here; the original VESA unit is bypassed and server.cpp remains to
 be ported. Desktop, Dock and FileBrowser are not running in these captures.
+
+For the subsequent compile and executable link attempt, see
+[the native AppServer entry](SYLLABLE_SERVER_ENTRY.md).

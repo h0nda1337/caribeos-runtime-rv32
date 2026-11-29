@@ -37,15 +37,57 @@ def inventory(data):
     return [name[:-2] for name in names]
 
 
+def link_server(out, units, cxx_cmd, env, nm):
+    """Attempt the real main program. Never substitute a missing provider."""
+    client = ROOT / "build/syllable-client-native"
+    audit = json.loads((client / "audit.json").read_text())
+    if audit["upstreamRevision"] != REV:
+        raise RuntimeError("client objects from another revision")
+    expected_clients = {"application", "invoker", "window", "view", "font", "control"}
+    if len(audit["units"]) != len(expected_clients) or {r["unit"] for r in audit["units"]} != expected_clients:
+        raise RuntimeError("unexpected client foundation inventory")
+    inputs = [out / (u + ".o") for u in units if u != "vesadrv"]
+    inputs += [out / (u + ".o") for u in ("caribe_display", "dbprintf", "client-bitmap", "region", "shortcutkey")]
+    for row in audit["units"]:
+        obj = client / (row["unit"] + ".o")
+        if row["exitCode"] or hashlib.sha256(obj.read_bytes()).hexdigest() != row["objectSha256"]:
+            raise RuntimeError("unverified GUI client object: " + row["unit"])
+        inputs.append(obj)
+    inputs += [ROOT / "build" / p for p in ("native-cxx-context/eh_globals.o", "native-cxx-context/eh_alloc.o",
+                                            "syllable_cxx_context.o", "syllable_heap_runtime.o")]
+    archives = ["build/libcaribe-syllable-" + u + ".a" for u in
+                ("variant", "messenger", "looper", "queue", "thread", "string", "locker", "native")]
+    archives.append("build/freetype-rv32-sysroot/usr/lib/libfreetype.a")
+    target = out / "appserver.candidate.elf"
+    command = [*cxx_cmd, *map(str, inputs), "-Wl,--gc-sections", "-Wl,--start-group", *archives,
+               "-Lbuild/cxx-rv32-sysroot/usr/lib/rv32imac/ilp32", "-lstdc++", "-Wl,--end-group", "-o", str(target)]
+    result = subprocess.run(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    (out / "appserver-link.txt").write_bytes(result.stdout)
+    missing = sorted(set(re.findall(r"undefined reference to [`']([^\n]+)'", result.stdout.decode(errors="replace"))))
+    info = {"exitCode": result.returncode, "undefined": missing, "command": command,
+            "logSha256": hashlib.sha256(result.stdout).hexdigest(),
+            "inputs": [{"path": p.relative_to(ROOT).as_posix(), "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+                       for p in [*inputs, *(ROOT / a for a in archives)]]}
+    if not result.returncode:
+        syms = subprocess.check_output([nm, "-C", str(target)], text=True)
+        if " T AppServer::Run()" not in syms or " T main" not in syms or subprocess.check_output([nm, "-u", str(target)]).strip():
+            raise RuntimeError("not a fully linked original AppServer")
+        info["elfSha256"] = hashlib.sha256(target.read_bytes()).hexdigest()
+        target.replace(out / "appserver.elf")
+    return info
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--retain-evidence", action="store_true", help="Retain truthful partial compiler proof, never server runtime success")
     parser.add_argument("--native-raster", action="store_true", help="Compile the RV32 scalar DisplayDriver; keep the pristine inventory separate")
     parser.add_argument("--check-raster", action="store_true", help="Gate only the raster profile and its probe; reject new unported units")
     parser.add_argument("--check-display", action="store_true", help="Build the native DisplayDriver used by desktop.cpp and its separate guest test")
+    parser.add_argument("--link-server", action="store_true", help="Attempt to link the actual native AppServer entry; unresolved providers fail the command")
     args = parser.parse_args()
+    args.check_display |= args.link_server
     args.native_raster |= args.check_raster or args.check_display
-    OUT = ROOT / "build" / ("syllable-server-display" if args.check_display else
+    OUT = ROOT / "build" / ("syllable-server-entry" if args.link_server else "syllable-server-display" if args.check_display else
                             "syllable-server-raster" if args.native_raster else "syllable-server-frontier")
     if args.check_display and args.retain_evidence:
         parser.error("display evidence is retained separately from the historical compilation audits")
@@ -53,7 +95,8 @@ def main():
     if subprocess.check_output(["git", "-C", str(REPO), "rev-parse", "HEAD"], text=True).strip() != REV:
         raise RuntimeError("wrong pinned upstream server revision")
     client_bitmap = "system/sys/appserver/libsyllable/gui/bitmap.cpp"
-    raw = subprocess.check_output(["git", "-C", str(REPO), "ls-tree", "-rz", REV, "system/sys/include", PREFIX, client_bitmap])
+    entry_support = ["system/sys/appserver/libsyllable/" + item for item in ("gui/region.cpp", "util/shortcutkey.cpp")] if args.link_server else []
+    raw = subprocess.check_output(["git", "-C", str(REPO), "ls-tree", "-rz", REV, "system/sys/include", PREFIX, client_bitmap, *entry_support])
     objects = {}
     for entry in raw.split(b"\0"):
         if entry:
@@ -133,10 +176,14 @@ def main():
             patch = ROOT / "ports/syllable/server-patches/ddriver-raster-rv32.patch"
         if args.check_display and unit == "desktop":
             patch = ROOT / "ports/syllable/server-patches/desktop-display-rv32.patch"
+        if args.link_server and unit == "server":
+            patch = ROOT / "ports/syllable/server-patches/server-entry-rv32.patch"
         if patch:
             subprocess.run(["git", "apply", "--directory=" + OUT.relative_to(ROOT).as_posix(), str(patch)], cwd=ROOT, check=True)
         target = OUT / (unit + ".o")
         command = [str(workspace / "msys64/usr/bin/bash.exe"), "scripts/riscv32-musl-cxx.sh", *flags, "-c", str(source), "-o", str(target)]
+        if args.link_server and unit == "server":
+            command.append("-Iinclude")
         result = compile_unit(command)
         log = OUT / (unit + "-compile.txt")
         log.write_bytes(result.stdout)
@@ -201,6 +248,27 @@ def main():
             record["displayProbe"] = {"sha256": hashlib.sha256(probe.read_bytes()).hexdigest(),
                                       "sources": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in [*local, driver_dir / "caribe_display.h"]},
                                       "command": link}
+            if args.link_server and not any(r["exitCode"] for r in rows if r["unit"] != "vesadrv"):
+                original("system/sys/include/util/shortcutkey.h", OUT / "include/util/shortcutkey.h")
+                for name in entry_support:
+                    source = OUT / Path(name).name
+                    original(name, source)
+                    cmd = [*cxx_cmd, "-iquote", str(OUT / "include/util"), "-c", str(source), "-o", str(source.with_suffix(".o"))]
+                    built = compile_unit(cmd)
+                    (OUT / (source.stem + "-compile.txt")).write_bytes(built.stdout)
+                    built.check_returncode()
+                record["entryLink"] = link_server(OUT, units, cxx_cmd, env, nm)
+                record["linked"] = record["entryLink"]["exitCode"] == 0
+                record["result"] = "NATIVE_LINKED_NOT_RUN" if record["linked"] else "NATIVE_LINK_FAILED"
+                entry = next(r for r in rows if r["unit"] == "server")
+                summary = {"upstreamRevision": REV, "result": record["result"], "runtimeVerified": False,
+                           "appServerRunning": False, "compiledOriginalUnits": [r["unit"] for r in rows if not r["exitCode"]],
+                           "unportedOriginalUnits": [r["unit"] for r in rows if r["exitCode"]],
+                           "entry": {k: entry[k] for k in ("upstreamSha256", "sourceSha256", "patchSha256", "objectSha256")},
+                           "guiSupport": [s for s in sources if s["path"] in entry_support],
+                           "link": {k: v for k, v in record["entryLink"].items() if k != "command"}}
+                (OUT / "entry-summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+                print("Native AppServer executable link:", record["result"], flush=True)
         elif not args.check_display and all(next(row for row in rows if row["unit"] == unit)["exitCode"] == 0 for unit in ("ddriver", "ddline")):
             probe = OUT / "syllable-raster-probe.elf"
             command = [str(workspace / "msys64/usr/bin/bash.exe"), "scripts/riscv32-musl-cxx.sh",
@@ -228,6 +296,8 @@ def main():
                 path = OUT / (row["unit"] + suffix)
                 if path.exists() and (suffix == "-compile.txt" or row["exitCode"] == 0):
                     shutil.copyfile(path, evidence / path.name)
+    if args.link_server:
+        return 0 if record["linked"] else 1
     if args.check_display:
         return 0 if "displayProbe" in record else 1
     if args.check_raster:

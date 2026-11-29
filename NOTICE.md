@@ -203,3 +203,7 @@ initialization. That patch is derived and retains the original terms. The
 original server bitmap and client bitmap/color tables retain their notices;
 only the independent CaribeOS display backend, diagnostic adapter and test
 integration are runtime BSD-2-Clause code. No binary release is included.
+
+The experimental server-entry patch also retains the notices and terms of
+the original server.cpp. The original Region and ShortcutKey sources are
+compiled as upstream inputs, not relicensed as CaribeOS code.

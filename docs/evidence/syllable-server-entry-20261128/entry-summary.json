@@ -1,0 +1,267 @@
+{
+  "upstreamRevision": "579e480a005321cc320e7e355e8dff398b689be8",
+  "result": "NATIVE_LINK_FAILED",
+  "runtimeVerified": false,
+  "appServerRunning": false,
+  "compiledOriginalUnits": [
+    "ddriver",
+    "ddline",
+    "ddmemory",
+    "event",
+    "server",
+    "input",
+    "config",
+    "keyboard",
+    "keymap",
+    "defaultkeymap",
+    "sapplication",
+    "swindow",
+    "layer",
+    "toplayer",
+    "render",
+    "bitmap",
+    "crdtrans",
+    "sfont",
+    "fontnode",
+    "wndborder",
+    "desktop",
+    "winselect",
+    "sprite",
+    "clipboard",
+    "windowdecorator",
+    "defaultdecorator"
+  ],
+  "unportedOriginalUnits": [
+    "vesadrv"
+  ],
+  "entry": {
+    "upstreamSha256": "aa0e73b4b1c50b0ae4d09fba089db8ea42686684032f5d70083245740da554fa",
+    "sourceSha256": "6b5f657f988162e4ce1152098766e8fc04f66d1fbbdd28a17090921c8cc7a280",
+    "patchSha256": "d7f7d3363d3e368d6ee9281804b12310cbced26cb9827dfc2731380968395948",
+    "objectSha256": "6d6bd894f624c1cd1386cd0db32590f487e533028146a3fb9e66f14f5188485e"
+  },
+  "guiSupport": [
+    {
+      "path": "system/sys/appserver/libsyllable/gui/region.cpp",
+      "upstreamGitBlob": "b18aedac102ffbcf741e78f21387dc1d1245ef2d",
+      "normalizedSha256": "c8de69f319d17d2c3754bd14a02c45c70c5d8adc291f02c4d73437a36ea61f05"
+    },
+    {
+      "path": "system/sys/appserver/libsyllable/util/shortcutkey.cpp",
+      "upstreamGitBlob": "3e8446c159596c0ef4a5dfe0d3d246d99717b2e6",
+      "normalizedSha256": "c94a30ad81636a3261f85435c62917f04a11eac86f44d0df8c7da7d1d4b9e95b"
+    }
+  ],
+  "link": {
+    "exitCode": 1,
+    "undefined": [
+      "apm_poweroff",
+      "get_symbol_address",
+      "load_library",
+      "unload_library"
+    ],
+    "logSha256": "81587b0584d61e46c90cf83e7cb64da095d5d6e7155ef24d2fd0e884e382f34b",
+    "inputs": [
+      {
+        "path": "build/syllable-server-entry/ddriver.o",
+        "sha256": "7d96ce450c96f4a829e595035b9e3a18848b4b7fbeb44ece0a47dae97efe6fef"
+      },
+      {
+        "path": "build/syllable-server-entry/ddline.o",
+        "sha256": "3ab4a8c886c414f61024a8f794ceef68670b26b1cb460d0ced48e29bdccc4ce6"
+      },
+      {
+        "path": "build/syllable-server-entry/ddmemory.o",
+        "sha256": "b578933a21b424ba28b463121ecd963d25b7c9cc42219b998bba20b87c5428c2"
+      },
+      {
+        "path": "build/syllable-server-entry/event.o",
+        "sha256": "c58dcd3b505aecf644001a109327ca203ba8583097c3e1207016c7eb67f82cdf"
+      },
+      {
+        "path": "build/syllable-server-entry/server.o",
+        "sha256": "6d6bd894f624c1cd1386cd0db32590f487e533028146a3fb9e66f14f5188485e"
+      },
+      {
+        "path": "build/syllable-server-entry/input.o",
+        "sha256": "58382ab3620dced7fce2ab234dafd39b49e1e9a828f3bc707c17eb2d49c14d9f"
+      },
+      {
+        "path": "build/syllable-server-entry/config.o",
+        "sha256": "b8b60e502135b9bd0fd814c16f9a3a29c70777cf3a5ac6f97ac96ab76bbf804c"
+      },
+      {
+        "path": "build/syllable-server-entry/keyboard.o",
+        "sha256": "34124f3eccbca5789f6f28c00591a837cbf908c785b34c7fffd134858c6b0bf7"
+      },
+      {
+        "path": "build/syllable-server-entry/keymap.o",
+        "sha256": "8d71575d4c4f76e513efedc8d6097009807d32b725343601c8bee403ee00bccf"
+      },
+      {
+        "path": "build/syllable-server-entry/defaultkeymap.o",
+        "sha256": "78261bfe74121a7c268b026a9029e54c749736225761c3101f512fb16544bb5b"
+      },
+      {
+        "path": "build/syllable-server-entry/sapplication.o",
+        "sha256": "cfcb274531a55b71f861db4a7ce3eeebab0472a3ff2bb6465a30af1bfb810f7d"
+      },
+      {
+        "path": "build/syllable-server-entry/swindow.o",
+        "sha256": "74504b1b39f98b3350a845ba24da16cdfcbe2573d157a05e25da8cc7d2c4de3d"
+      },
+      {
+        "path": "build/syllable-server-entry/layer.o",
+        "sha256": "48c63a529ac134f860d354a0be43f8adc10591e3540c61aec3d4080e6fa3f1b2"
+      },
+      {
+        "path": "build/syllable-server-entry/toplayer.o",
+        "sha256": "0747d5811af7dc2828f70b76177a5689656c5d4b97e5afaa67e278a66ba3c6ea"
+      },
+      {
+        "path": "build/syllable-server-entry/render.o",
+        "sha256": "3eefccb8af2d6f614b67f953e62e8db4a0736970d40253ed839675aac6a6f7ac"
+      },
+      {
+        "path": "build/syllable-server-entry/bitmap.o",
+        "sha256": "813acc7ae3628d37f7efc41a03a915a6356a0b604f417e13136098ef44848051"
+      },
+      {
+        "path": "build/syllable-server-entry/crdtrans.o",
+        "sha256": "87445e3f4e03639682a9a16edda18330f690cbfc3e6729ec785615afb597ff0f"
+      },
+      {
+        "path": "build/syllable-server-entry/sfont.o",
+        "sha256": "ad973c9edc916c2a8fea8d71bf915a7b2f7595926bd6ef4cc16da64eb2abf1a0"
+      },
+      {
+        "path": "build/syllable-server-entry/fontnode.o",
+        "sha256": "427e1c522cdc10d5e7a618fee150dd5c456e41ac61905c789f2ff1866767b15f"
+      },
+      {
+        "path": "build/syllable-server-entry/wndborder.o",
+        "sha256": "cc83ae5deae2553eca79e25c55958b6078d468a256d53566c986cf1f265a42f1"
+      },
+      {
+        "path": "build/syllable-server-entry/desktop.o",
+        "sha256": "3bc17408bac154e971d3b678faebb63df9d61cd43334d07ce9c086a6a1fee94c"
+      },
+      {
+        "path": "build/syllable-server-entry/winselect.o",
+        "sha256": "4b2a01e21b90d942df9c1de9f3856bbdbb438f42f55e618edb9d974a94e20b01"
+      },
+      {
+        "path": "build/syllable-server-entry/sprite.o",
+        "sha256": "96ef596ce609da73e6fd52fded231f9b5bed1b110b81dd1cb30d88d78df569a3"
+      },
+      {
+        "path": "build/syllable-server-entry/clipboard.o",
+        "sha256": "cfaa191b2ad97ecd25fedad4c4ec5e6e3c4971d17b169b9a20219a4622f48234"
+      },
+      {
+        "path": "build/syllable-server-entry/windowdecorator.o",
+        "sha256": "7a6e277e9b22d43ec3e3a098231942d6da1109e44c9029851fd03f6d679faae5"
+      },
+      {
+        "path": "build/syllable-server-entry/defaultdecorator.o",
+        "sha256": "4f854e5802e68079af068445840a0b60db191541a41ffa29e8c6e72b62655421"
+      },
+      {
+        "path": "build/syllable-server-entry/caribe_display.o",
+        "sha256": "b73eaaef0eeee978d1cb36ef6b7adf9032643732e0e893f6f8a5bf7c4d27e1c0"
+      },
+      {
+        "path": "build/syllable-server-entry/dbprintf.o",
+        "sha256": "e328b4ed188005107141844f00fb1f21dee920e14bb1971f2a86c605bebdaf33"
+      },
+      {
+        "path": "build/syllable-server-entry/client-bitmap.o",
+        "sha256": "7a9ff619b6fdbd9dfa6e72b80dd766db1e15b3f6f6203a7634c60f490c507202"
+      },
+      {
+        "path": "build/syllable-server-entry/region.o",
+        "sha256": "8517a285fed166d3397e25b100d1d7019ed824ed4eebc66df2178429360dd960"
+      },
+      {
+        "path": "build/syllable-server-entry/shortcutkey.o",
+        "sha256": "74ce3e01351b66f71c6395cb5dea92dfd5f962ebaf9ecf3a86e097ece59383c4"
+      },
+      {
+        "path": "build/syllable-client-native/application.o",
+        "sha256": "9f8ff7e842e593986e534fa1105eb9a022180580e36ec74d325da9bbb0cbf7e7"
+      },
+      {
+        "path": "build/syllable-client-native/invoker.o",
+        "sha256": "01e3ba1f3b9fbbc0b25fc9b4dfd9316ec77223122f98a4a5e8d8d1e6eca3ee42"
+      },
+      {
+        "path": "build/syllable-client-native/window.o",
+        "sha256": "0a74a5d523d03ded223a2c8a15635925838f5c1559b57fe7bf3a66e514409573"
+      },
+      {
+        "path": "build/syllable-client-native/view.o",
+        "sha256": "3d865d56e3379211efcfa1354ccc236d0888d2eda81cdaa6692f7bae445a0295"
+      },
+      {
+        "path": "build/syllable-client-native/font.o",
+        "sha256": "f6f0ec96c259307ad551d278bd8a6f984f2dfbad5c54e6c031ed554b2a832e9c"
+      },
+      {
+        "path": "build/syllable-client-native/control.o",
+        "sha256": "a146513c0bf9510579e87c12e8e6fb34447cc1465cd73a4778a501bcf1acb223"
+      },
+      {
+        "path": "build/native-cxx-context/eh_globals.o",
+        "sha256": "e1d6b86b4ab655d5ddc77a53443b4bef842dac5a57fc34b76f01f01d192a469d"
+      },
+      {
+        "path": "build/native-cxx-context/eh_alloc.o",
+        "sha256": "3bcb93fe0218ce089cc363c1836c274e9875b0bdb46f1847b1ddb30cefca070b"
+      },
+      {
+        "path": "build/syllable_cxx_context.o",
+        "sha256": "bd5cbfcf58a854cac0f8da19853572eb5148f17177a75318a087876353ee1aec"
+      },
+      {
+        "path": "build/syllable_heap_runtime.o",
+        "sha256": "24d02ead349f07351acff61ecef44217ea7cf2f99ee95b28aa9a7d371229309e"
+      },
+      {
+        "path": "build/libcaribe-syllable-variant.a",
+        "sha256": "b16e73cb268ba93f2847a279f88849b6a8bf626347a3e633f0aa494074dc55ab"
+      },
+      {
+        "path": "build/libcaribe-syllable-messenger.a",
+        "sha256": "1f6de61e3682ad7ac41bec4749860f09abce3030fc5b7896e590287ac9f6f218"
+      },
+      {
+        "path": "build/libcaribe-syllable-looper.a",
+        "sha256": "ab6e0dcb677940302c9d3b94f2a15d19e0dc39a888aea5acfc50dc5ba7c5f2cd"
+      },
+      {
+        "path": "build/libcaribe-syllable-queue.a",
+        "sha256": "5c0989be57c8923bf4833b4eac16b6e25febf68e3d9017b3dd30c30427e57f29"
+      },
+      {
+        "path": "build/libcaribe-syllable-thread.a",
+        "sha256": "7997660ff08a0c2ddc08e81a57e538fb43007b96ffadc9a35fe9906fad9f5a73"
+      },
+      {
+        "path": "build/libcaribe-syllable-string.a",
+        "sha256": "874c14a861cc8d8109200e7d90d08a493a4832175de376ebebae61f30745eaa0"
+      },
+      {
+        "path": "build/libcaribe-syllable-locker.a",
+        "sha256": "c33d7853fd81bf30356867d84da6d4de1b8720bda359b717697172c00f561592"
+      },
+      {
+        "path": "build/libcaribe-syllable-native.a",
+        "sha256": "3c2247c9e71adbb4345d869f571987371d4a908a308873f181ecb8318e06bf6d"
+      },
+      {
+        "path": "build/freetype-rv32-sysroot/usr/lib/libfreetype.a",
+        "sha256": "aa0087f268383543cc09a0cc708b5bf52b448779bdcec3a7e150ded759e1d676"
+      }
+    ]
+  }
+}
