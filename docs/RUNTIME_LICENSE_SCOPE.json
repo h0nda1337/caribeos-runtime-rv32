@@ -15,6 +15,9 @@
                    "generatedFilesMustNotCarryProjectHeader":  true
                },
     "licensedCodeFiles":  [
+                              "ports/syllable/server-native/caribe_peer.cpp",
+                              "ports/syllable/server-native/caribe_peer.h",
+                              "userland/syllable_peer_query.cpp",
                               "ports/syllable/server-native/caribe_input.cpp",
                               "ports/syllable/server-native/caribe_input.h",
                               "userland/syllable_server_query.cpp",
@@ -324,6 +327,16 @@
                               }
                           ],
     "reviewedNonCodeBoundaries":  [
+                                      {
+                                          "path": "ports/syllable/server-patches/peer-*.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Modifications to original Syllable server and libsyllable objects retain per-file upstream licenses; not BSD."
+                                      },
+                                      {
+                                          "path": "docs/evidence/syllable-server-peer-20261129/*",
+                                          "classification": "GENERATED_EVIDENCE",
+                                          "reason": "RV32 linker, UART and QMP evidence, not original source."
+                                      },
                                       {
                                           "path": "ports/syllable/server-patches/session-*.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",

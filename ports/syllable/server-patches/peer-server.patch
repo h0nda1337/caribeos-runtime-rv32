@@ -1,0 +1,65 @@
+--- a/server.cpp
++++ b/server.cpp
+@@ -63,3 +63,4 @@
+ #include "event.h"
+-#include "message_io.h"
++#include "message_io.h"
++#include "caribe_peer.h"
+ #include <uapi/caribe_ipc.h>
+@@ -437,3 +438,6 @@
+ 			Message cReply;
+-
++			struct PendingReply {
++				port_id channel;
++				~PendingReply() { if( channel > 0 ) delete_port( channel ); }
++			} rollback{pcApp->GetReqPort()};
+ 			cReply.AddInt32( "app_cmd_port", pcApp->GetReqPort() );
+@@ -447,3 +452,3 @@
+ 			}
+-			pcReq->SendReply( &cReply );
++			if( pcReq->SendReply( &cReply, (Handler*)NULL, 200000 ) == 0 ) rollback.channel = -1;
+ 			break;
+@@ -832,5 +836,7 @@
+ 
+-		InputNode::PollNativeInput();
++		SrvApplication::ReapWorkers( false );
++		InputNode::PollNativeInput();
+ 		size_t received = 0;
+-		if( caribe_get_message( m_hRequestPort, &nCode, pBuffer, CARIBE_IPC_MAX_PAYLOAD, 10000, &received ) < 0 )
++		CaribePeer peer;
++		if( caribe_peer_receive( m_hRequestPort, &nCode, pBuffer, CARIBE_IPC_MAX_PAYLOAD, 10000, &received, &peer ) < 0 )
+ 		{
+@@ -841,3 +848,5 @@
+ 		{
+-			// Runtime settings are volatile on the read-only boot volume.
++			// Until each legacy handler has a validated wire contract, expose only these typed calls.
++			if( (nCode != DR_CREATE_APP && nCode != DR_GET_MOUSE_CFG) ||
++			    !caribe_peer_reply_matches( pBuffer, received, peer ) ) continue;
+ 			switch ( nCode )
+@@ -874,8 +883,14 @@
+ 
+-						// The current port ABI carries no authenticated sender identity.
+-						// Do not launch a SrvApplication worker based on a self-reported PID.
+-						if( nCode == DR_CREATE_APP ) {
+-							Message reply; reply.AddInt32( "app_cmd_port", -1 ); reply.AddInt32( "error", ENOTSUP );
+-							cReq.SendReply( &reply );
+-						} else DispatchMessage( &cReq );
++						if( nCode == DR_CREATE_APP ) {
++							int32 owner = 0, events = 0;
++							int error = 0;
++							if( cReq.FindInt32("process_id", &owner) || cReq.FindInt32("event_port", &events) ||
++							    owner != peer.pid || events <= 0 || events != peer.events || events == peer.reply ) error = EPERM;
++							else if( SrvApplication::FindApp(owner) ) error = EEXIST;
++							if( error ) {
++								Message reply; reply.AddInt32("app_cmd_port", -1); reply.AddInt32("error", error);
++								cReq.SendReply(&reply, (Handler*)NULL, 200000); break;
++							}
++						}
++						DispatchMessage( &cReq );
+ 					}
+@@ -988,3 +1003,4 @@
+ 	delete_port( m_hRequestPort );
+-	delete[] pBuffer;
++	SrvApplication::ReapWorkers( true );
++	delete[] pBuffer;
+ }

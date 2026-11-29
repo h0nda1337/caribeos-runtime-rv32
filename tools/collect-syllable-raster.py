@@ -115,8 +115,23 @@ def collect(profile="raster"):
     print("PASS: 25 compiled units; three QMP captures, UART and baseline records verified")
 
 
-def collect_session():
-    stage = BUILD / "syllable-server-session"
+def verified_workers(lines, server_pid):
+    lines = [line.removeprefix("bash-5.3$ ") for line in lines]
+    pattern = re.compile(r"\[syllable-peer\] client=([1-9]\d*) server=([1-9]\d*) channel=([1-9]\d*) qualifiers=0 close=(quit|abandon) PASS")
+    clients = [m for line in lines if (m := pattern.fullmatch(line))]
+    require([m[4] for m in clients] == ["quit", "abandon"] and len({m[1] for m in clients}) == 2 and
+            len({m[3] for m in clients}) == 2 and all(m[2] == server_pid != m[1] for m in clients),
+            "expected distinct live authenticated client/server channels")
+    expected = [f"[AppServer] joined app worker owner={m[1]}" for m in clients]
+    require([line for line in lines if line.startswith("[AppServer] joined app worker ")] == expected and
+            [line for line in lines if line.startswith("PEER_STATUS=")] == ["PEER_STATUS=0"] * 2,
+            "missing/duplicated worker join or client exit")
+    return [line for line in lines if pattern.fullmatch(line) or line in expected or line == "PEER_STATUS=0"]
+
+
+def collect_session(profile="session"):
+    peer = profile == "peer"
+    stage = BUILD / f"syllable-server-{profile}"
     entry = load(stage / "entry-summary.json")
     require(entry["unportedOriginalUnits"] == ["vesadrv"] and len(entry["compiledOriginalUnits"]) == 26,
             "unexpected session compiler inventory")
@@ -129,10 +144,10 @@ def collect_session():
         require(digest(ROOT / "ports/syllable/server-patches" / name) == value, "changed session patch " + name)
     entry["sessionPatches"] = [{"path": p, "sha256": v} for p, v in entry["sessionPatches"].items()]
     validate = runpy.run_path(str(ROOT / "scripts/test-graphics.py"))["validate_server_pointer"]
-    dest = ROOT / "docs/evidence/syllable-server-session-20261128"
+    dest = ROOT / ("docs/evidence/syllable-server-peer-20261129" if peer else "docs/evidence/syllable-server-session-20261128")
     files, runs = [], []
     for firmware, smp in (("opensbi", 1), ("opensbi", 2), ("securesbi", 2)):
-        case = f"{firmware}-smp{smp}-imacsu-session"
+        case = f"{firmware}-smp{smp}-imacsu-{profile}"
         src = BUILD / "graphics-tests" / case
         report = load(src / "result.json")
         require(report["result"] == "PASS" and report["baseIsa"] == "rv32imac" and report["smp"] == smp and
@@ -144,15 +159,17 @@ def collect_session():
             files.append((im, case + "-" + im.name))
         with Image.open(images[0]) as before, Image.open(images[1]) as after:
             validate(before, after)
-        for key, expected in (("appServer", stage / "appserver.elf"), ("sessionProbe", stage / "syllable-session-probe.elf"),
-                              ("initrd", BUILD / "initrd-session.img"), ("cbx", BUILD / "caribe_rv32.elf"),
-                              ("xnu", ROOT.parent.parent / "xnu-2050.48.11/BUILD/obj/RELEASE_RISCV32/osfmk/RELEASE/xnu-caribeos-rv32-full-stage0.elf")):
+        kernel_dir = ROOT.parent.parent / "xnu-2050.48.11/BUILD/obj/RELEASE_RISCV32/osfmk/RELEASE"
+        kernel = kernel_dir / ("xnu-caribeos-rv32-ipc-peer.elf" if peer else "xnu-caribeos-rv32-full-stage0.elf")
+        for key, expected in (("appServer", stage / "appserver.elf"), (profile+"Probe", stage / f"syllable-{profile}-probe.elf"),
+                              ("initrd", BUILD / f"initrd-{profile}.img"), ("cbx", BUILD / "caribe_rv32.elf"), ("xnu", kernel)):
             require(digest(expected) == report["artifactSha256"][key], "stale guest input " + key)
         lines = (src / "serial.txt").read_bytes().decode(errors="replace").splitlines()
         markers = ["[CaribeBootX] HFS+ native boot via virtio-blk", "[XNU-CaribeOS] riscv32_kernel_entry",
                    "[linux-exec] execve path=/bin/appserver transactional commit", "Directory '/system/fonts/' scanned 3 fonts found",
-                   "[AppServer] title and tool glyphs ready", "[AppServer] native request port ", "[syllable-session] client=",
-                   "SESSION_STATUS=0", "[AppServer] request port closed", "SERVER_REAP=0",
+                   "[AppServer] title and tool glyphs ready", "[AppServer] native request port ",
+                   *([] if peer else ["[syllable-session] client=", "SESSION_STATUS=0"]),
+                   "[AppServer] request port closed", "SERVER_REAP=0",
                    "[process-gate-11] Bash exited status=0 and PID1 reaped PID2 PASS"]
         if smp == 2:
             markers.append("[smp-gate-f] dual-processor kernel scheduler and RV32A locks PASS")
@@ -161,9 +178,15 @@ def collect_session():
             hits = [line for line in lines if line.startswith(marker)]
             require(len(hits) == 1, "missing/ambiguous guest evidence " + marker)
             excerpt.append(hits[0])
-        peers = re.fullmatch(r"\[syllable-session\] client=(\d+) server=(\d+) typed settings and registration rejection PASS", excerpt[6])
-        require(peers and peers[1] != peers[2], "client and server must be separate processes")
-        live = lines[lines.index(excerpt[6])+1:lines.index(excerpt[8])]
+        closed = next(line for line in excerpt if line.startswith("[AppServer] request port closed"))
+        live = lines[lines.index(excerpt[5])+1:lines.index(closed)]
+        if peer:
+            pid = re.search(r"\bpid=(\d+)\b", excerpt[2])
+            require(pid and report["originalAppServer"]["workersJoined"] == 2, "missing live server")
+            excerpt[6:6] = verified_workers(live, pid[1])
+        else:
+            peers = re.fullmatch(r"\[syllable-session\] client=(\d+) server=(\d+) typed settings and registration rejection PASS", excerpt[6])
+            require(peers and peers[1] != peers[2], "client and server must be separate processes")
         require(sum(line.removeprefix("bash-5.3$ ") == "Load configuration" for line in live) == 1,
                 "missing single keyboard reload")
         runs.append({"case": case, "uartSha256": digest(src / "serial.txt"), "uart": excerpt, "reloadCountAfterStartup": 1,
@@ -178,9 +201,9 @@ def collect_session():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=("raster", "display", "session"), default="raster")
+    parser.add_argument("--profile", choices=("raster", "display", "session", "peer"), default="raster")
     profile = parser.parse_args().profile
-    if profile == "session":
-        collect_session()
+    if profile in ("session", "peer"):
+        collect_session(profile)
     else:
         collect(profile)

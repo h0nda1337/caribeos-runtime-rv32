@@ -18,6 +18,20 @@ def auditor():
 
 
 class ServerCompilationGuards(unittest.TestCase):
+    def test_peer_evidence_rejects_missing_wrong_or_duplicate_worker(self):
+        spec = importlib.util.spec_from_file_location("peer_evidence", ROOT / "tools/collect-syllable-raster.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        normal = "[syllable-peer] client=4 server=3 channel=68 qualifiers=0 close=quit PASS"
+        abrupt = "[syllable-peer] client=5 server=3 channel=132 qualifiers=0 close=abandon PASS"
+        joins = ["[AppServer] joined app worker owner=4", "bash-5.3$ [AppServer] joined app worker owner=5"]
+        lines = [joins[0], normal, "PEER_STATUS=0", abrupt, "PEER_STATUS=0", joins[1]]
+        self.assertEqual(len(module.verified_workers(lines, "3")), 6)
+        for changed in (lines[:-1], [*lines, joins[0]], [*lines[:3], abrupt.replace("server=3", "server=5"), *lines[4:]],
+                        [*lines[:3], abrupt.replace("132", "68"), *lines[4:]], [*lines[:4], "PEER_STATUS=5", joins[1]]):
+            with self.assertRaises(RuntimeError):
+                module.verified_workers(changed, "3")
+
     def test_real_link_rejects_unverified_client_inputs_before_launch(self):
         p = auditor()
         with tempfile.TemporaryDirectory() as temp:

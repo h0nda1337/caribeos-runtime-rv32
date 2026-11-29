@@ -55,3 +55,7 @@ rollback/reaping and a real client Window. Worker-side device descriptors
 and presentation need separate validation. The physical keyboard path uses
 the upstream built-in fallback layout when a separate keymap is unavailable.
 Settings are volatile; power requests are not forwarded to firmware.
+
+The separate [authenticated registration profile](SYLLABLE_PEER_REGISTRATION.md)
+tests positive registration with a newer kernel. This historical session
+profile continues to check the rejection on its original kernel.

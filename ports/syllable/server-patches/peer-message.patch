@@ -1,0 +1,24 @@
+--- a/message.cpp
++++ b/message.cpp
+@@ -40,3 +40,5 @@
+ #include <atheos/msgport.h>
+-#include "message_io.h"
++#include "message_io.h"
++#include "caribe_peer.h"
++#include <appserver/protocol.h>
+ #include <errno.h>
+@@ -2044,3 +2046,3 @@
+ 	{
+-		hReplyPort = create_port( "tmp_reply_port", DEFAULT_PORT_SIZE );
++		hReplyPort = caribe_peer_reply_port( m_hReplyPort );
+ 		if( hReplyPort < 0 )
+@@ -2126,3 +2128,8 @@
+ 		{
+-			nError = send_msg_x( hPort, m_nCode, pBuffer, nSize, nTimeOut );
++			if( hReplyPort >= 0 ) {
++				int32 events = 0;
++				if( m_nCode == os::DR_CREATE_APP && ( FindInt32("event_port", &events) || events < 0 ) ) events = 0;
++				nError = caribe_peer_send( hPort, m_nCode, pBuffer, nSize, nTimeOut, events, hReplyPort );
++			} else nError = send_msg_x( hPort, m_nCode, pBuffer, nSize,
++				(m_nFlags & IS_REPLY) && (nTimeOut < 0 || nTimeOut > 200000) ? 200000 : nTimeOut );
+ 			if( nError < 0 )

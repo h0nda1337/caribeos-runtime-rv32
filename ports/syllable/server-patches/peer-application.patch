@@ -1,0 +1,136 @@
+--- a/sapplication.cpp
++++ b/sapplication.cpp
+@@ -44,3 +44,7 @@
+ 
+-using namespace os;
++#include "caribe_peer.h"
++#include "thread_runtime.h"
++#include <memory>
++#include <stdexcept>
++using namespace os;
+ 
+@@ -69,17 +73,17 @@
+ 
+-	s_cAppListLock.Lock();
+-	m_pcNext = s_pcFirstApp;
+-	s_pcFirstApp = this;
+-	s_cAppListLock.Unlock();
+-
+-	m_pcAppTarget = new Messenger( hEventPort, -1, -1 );
+-
+-	m_hReqPort = create_port( "srvapp", DEFAULT_PORT_SIZE );
+-
+-	thread_id hThread = spawn_thread( "app_thread", (void*)Entry, DISPLAY_PRIORITY, 0, this );
+-
+-	if( hThread != -1 )
+-	{
+-		resume_thread( hThread );
+-	}
++	std::unique_ptr<Messenger> target( new Messenger( hEventPort, -1, -1 ) );
++	m_hReqPort = caribe_peer_channel( get_app_server_port(), hOwner, hEventPort );
++	if( m_hReqPort < 0 ) throw std::runtime_error( "app command channel" );
++	m_pcAppTarget = target.get();
++	m_hThread = spawn_thread( "app_thread", (void*)Entry, NORMAL_PRIORITY, 0, this );
++	if( m_hThread < 0 || resume_thread( m_hThread ) < 0 ) {
++		if( m_hThread >= 0 && caribe_syllable_thread_terminate( m_hThread ) < 0 ) abort();
++		delete_port( m_hReqPort );
++		throw std::runtime_error( "app worker start" );
++	}
++	target.release();
++	s_cAppListLock.Lock();
++	m_pcNext = s_pcFirstApp;
++	s_pcFirstApp = this;
++	s_cAppListLock.Unlock();
+ }
+@@ -179,3 +183,4 @@
+ 	g_cLayerGate.Open();
+-	delete_port( m_hReqPort );
++	delete m_pcAppTarget;
++	delete_port( m_hReqPort );
+ }
+@@ -1510,3 +1515,3 @@
+ 
+-			send_msg( psReq->m_hReply, 0, &sReply, sizeof( sReply ) );
++			send_msg_x( psReq->m_hReply, 0, &sReply, sizeof( sReply ), 200000 );
+ 			return ( true );
+@@ -1676,29 +1681,20 @@
+ {
+-	char* pMsg = new char[8192];
+-	size_t nSize, nOldSize = 8192;
+-	bool bDoLoop = true;
+-
+-	while( bDoLoop || m_cWindows.empty() == false )
+-	{
+-		uint32 nCode;
+-
+-		nSize = std::max( (int)get_msg_size( m_hReqPort ), 8192 );
+-		if( nSize != nOldSize )
+-		{
+-			delete[]pMsg;
+-			pMsg = new char[nSize];
+-		}
+-		nOldSize = nSize;
+-
+-		if( get_msg( m_hReqPort, &nCode, pMsg, nSize ) >= 0 )
+-		{
+-			Lock();
+-			if( DispatchMessage( pMsg, nCode ) == false )
+-			{
+-				bDoLoop = false;
+-			}
+-			Unlock();
+-		}
+-	}
+-	delete[]pMsg;
++	alignas(uint32) uint8 bytes[8192];
++	for( ;; ) {
++		CaribePeer peer;
++		uint32 code;
++		size_t len;
++		if( caribe_peer_receive( m_hReqPort, &code, bytes, sizeof(bytes), 500000, &len, &peer ) < 0 ) {
++			if( errno == EINTR || errno == ETIMEDOUT ) continue;
++			return; // Revoked anchor or controller teardown.
++		}
++		if( peer.pid != m_hOwner ) continue;
++		if( code == M_QUIT && len == 0 ) { Lock(); DispatchMessage( bytes, code ); Unlock(); return; }
++		if( code == AR_GET_QUALIFIERS && len == sizeof(AR_GetQualifiers_s) ) {
++			port_id reply;
++			static_assert( sizeof(AR_GetQualifiers_s) == sizeof(reply) );
++			memcpy( &reply, bytes, sizeof(reply) );
++			if( peer.reply > 0 && reply == peer.reply ) { Lock(); DispatchMessage( bytes, code ); Unlock(); }
++		}
++	}
+ }
+@@ -1716,10 +1712,4 @@
+ 
+-	signal( SIGINT, SIG_IGN );
+-	signal( SIGQUIT, SIG_IGN );
+-	signal( SIGTERM, SIG_IGN );
+-
+-	pcApp->Loop();
+-	delete pcApp;
+-
+-	exit_thread( 0 );
++	pcApp->Loop();
++	__atomic_store_n( &pcApp->m_workerDone, 1U, __ATOMIC_RELEASE );
+ 	return ( 0 );
+@@ -1727,3 +1717,18 @@
+ 
+-SrvApplication *get_active_app()
++void SrvApplication::ReapWorkers( bool stopping )
++{
++	// Only the controller changes the app list or destroys an application.
++	for( SrvApplication *app = s_pcFirstApp, *next; app; app = next ) {
++		next = app->m_pcNext;
++		if( stopping ) delete_port( app->m_hReqPort );
++		else if( !__atomic_load_n( &app->m_workerDone, __ATOMIC_ACQUIRE ) ) continue;
++		int status;
++		if( caribe_syllable_thread_join( app->m_hThread, &status ) < 0 || status != 0 ) abort();
++		proc_id owner = app->m_hOwner;
++		delete app;
++		dbprintf( "[AppServer] joined app worker owner=%d\n", owner );
++	}
++}
++
++SrvApplication *get_active_app()
+ {

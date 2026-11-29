@@ -58,7 +58,7 @@ def scanout_fnv(image):
 
 def kernel_boot_args(args):
     flags = ["smp-start", "smp-gate-f"] if args.smp == 2 else []
-    if args.display_disk or getattr(args, "session_disk", None):
+    if args.display_disk or getattr(args, "session_disk", None) or getattr(args, "peer_disk", None):
         # This controller executable links the allocator-channel musl sysroot.
         flags += ["native-threads", "native-futex", "native-heap"]
     else:
@@ -432,13 +432,15 @@ def main():
     disks.add_argument("--raster-disk", type=Path, help="Isolated HFS image with the scalar raster probe")
     disks.add_argument("--display-disk", type=Path, help="Isolated HFS image with the native DisplayDriver probe")
     disks.add_argument("--session-disk", type=Path, help="Private HFS image with the linked original AppServer and client query")
+    disks.add_argument("--peer-disk", type=Path, help="Private HFS with authenticated SrvApplication registration and matching kernel")
     parser.add_argument("--visible", action="store_true")
     parser.add_argument("--live", action="store_true", help="Open the real QEMU session; close its window to stop")
     parser.add_argument("--live-seconds", type=float, default=0,
                         help="Optional positive live-preview duration; zero waits for window close")
     args = parser.parse_args()
-    private_disk = args.session_disk or args.display_disk or args.raster_disk
-    profile = "session" if args.session_disk else "display" if args.display_disk else "raster"
+    server_session = args.peer_disk or args.session_disk
+    private_disk = server_session or args.display_disk or args.raster_disk
+    profile = "peer" if args.peer_disk else "session" if args.session_disk else "display" if args.display_disk else "raster"
     if private_disk and (private_disk.resolve() == (ROOT / "hfsplus.img").resolve() or
                              any(v is True for k, v in vars(args).items() if k.startswith(("native_", "syllable_"))) or args.freetype):
         parser.error("raster gate requires a private disk and the base graphics profile")
@@ -527,7 +529,10 @@ def main():
         probe = ROOT / f"build/syllable-server-{profile}/syllable-{profile}-probe.elf"
         verify_font_elf(probe)
         artifacts[profile+"Probe"] = hashlib.sha256(probe.read_bytes()).hexdigest()
-        if args.session_disk:
+        if args.peer_disk:
+            kernel = WORKSPACE / "xnu-2050.48.11/BUILD/obj/RELEASE_RISCV32/osfmk/RELEASE/xnu-caribeos-rv32-ipc-peer.elf"
+            artifacts["xnu"] = hashlib.sha256(kernel.read_bytes()).hexdigest()
+        if server_session:
             server = probe.parent / "appserver.elf"
             verify_font_elf(server)
             artifacts["appServer"] = hashlib.sha256(server.read_bytes()).hexdigest()
@@ -721,6 +726,7 @@ def main():
         for name, filename in (("nativeIpcProbe", "native-ipc-probe.elf"),
                                ("nativeIpcLibrary", "libcaribe-syllable-native.a")):
             artifacts[name] = hashlib.sha256((ROOT / "build" / filename).read_bytes()).hexdigest()
+    if args.native_ipc or args.peer_disk:
         kernel = WORKSPACE / "xnu-2050.48.11/osfmk/riscv32/native_ipc.h"
         user = ROOT / "include/uapi/caribe_ipc.h"
         def ipc_declarations(path):
@@ -780,6 +786,14 @@ def main():
             until = time.monotonic() + 1.0
             while time.monotonic() < until:
                 pump(); time.sleep(0.01)
+        def wait_line(pattern, after, timeout):
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                match = re.search(r"(?m)^" + pattern + r"\r?\n", pump()[after:])
+                if match:
+                    return match
+                time.sleep(0.02)
+            raise RuntimeError(f"timeout waiting for UART line {pattern}: {out / 'serial.txt'}")
         def capture(label, minimum_colors=10):
             settle()
             # QEMU's Windows file API still rejects long screendump paths.
@@ -819,16 +833,31 @@ def main():
             qmp = Qmp(qmp_port)
             qmp.call("cont")
             wait("bash-5.3$ ")
-            if args.session_disk:
+            if server_session:
                 start = len(serial)
                 uart.sendall(b"/bin/appserver & srv=$!\n")
                 wait("[AppServer] native request port ", after=start, timeout=40)
                 if "[AppServer] title and tool glyphs ready" not in pump()[start:]:
                     raise RuntimeError("no usable original server title fonts")
-                uart.sendall(b"/bin/syllable-session-probe; echo SESSION_STATUS=$?\n")
-                wait("\nSESSION_STATUS=0", after=start, timeout=30)
-                if not re.search(r"\[syllable-session\] client=(\d+) server=(\d+) typed settings and registration rejection PASS", pump()[start:]):
-                    raise RuntimeError("missing cross-process AppServer reply")
+                if args.peer_disk:
+                    owners = set()
+                    server_pid = None
+                    for close in ("quit", "abandon"):
+                        pos = len(serial)
+                        uart.sendall(f"/bin/syllable-peer-probe {close}; echo PEER_STATUS=$?\n".encode())
+                        status = wait_line(r"PEER_STATUS=(\d+)", pos, 30)
+                        segment = pump()[pos:]
+                        found = re.search(r"\[syllable-peer\] client=(\d+) server=(\d+) channel=([1-9]\d*) qualifiers=0 close=" + close + " PASS", segment)
+                        if not found or found[1] == found[2] or found[1] in owners or (server_pid and found[2] != server_pid) or status[1] != "0":
+                            raise RuntimeError("authenticated app channel failed: " + segment[-1500:])
+                        owners.add(found[1])
+                        server_pid = found[2]
+                        wait_line(r"(?:bash-5\.3\$ )?\[AppServer\] joined app worker owner=" + found[1], pos, 8)
+                else:
+                    uart.sendall(b"/bin/syllable-session-probe; echo SESSION_STATUS=$?\n")
+                    wait("\nSESSION_STATUS=0", after=start, timeout=30)
+                    if not re.search(r"\[syllable-session\] client=(\d+) server=(\d+) typed settings and registration rejection PASS", pump()[start:]):
+                        raise RuntimeError("missing cross-process AppServer reply")
                 before = capture("00-server-cursor", minimum_colors=2)
                 input_events(axis("x", 360, 799), axis("y", 270, 599))
                 after = capture("01-server-pointer", minimum_colors=2)
@@ -1202,9 +1231,10 @@ def main():
                       "bios": args.bios, "gates": ["A-video", "B-negative-ABI", "C-userspace-Syllable-component",
                       "D-keyboard-mouse-drag", "E-event-integrity-exit-Bash"],
                       "resolution": [800, 600],
-                      **({"originalAppServer": {"typedSettingsReply": True, "registrationAccepted": False,
+                      **({"originalAppServer": {"typedSettingsReply": True, "registrationAccepted": bool(args.peer_disk),
+                                               **({"workersJoined": len(owners), "clientClose": ["quit", "abandon"]} if args.peer_disk else {}),
                                                "titleGlyphs": True, "keyboardReload": True, "cursorPixelsCompared": 480000,
-                                               "desktopRunning": False}} if args.session_disk else {}),
+                                               "desktopRunning": False}} if server_session else {}),
                       **({"nativeDisplay": {"screenMode": "XRGB8888", "areaViews": 2, "presentedDamage": 3,
                                             "scanoutPixelsCompared": 3072, "appServerRunning": False}} if args.display_disk else {}),
                       **({"serverRaster": {"overlapCases":7168, "scanoutPixelsCompared":3072,

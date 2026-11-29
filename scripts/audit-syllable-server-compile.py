@@ -86,11 +86,13 @@ def main():
     parser.add_argument("--check-display", action="store_true", help="Build the native DisplayDriver used by desktop.cpp and its separate guest test")
     parser.add_argument("--link-server", action="store_true", help="Attempt to link the actual native AppServer entry; unresolved providers fail the command")
     parser.add_argument("--native-session", action="store_true", help="Link original AppServer with native input and the static default decorator")
+    parser.add_argument("--peer-session", action="store_true", help="Build the sender-authenticated native AppServer and registration client")
     args = parser.parse_args()
+    args.native_session |= args.peer_session
     args.link_server |= args.native_session
     args.check_display |= args.link_server
     args.native_raster |= args.check_raster or args.check_display
-    OUT = ROOT / "build" / ("syllable-server-session" if args.native_session else "syllable-server-entry" if args.link_server else "syllable-server-display" if args.check_display else
+    OUT = ROOT / "build" / ("syllable-server-peer" if args.peer_session else "syllable-server-session" if args.native_session else "syllable-server-entry" if args.link_server else "syllable-server-display" if args.check_display else
                             "syllable-server-raster" if args.native_raster else "syllable-server-frontier")
     if args.check_display and args.retain_evidence:
         parser.error("display evidence is retained separately from the historical compilation audits")
@@ -129,12 +131,14 @@ def main():
         if name.startswith(PREFIX) and name.endswith(".h") and "/" not in name[len(PREFIX):]:
             original(name, OUT / name[len(PREFIX):])
     session_patches = {}
-    def session_patch(name):
-        path = ROOT / ("ports/syllable/server-patches/session-" + name + ".patch")
+    def session_patch(name, prefix="session"):
+        path = ROOT / f"ports/syllable/server-patches/{prefix}-{name}.patch"
         subprocess.run(["git", "apply", "--directory=" + OUT.relative_to(ROOT).as_posix(), str(path)], cwd=ROOT, check=True)
         session_patches[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
     if args.native_session:
         session_patch("input-header")
+        if args.peer_session:
+            session_patch("application-header", "peer")
         driver = original(keyboard_src, OUT / "upstream-kbd.c")
         license_end = driver.index(b"*/") + 2
         tables = [driver[:license_end]]
@@ -204,6 +208,8 @@ def main():
                 session_patch("lifecycle")
                 session_patch("title-fonts")
                 session_patch("policy")
+        if args.peer_session and unit in ("server", "sapplication"):
+            session_patch("server" if unit == "server" else "application", "peer")
         target = OUT / (unit + ".o")
         command = [str(workspace / "msys64/usr/bin/bash.exe"), "scripts/riscv32-musl-cxx.sh", *flags, "-c", str(source), "-o", str(target)]
         if args.link_server and unit == "server":
@@ -287,13 +293,30 @@ def main():
                     result = compile_unit([*cxx_cmd, "-c", str(driver_dir / "caribe_input.cpp"), "-o", str(extra[0])])
                     (OUT / "native-input-compile.txt").write_bytes(result.stdout)
                     result.check_returncode()
-                record["entryLink"] = link_server(OUT, units, cxx_cmd, env, nm, extra)
+                peer_objects = []
+                if args.peer_session:
+                    prepared = (("variant", "message", "c642719188f35482291799f5b597dc3cb91f3f6f4d085d5ba9e2985d71e56a64"),
+                                ("messenger", "messenger", "b63b58276b4ef6189847eb9554820e37cf6bcf2d090a7369ff1cb13aec0c022d"))
+                    for package, unit, digest in prepared:
+                        src = ROOT / f"build/syllable-{package}/{unit}.cpp"
+                        if hashlib.sha256(src.read_bytes()).hexdigest() != digest:
+                            raise RuntimeError("unverified prepared library source: " + unit)
+                        shutil.copyfile(src, OUT / src.name)
+                        session_patch(unit, "peer")
+                    for src in (driver_dir / "caribe_peer.cpp", OUT / "messenger.cpp", OUT / "message.cpp"):
+                        obj = OUT / ("peer-" + src.stem + ".o")
+                        built = compile_unit([*cxx_cmd, "-c", str(src), "-o", str(obj)])
+                        (OUT / (obj.stem + "-compile.txt")).write_bytes(built.stdout)
+                        built.check_returncode()
+                        peer_objects.append(obj)
+                record["entryLink"] = link_server(OUT, units, cxx_cmd, env, nm, [*extra, *peer_objects])
                 record["linked"] = record["entryLink"]["exitCode"] == 0
                 if record["linked"] and args.native_session:
-                    query = OUT / "syllable-session-probe.elf"
+                    query = OUT / ("syllable-peer-probe.elf" if args.peer_session else "syllable-session-probe.elf")
                     command = record["entryLink"]["command"]
                     linklibs = command[command.index("-Wl,--gc-sections"):-2]
-                    cmd = [*cxx_cmd, "userland/syllable_server_query.cpp", str(OUT / "dbprintf.o"),
+                    query_src = "userland/syllable_peer_query.cpp" if args.peer_session else "userland/syllable_server_query.cpp"
+                    cmd = [*cxx_cmd, query_src, *map(str, peer_objects), str(OUT / "dbprintf.o"),
                            "build/native-cxx-context/eh_globals.o", "build/native-cxx-context/eh_alloc.o",
                            "build/syllable_cxx_context.o", "build/syllable_heap_runtime.o", *linklibs, "-o", str(query)]
                     with (OUT / "query-link.txt").open("wb") as log:

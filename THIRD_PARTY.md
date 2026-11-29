@@ -251,3 +251,8 @@ original copyright and license notice. It does not port the PC keyboard
 driver's hardware code. The local test image embeds unmodified Vera, Vera
 Bold and Vera Sans Mono plus the Bitstream copyright/license file. No
 generated binary or font asset is included in the source commit.
+
+The [peer registration profile](docs/SYLLABLE_PEER_REGISTRATION.md) uses the
+same pinned AppServer and libsyllable sources. Derived patches retain all
+upstream notices. The XNU IPC changes remain in the separately licensed XNU
+repository; adding a runtime adapter does not relicense either project.

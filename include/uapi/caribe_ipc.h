@@ -19,6 +19,18 @@
 #define CARIBE_IPC_SET_SERVER 10U
 #define CARIBE_IPC_GET_SERVER 11U
 #define CARIBE_IPC_ENUM 12U
+/* ENDP send: ports/messages = two optional sender-owned port IDs (0 = none).
+ * PEER receive: owner = kernel PID at enqueue; ports/messages = live proofs.
+ * The legacy operations and the 128-byte request layout are unchanged. */
+#define CARIBE_IPC_SEND_ENDPOINTS 13U
+#define CARIBE_IPC_RECEIVE_PEER 14U
+/* Mint a private channel from the most recent PEER receive on id. owner and
+ * ports must repeat its PID and first endpoint; deleting that endpoint
+ * revokes the channel. Only the peer and local owner may send to it. */
+#define CARIBE_IPC_CREATE_CHANNEL 15U
+/* Private reply port: only local owner or owner of the visible destination id
+ * may send. The caller deletes it after completion or a bounded timeout. */
+#define CARIBE_IPC_CREATE_REPLY 16U
 #define CARIBE_IPC_WAIT 1U
 #define CARIBE_IPC_MAX_PORTS 32U
 #define CARIBE_IPC_MAX_MESSAGES 64U

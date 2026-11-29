@@ -1,0 +1,11 @@
+--- a/sapplication.h
++++ b/sapplication.h
+@@ -42,3 +42,7 @@
+     SrvApplication( const char* pzName, proc_id hOwner, port_id hEventPort );
+-    ~SrvApplication();
++    ~SrvApplication();
++    static void ReapWorkers(bool stopping);
++private:
++    unsigned m_workerDone = 0;
++public:
+     static SrvApplication*	FindApp( proc_id hProc );

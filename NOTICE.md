@@ -213,3 +213,7 @@ from the AtheOS kbd.c (Kurt Skauen and Kristian Van Der Vliet); its generated
 include retains the source notice. Session patches retain upstream terms.
 Bitstream Vera files are used unmodified with their COPYRIGHT.TXT. Neither
 the fonts nor the Syllable code are relicensed by the native input adapter.
+
+The peer registration patches modify the original SrvApplication, AppServer,
+Message and Messenger sources under their existing per-file terms. Only the
+new standalone runtime peer adapter and test client are original BSD code.

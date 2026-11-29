@@ -1,0 +1,13 @@
+--- a/messenger.cpp
++++ b/messenger.cpp
+@@ -31,3 +31,4 @@
+ #include <atheos/msgport.h>
+-#include "looper_runtime.h"
++#include "looper_runtime.h"
++#include "caribe_peer.h"
+ #define dbprintf(...) caribe_syllable_debug(__VA_ARGS__)
+@@ -331,3 +332,3 @@
+ 	{
+-		hReplyPort = create_port( "tmp_reply_port", DEFAULT_PORT_SIZE );
++		hReplyPort = caribe_peer_reply_port( m_hPort );
+ 		if( hReplyPort < 0 )
