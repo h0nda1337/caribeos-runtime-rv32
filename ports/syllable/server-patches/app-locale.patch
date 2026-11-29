@@ -1,0 +1,43 @@
+--- a/locale.cpp
++++ b/locale.cpp
+@@ -21,3 +21,4 @@
+ #include <util/resources.h>
+-#include <util/settings.h>
++#include <util/settings.h>
++#include "caribe_locale.h"
+ #include <storage/file.h>
+@@ -44,8 +45,4 @@
+ 		try {
+-			char* pzHome;
+-			pzHome = getenv( "HOME" );
+-
+-			File* pcFile = new File( String( pzHome ) + String( "/Settings/System/Locale" ) );
+-			Settings cSettings( pcFile );
+-			cSettings.Load( );
++			Message cSettings;
++			if( !caribe_read_locale_preferences( getenv("HOME"), cSettings ) ) return;
+ 			
+@@ -71,3 +68,5 @@
+ 		delete m_pcCol;
+-		delete m_pcSystemResource;
++		delete m_pcSystemResource;
++		m_pcCol = m_pcSystemResource = NULL;
++		m_cLang.clear();
+ 	}
+@@ -121,3 +120,3 @@
+ 		uint i;
+-		for( i = 0, q = bfr; *p && *p != '_' && i < sizeof(bfr); p++, i++, q++ ) {
++		for( i = 0, q = bfr; *p && *p != '_' && i + 1 < sizeof(bfr); p++, i++, q++ ) {
+ 			*q = *p;
+@@ -146,5 +145,8 @@
+ {
+-	m->Clear();
+-	m->Init();
+-	SetName( cLocale.GetName() );
++	if( this != &cLocale ) {
++		m->Clear();
++		m->Init();
++		SetName( cLocale.GetName() );
++	}
++	return *this;
+ }

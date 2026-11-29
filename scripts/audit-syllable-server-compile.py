@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 
@@ -35,6 +36,16 @@ def inventory(data):
     if len(names) != 27 or len(set(names)) != 27 or not all(re.fullmatch(r"[a-z0-9_]+\.o", name) for name in names):
         raise RuntimeError("unexpected original AppServer inventory; review instead of silently skipping units")
     return [name[:-2] for name in names]
+
+
+def locale_fixture():
+    # Independent fixture for the little-endian RV32 Settings-v1 format:
+    # Message header, one variable-size T_STRING array, two LANG entries.
+    chunks = b"".join(struct.pack("<I", len(s)) + s for s in (b"es\0", b"en\0"))
+    array_size = 28 + 4 + len(chunks)
+    array = struct.pack("<6IB3x", 0, array_size, array_size, 0, 2, 9, 4) + b"LANG" + chunks
+    message = struct.pack("<7i", 28 + len(array), 0, -1, -1, -1, -1, 0) + array
+    return struct.pack("<4I", 0x53626c53, 16, 1, len(message)) + message
 
 
 def link_server(out, units, cxx_cmd, env, nm, extra=()):
@@ -87,12 +98,14 @@ def main():
     parser.add_argument("--link-server", action="store_true", help="Attempt to link the actual native AppServer entry; unresolved providers fail the command")
     parser.add_argument("--native-session", action="store_true", help="Link original AppServer with native input and the static default decorator")
     parser.add_argument("--peer-session", action="store_true", help="Build the sender-authenticated native AppServer and registration client")
+    parser.add_argument("--application-session", action="store_true", help="Also link the real Application/Locale/Looper client")
     args = parser.parse_args()
+    args.peer_session |= args.application_session
     args.native_session |= args.peer_session
     args.link_server |= args.native_session
     args.check_display |= args.link_server
     args.native_raster |= args.check_raster or args.check_display
-    OUT = ROOT / "build" / ("syllable-server-peer" if args.peer_session else "syllable-server-session" if args.native_session else "syllable-server-entry" if args.link_server else "syllable-server-display" if args.check_display else
+    OUT = ROOT / "build" / ("syllable-server-app" if args.application_session else "syllable-server-peer" if args.peer_session else "syllable-server-session" if args.native_session else "syllable-server-entry" if args.link_server else "syllable-server-display" if args.check_display else
                             "syllable-server-raster" if args.native_raster else "syllable-server-frontier")
     if args.check_display and args.retain_evidence:
         parser.error("display evidence is retained separately from the historical compilation audits")
@@ -102,7 +115,8 @@ def main():
     client_bitmap = "system/sys/appserver/libsyllable/gui/bitmap.cpp"
     entry_support = ["system/sys/appserver/libsyllable/" + item for item in ("gui/region.cpp", "util/shortcutkey.cpp")] if args.link_server else []
     keyboard_src = "system/sys/kernel/drivers/keyboard/kbd.c"
-    raw = subprocess.check_output(["git", "-C", str(REPO), "ls-tree", "-rz", REV, "system/sys/include", PREFIX, client_bitmap, *entry_support, keyboard_src])
+    app_sources = ["system/sys/appserver/libsyllable/util/" + name + ".cpp" for name in ("application", "locale", "resources")] if args.application_session else []
+    raw = subprocess.check_output(["git", "-C", str(REPO), "ls-tree", "-rz", REV, "system/sys/include", PREFIX, client_bitmap, *entry_support, *app_sources, keyboard_src])
     objects = {}
     for entry in raw.split(b"\0"):
         if entry:
@@ -316,11 +330,44 @@ def main():
                     command = record["entryLink"]["command"]
                     linklibs = command[command.index("-Wl,--gc-sections"):-2]
                     query_src = "userland/syllable_peer_query.cpp" if args.peer_session else "userland/syllable_server_query.cpp"
-                    cmd = [*cxx_cmd, query_src, *map(str, peer_objects), str(OUT / "dbprintf.o"),
+                    client_libs = [*map(str, peer_objects), str(OUT / "dbprintf.o"),
                            "build/native-cxx-context/eh_globals.o", "build/native-cxx-context/eh_alloc.o",
-                           "build/syllable_cxx_context.o", "build/syllable_heap_runtime.o", *linklibs, "-o", str(query)]
+                           "build/syllable_cxx_context.o", "build/syllable_heap_runtime.o", *linklibs]
+                    cmd = [*cxx_cmd, query_src, *client_libs, "-o", str(query)]
                     with (OUT / "query-link.txt").open("wb") as log:
                         subprocess.run(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
+                    if args.application_session:
+                        for name in app_sources:
+                            original(name, OUT / Path(name).name)
+                        platform = ROOT / "ports/syllable/patches/client-application-platform-rv32.patch"
+                        subprocess.run(["git", "apply", "--directory=" + OUT.relative_to(ROOT).as_posix(), str(platform)], cwd=ROOT, check=True)
+                        for patch in ("client", "qualifiers", "locale"):
+                            session_patch(patch, "app")
+                        app_objects = []
+                        for src in [*(OUT / Path(name).name for name in app_sources), driver_dir / "caribe_locale.cpp"]:
+                            obj = src.with_suffix(".o").name
+                            built = compile_unit([*cxx_cmd, "-c", str(src), "-o", str(OUT / obj)])
+                            (OUT / (src.stem + "-compile.txt")).write_bytes(built.stdout)
+                            built.check_returncode()
+                            app_objects.append(str(OUT / obj))
+                        app = OUT / "syllable-app-probe.elf"
+                        client = ROOT / "build/syllable-client-native/view.o"
+                        app_cmd = [*cxx_cmd, "userland/syllable_application_probe.cpp", *app_objects, str(client),
+                                   str(OUT / "shortcutkey.o"), *client_libs, "-o", str(app)]
+                        with (OUT / "application-link.txt").open("wb") as log:
+                            subprocess.run(app_cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
+                        symbols = subprocess.check_output([nm, "-C", str(app)], text=True)
+                        for sym in ("os::Application::Run()", "os::Application::Application(char const*)",
+                                    "os::Locale::Locale()", "os::Looper::_Loop()", "os::__set_default_color("):
+                            if " T " + sym not in symbols:
+                                raise RuntimeError("missing authentic application client symbol: " + sym)
+                        if subprocess.check_output([nm, "-u", str(app)]).strip():
+                            raise RuntimeError("unresolved application client ELF")
+                        record["applicationClient"] = {"elfSha256": hashlib.sha256(app.read_bytes()).hexdigest(),
+                                                       "inputs": [s for s in sources if s["path"] in app_sources],
+                                                       "platformPatchSha256": hashlib.sha256(platform.read_bytes()).hexdigest(),
+                                                       "objects": {Path(p).name: hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in [*app_objects, client]}}
+                        (OUT / "locale.fixture").write_bytes(locale_fixture())
                 record["result"] = "NATIVE_LINKED_NOT_RUN" if record["linked"] else "NATIVE_LINK_FAILED"
                 entry = next(r for r in rows if r["unit"] == "server")
                 summary = {"upstreamRevision": REV, "result": record["result"], "runtimeVerified": False,
@@ -331,6 +378,8 @@ def main():
                            "link": {k: v for k, v in record["entryLink"].items() if k != "command"}}
                 if args.native_session:
                     summary["sessionPatches"] = session_patches
+                    if args.application_session:
+                        summary["applicationClient"] = record["applicationClient"]
                     summary["keyboardSource"] = next(s for s in sources if s["path"] == keyboard_src)
                 (OUT / "entry-summary.json").write_text(json.dumps(summary, indent=2) + "\n")
                 print("Native AppServer executable link:", record["result"], flush=True)

@@ -1,0 +1,33 @@
+--- a/application.cpp
++++ b/application.cpp
+@@ -145,3 +145,3 @@
+ 	
+-	if( send_msg( m->m_hSrvAppPort, M_QUIT, NULL, 0 ) < 0 )
++	if( send_msg_x( m->m_hSrvAppPort, M_QUIT, NULL, 0, 200000 ) < 0 )
+ 	{
+@@ -678,3 +678,8 @@
+ {
+-	AR_GetQualifiers_s sReq( m->m_hReplyPort );
++	struct Reply {
++		port_id id;
++		~Reply() { if( id > 0 ) delete_port(id); }
++	} reply{caribe_peer_reply_port(m->m_hSrvAppPort)};
++	if( reply.id <= 0 ) return 0;
++	AR_GetQualifiers_s sReq( reply.id );
+ 	AR_GetQualifiersReply_s sReply;
+@@ -683,3 +683,3 @@
+ 
+-	if( send_msg( m->m_hSrvAppPort, AR_GET_QUALIFIERS, &sReq, sizeof( sReq ) ) != 0 )
++	if( caribe_peer_send( m->m_hSrvAppPort, AR_GET_QUALIFIERS, &sReq, sizeof( sReq ), 2000000, 0, reply.id ) != 0 )
+ 	{
+@@ -690,3 +690,9 @@
+ 
+-	if( get_msg( m->m_hReplyPort, NULL, &sReply, sizeof( sReply ) ) < 0 )
++	CaribePeer sender;
++	uint32 code;
++	size_t length;
++	port_info server;
++	if( get_port_info(m->m_hServerPort, &server) ||
++	    caribe_peer_receive(reply.id, &code, &sReply, sizeof(sReply), 2000000, &length, &sender) ||
++	    code != 0 || length != sizeof(sReply) || sender.pid != server.pi_owner )
+ 	{

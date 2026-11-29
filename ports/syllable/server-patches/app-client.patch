@@ -1,0 +1,76 @@
+--- a/application.cpp
++++ b/application.cpp
+@@ -25,3 +25,6 @@
+ 
+-#include <assert.h>
++#include <assert.h>
++#include <memory>
++#include <stdexcept>
++#include "caribe_peer.h"
+ #include <errno.h>
+@@ -66,41 +69,26 @@
+ {
+-	m = new Private;
+-	Message cReq( DR_CREATE_APP );
+-
+-	m->m_pcCatalog = NULL;
+-	
+-	assert( NULL == s_pcInstance );
+-
+-	m->m_hReplyPort = create_port( "app_reply", DEFAULT_PORT_SIZE );
+-
+-	assert( m->m_hReplyPort >= 0 );
+-
+-	m->m_hServerPort = get_app_server_port();
+-
+-	cReq.AddInt32( "process_id", get_process_id( NULL ) );
+-	cReq.AddInt32( "event_port", GetMsgPort() );
+-	cReq.AddString( "app_name", pzName );
+-
+-	Message cReply;
+-
+-	if( Messenger( m->m_hServerPort ).SendMessage( &cReq, &cReply ) >= 0 )
+-	{
+-		cReply.FindInt( "app_cmd_port", &m->m_hSrvAppPort );
+-	}
+-	else
+-	{
+-		dbprintf( "Application::Application() failed to send message to server: %s\n", strerror( errno ) );
+-	}
+-	for( int i = 0; i < COL_COUNT; ++i )
+-	{
+-		Color32_s sColor;
+-
+-		if( cReply.FindColor32( "cfg_colors", &sColor, i ) != 0 )
+-		{
+-			break;
+-		}
+-		__set_default_color( static_cast < default_color_t > ( i ), sColor );
+-	}
+-
+-	assert( m->m_hSrvAppPort >= 0 );
++	if( s_pcInstance || GetMsgPort() <= 0 ) throw std::runtime_error("invalid application looper");
++	std::unique_ptr<Private> state( new Private{} );
++	m = state.get();
++	m->m_hSrvAppPort = -1;
++	m->m_hServerPort = get_app_server_port();
++	if( m->m_hServerPort <= 0 ) throw std::runtime_error("no AppServer");
++	struct ReplyPort {
++		port_id id;
++		~ReplyPort() { if( id > 0 ) delete_port(id); }
++	} reply{caribe_peer_reply_port(m->m_hServerPort)};
++	if( reply.id <= 0 ) throw std::runtime_error("application reply port");
++	m->m_hReplyPort = reply.id;
++	Message cReq( DR_CREATE_APP ), cReply;
++	if( cReq.AddInt32("process_id", get_process_id(NULL)) || cReq.AddInt32("event_port", GetMsgPort()) ||
++	    cReq.AddString("app_name", pzName) ||
++	    Messenger(m->m_hServerPort).SendMessage(&cReq, &cReply, 2000000, 2000000) ||
++	    cReply.FindInt32("app_cmd_port", &m->m_hSrvAppPort) || m->m_hSrvAppPort <= 0 )
++		throw std::runtime_error("application registration");
++	Color32_s palette[COL_COUNT];
++	for( int i=0; i<COL_COUNT; ++i )
++		if( cReply.FindColor32("cfg_colors", &palette[i], i) ) throw std::runtime_error("application colors");
++	for( int i=0; i<COL_COUNT; ++i ) __set_default_color(static_cast<default_color_t>(i), palette[i]);
++	reply.id = -1;
++	state.release();
+ 

@@ -55,3 +55,6 @@ Desktop. The next client gate needs original Application lifetime and error
 handling, followed by authenticated Font and Window/View transactions.
 The old private-port ABI is not retroactively a capability system; these
 sender restrictions apply to the new bound command and reply ports.
+
+The later [Application lifecycle gate](SYLLABLE_APPLICATION_LIFECYCLE.md)
+exercises the original client class on those same channels.

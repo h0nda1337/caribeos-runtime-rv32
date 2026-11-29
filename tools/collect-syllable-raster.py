@@ -115,7 +115,7 @@ def collect(profile="raster"):
     print("PASS: 25 compiled units; three QMP captures, UART and baseline records verified")
 
 
-def verified_workers(lines, server_pid):
+def verified_workers(lines, server_pid, application=False):
     lines = [line.removeprefix("bash-5.3$ ") for line in lines]
     pattern = re.compile(r"\[syllable-peer\] client=([1-9]\d*) server=([1-9]\d*) channel=([1-9]\d*) qualifiers=0 close=(quit|abandon) PASS")
     clients = [m for line in lines if (m := pattern.fullmatch(line))]
@@ -123,14 +123,26 @@ def verified_workers(lines, server_pid):
             len({m[3] for m in clients}) == 2 and all(m[2] == server_pid != m[1] for m in clients),
             "expected distinct live authenticated client/server channels")
     expected = [f"[AppServer] joined app worker owner={m[1]}" for m in clients]
+    app_lines = []
+    if application:
+        pat = re.compile(r"\[syllable-app\] client=([1-9]\d*) server=([1-9]\d*) channel=([1-9]\d*) locale=es shift=1 callbacks=1/1/1 singleton=cleared PASS")
+        actual = [m for line in lines if (m := pat.fullmatch(line))]
+        client_pids = {m[1] for m in clients}
+        require(len(actual) == 1 and actual[0][1] not in client_pids and actual[0][1] != server_pid and
+                actual[0][2] == server_pid and [l for l in lines if l.startswith("APP_STATUS=")] == ["APP_STATUS=0"],
+                "wrong original Application lifecycle")
+        expected.append(f"[AppServer] joined app worker owner={actual[0][1]}")
+        app_lines = [actual[0][0], "APP_STATUS=0", "Preferred Language: es (prio 0)", "Preferred Language: en (prio 1)"]
+        require(all(lines.count(l) == 1 for l in app_lines), "missing original preferred language/callback evidence")
     require([line for line in lines if line.startswith("[AppServer] joined app worker ")] == expected and
             [line for line in lines if line.startswith("PEER_STATUS=")] == ["PEER_STATUS=0"] * 2,
             "missing/duplicated worker join or client exit")
-    return [line for line in lines if pattern.fullmatch(line) or line in expected or line == "PEER_STATUS=0"]
+    return [line for line in lines if pattern.fullmatch(line) or line in expected or line in app_lines or line == "PEER_STATUS=0"]
 
 
 def collect_session(profile="session"):
-    peer = profile == "peer"
+    app = profile == "app"
+    peer = profile in ("peer", "app")
     stage = BUILD / f"syllable-server-{profile}"
     entry = load(stage / "entry-summary.json")
     require(entry["unportedOriginalUnits"] == ["vesadrv"] and len(entry["compiledOriginalUnits"]) == 26,
@@ -144,7 +156,7 @@ def collect_session(profile="session"):
         require(digest(ROOT / "ports/syllable/server-patches" / name) == value, "changed session patch " + name)
     entry["sessionPatches"] = [{"path": p, "sha256": v} for p, v in entry["sessionPatches"].items()]
     validate = runpy.run_path(str(ROOT / "scripts/test-graphics.py"))["validate_server_pointer"]
-    dest = ROOT / ("docs/evidence/syllable-server-peer-20261129" if peer else "docs/evidence/syllable-server-session-20261128")
+    dest = ROOT / "docs/evidence" / f"syllable-server-{profile}-{'20261129' if peer else '20261128'}"
     files, runs = [], []
     for firmware, smp in (("opensbi", 1), ("opensbi", 2), ("securesbi", 2)):
         case = f"{firmware}-smp{smp}-imacsu-{profile}"
@@ -164,6 +176,13 @@ def collect_session(profile="session"):
         for key, expected in (("appServer", stage / "appserver.elf"), (profile+"Probe", stage / f"syllable-{profile}-probe.elf"),
                               ("initrd", BUILD / f"initrd-{profile}.img"), ("cbx", BUILD / "caribe_rv32.elf"), ("xnu", kernel)):
             require(digest(expected) == report["artifactSha256"][key], "stale guest input " + key)
+        if app:
+            require(report["originalAppServer"]["applicationRun"] and entry["applicationClient"]["elfSha256"] ==
+                    report["artifactSha256"]["appProbe"] and digest(stage / "syllable-peer-probe.elf") ==
+                    report["artifactSha256"]["peerProbe"], "stale app clients")
+            for obj, expected in entry["applicationClient"]["objects"].items():
+                directory = BUILD / "syllable-client-native" if obj == "view.o" else stage
+                require(digest(directory / obj) == expected, "changed application object: " + obj)
         lines = (src / "serial.txt").read_bytes().decode(errors="replace").splitlines()
         markers = ["[CaribeBootX] HFS+ native boot via virtio-blk", "[XNU-CaribeOS] riscv32_kernel_entry",
                    "[linux-exec] execve path=/bin/appserver transactional commit", "Directory '/system/fonts/' scanned 3 fonts found",
@@ -182,8 +201,13 @@ def collect_session(profile="session"):
         live = lines[lines.index(excerpt[5])+1:lines.index(closed)]
         if peer:
             pid = re.search(r"\bpid=(\d+)\b", excerpt[2])
-            require(pid and report["originalAppServer"]["workersJoined"] == 2, "missing live server")
-            excerpt[6:6] = verified_workers(live, pid[1])
+            require(pid and report["originalAppServer"]["workersJoined"] == (3 if app else 2), "missing live server")
+            excerpt[6:6] = verified_workers(live, pid[1], app)
+            if app:
+                early = lines[:lines.index(excerpt[2])]
+                rollback = "[syllable-app] absent server: construction rolled back PASS"
+                require(early.count(rollback) == 1 and early.count("ABSENT_STATUS=0") == 1, "missing constructor rollback")
+                excerpt[2:2] = [rollback, "ABSENT_STATUS=0"]
         else:
             peers = re.fullmatch(r"\[syllable-session\] client=(\d+) server=(\d+) typed settings and registration rejection PASS", excerpt[6])
             require(peers and peers[1] != peers[2], "client and server must be separate processes")
@@ -196,14 +220,14 @@ def collect_session(profile="session"):
         shutil.copyfile(source, dest / name)
     (dest / "verification.json").write_text(json.dumps({"compile": entry, "runs": runs, "originalServerExecuted": True,
                                                        "desktopRunning": False}, indent=2) + "\n")
-    print("PASS: original server executable, three independent client replies and six QMP frames verified")
+    print(f"PASS: {profile} server/client evidence from three boots and six QMP frames verified")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=("raster", "display", "session", "peer"), default="raster")
+    parser.add_argument("--profile", choices=("raster", "display", "session", "peer", "app"), default="raster")
     profile = parser.parse_args().profile
-    if profile in ("session", "peer"):
+    if profile in ("session", "peer", "app"):
         collect_session(profile)
     else:
         collect(profile)

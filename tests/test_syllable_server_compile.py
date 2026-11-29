@@ -32,6 +32,24 @@ class ServerCompilationGuards(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 module.verified_workers(changed, "3")
 
+        app = "[syllable-app] client=6 server=3 channel=70 locale=es shift=1 callbacks=1/1/1 singleton=cleared PASS"
+        live = [*lines, "Preferred Language: es (prio 0)", "Preferred Language: en (prio 1)",
+                app, "APP_STATUS=0", "bash-5.3$ [AppServer] joined app worker owner=6"]
+        self.assertIn(app, module.verified_workers(live, "3", application=True))
+        for bad in (live[:-1], [*live[:6], *live[7:]], [*live[:8], app.replace("shift=1", "shift=0"), *live[9:]],
+                    [*live[:8], app.replace("client=6", "client=3"), *live[9:]]):
+            with self.assertRaises(RuntimeError):
+                module.verified_workers(bad, "3", application=True)
+
+    def test_read_only_locale_fixture_extent(self):
+        import struct
+        wire = auditor().locale_fixture()
+        magic, offset, version, length = struct.unpack_from("<4I", wire)
+        self.assertEqual((magic, offset, version), (0x53626c53, 16, 1))
+        self.assertEqual(length, len(wire) - offset)
+        self.assertEqual(struct.unpack_from("<I", wire, offset)[0], length)
+        self.assertTrue(wire.endswith(b"LANG\x03\0\0\0es\0\x03\0\0\0en\0"))
+
     def test_real_link_rejects_unverified_client_inputs_before_launch(self):
         p = auditor()
         with tempfile.TemporaryDirectory() as temp:

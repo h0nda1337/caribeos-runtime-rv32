@@ -256,3 +256,8 @@ The [peer registration profile](docs/SYLLABLE_PEER_REGISTRATION.md) uses the
 same pinned AppServer and libsyllable sources. Derived patches retain all
 upstream notices. The XNU IPC changes remain in the separately licensed XNU
 repository; adding a runtime adapter does not relicense either project.
+
+The Application profile uses the pinned libsyllable Application, View,
+Locale, Resources and ShortcutKey sources. The derived Application and
+Locale patches retain their upstream notices and terms. No font, linked
+client executable, upstream source archive or binary Release is published.

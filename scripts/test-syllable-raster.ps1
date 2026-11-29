@@ -1,7 +1,7 @@
 # Copyright (c) 2026 h0nda1337
 # SPDX-License-Identifier: BSD-2-Clause
 param([ValidateSet(1,2)][int]$Smp = 1, [string]$Bios = 'default', [string]$PythonPath = '',
-      [ValidateSet('raster','display','session','peer')][string]$Profile = 'raster')
+      [ValidateSet('raster','display','session','peer','app')][string]$Profile = 'raster')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $ws = Split-Path -Parent (Split-Path -Parent $root)
@@ -19,7 +19,7 @@ Push-Location $root
 try {
     try { $owned = $lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $owned = $true }
     if (-not $owned) { throw 'Another graphics test is active.' }
-    if ($Profile -eq 'peer') {
+    if ($Profile -in @('peer','app')) {
         $tools = Join-Path $ws 'xnu-2050.48.11/tools'
         & powershell -NoProfile -File "$tools/riscv32-make-osfmk.ps1" -ForceRiscv32Sources native_ipc -Target native_ipc.o
         if ($LASTEXITCODE) { throw 'Peer IPC kernel build failed.' }
@@ -27,7 +27,7 @@ try {
         if ($LASTEXITCODE) { throw 'Peer IPC kernel link failed.' }
         $kernel = Join-Path (Split-Path -Parent $kernel) 'xnu-caribeos-rv32-ipc-peer.elf'
     }
-    $compilerMode = if ($Profile -eq 'peer') { '--peer-session' } elseif ($Profile -eq 'session') { '--native-session' } else { "--check-$Profile" }
+    $compilerMode = if ($Profile -eq 'app') { '--application-session' } elseif ($Profile -eq 'peer') { '--peer-session' } elseif ($Profile -eq 'session') { '--native-session' } else { "--check-$Profile" }
     & $PythonPath scripts/audit-syllable-server-compile.py $compilerMode
     if ($LASTEXITCODE) { throw 'RV32 raster compiler gate failed.' }
     & make "build/initrd-$Profile.img" "PYTHON=$($PythonPath.Replace('\','/'))"

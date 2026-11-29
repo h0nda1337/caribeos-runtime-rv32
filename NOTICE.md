@@ -217,3 +217,7 @@ the fonts nor the Syllable code are relicensed by the native input adapter.
 The peer registration patches modify the original SrvApplication, AppServer,
 Message and Messenger sources under their existing per-file terms. Only the
 new standalone runtime peer adapter and test client are original BSD code.
+
+The native Application lifecycle profile likewise retains the existing
+libsyllable terms on Application, View, Locale and Resources. The new
+preference reader and application test program do not relicense them.

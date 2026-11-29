@@ -58,7 +58,7 @@ def scanout_fnv(image):
 
 def kernel_boot_args(args):
     flags = ["smp-start", "smp-gate-f"] if args.smp == 2 else []
-    if args.display_disk or getattr(args, "session_disk", None) or getattr(args, "peer_disk", None):
+    if args.display_disk or any(getattr(args, p, None) for p in ("session_disk", "peer_disk", "app_disk")):
         # This controller executable links the allocator-channel musl sysroot.
         flags += ["native-threads", "native-futex", "native-heap"]
     else:
@@ -433,14 +433,16 @@ def main():
     disks.add_argument("--display-disk", type=Path, help="Isolated HFS image with the native DisplayDriver probe")
     disks.add_argument("--session-disk", type=Path, help="Private HFS image with the linked original AppServer and client query")
     disks.add_argument("--peer-disk", type=Path, help="Private HFS with authenticated SrvApplication registration and matching kernel")
+    disks.add_argument("--app-disk", type=Path, help="Private HFS with original Application and its native Looper client")
     parser.add_argument("--visible", action="store_true")
     parser.add_argument("--live", action="store_true", help="Open the real QEMU session; close its window to stop")
     parser.add_argument("--live-seconds", type=float, default=0,
                         help="Optional positive live-preview duration; zero waits for window close")
     args = parser.parse_args()
-    server_session = args.peer_disk or args.session_disk
+    authenticated = args.app_disk or args.peer_disk
+    server_session = authenticated or args.session_disk
     private_disk = server_session or args.display_disk or args.raster_disk
-    profile = "peer" if args.peer_disk else "session" if args.session_disk else "display" if args.display_disk else "raster"
+    profile = "app" if args.app_disk else "peer" if args.peer_disk else "session" if args.session_disk else "display" if args.display_disk else "raster"
     if private_disk and (private_disk.resolve() == (ROOT / "hfsplus.img").resolve() or
                              any(v is True for k, v in vars(args).items() if k.startswith(("native_", "syllable_"))) or args.freetype):
         parser.error("raster gate requires a private disk and the base graphics profile")
@@ -529,7 +531,11 @@ def main():
         probe = ROOT / f"build/syllable-server-{profile}/syllable-{profile}-probe.elf"
         verify_font_elf(probe)
         artifacts[profile+"Probe"] = hashlib.sha256(probe.read_bytes()).hexdigest()
-        if args.peer_disk:
+        if args.app_disk:
+            peer_client = probe.parent / "syllable-peer-probe.elf"
+            verify_font_elf(peer_client)
+            artifacts["peerProbe"] = hashlib.sha256(peer_client.read_bytes()).hexdigest()
+        if authenticated:
             kernel = WORKSPACE / "xnu-2050.48.11/BUILD/obj/RELEASE_RISCV32/osfmk/RELEASE/xnu-caribeos-rv32-ipc-peer.elf"
             artifacts["xnu"] = hashlib.sha256(kernel.read_bytes()).hexdigest()
         if server_session:
@@ -726,7 +732,7 @@ def main():
         for name, filename in (("nativeIpcProbe", "native-ipc-probe.elf"),
                                ("nativeIpcLibrary", "libcaribe-syllable-native.a")):
             artifacts[name] = hashlib.sha256((ROOT / "build" / filename).read_bytes()).hexdigest()
-    if args.native_ipc or args.peer_disk:
+    if args.native_ipc or authenticated:
         kernel = WORKSPACE / "xnu-2050.48.11/osfmk/riscv32/native_ipc.h"
         user = ROOT / "include/uapi/caribe_ipc.h"
         def ipc_declarations(path):
@@ -835,11 +841,16 @@ def main():
             wait("bash-5.3$ ")
             if server_session:
                 start = len(serial)
+                if args.app_disk:
+                    uart.sendall(b"/bin/syllable-app-probe absent; echo ABSENT_STATUS=$?\n")
+                    absent = wait_line(r"ABSENT_STATUS=(\d+)", start, 15)
+                    if absent[1] != "0" or "[syllable-app] absent server: construction rolled back PASS" not in pump()[start:]:
+                        raise RuntimeError("Application constructor did not roll back without server")
                 uart.sendall(b"/bin/appserver & srv=$!\n")
                 wait("[AppServer] native request port ", after=start, timeout=40)
                 if "[AppServer] title and tool glyphs ready" not in pump()[start:]:
                     raise RuntimeError("no usable original server title fonts")
-                if args.peer_disk:
+                if authenticated:
                     owners = set()
                     server_pid = None
                     for close in ("quit", "abandon"):
@@ -853,6 +864,20 @@ def main():
                         owners.add(found[1])
                         server_pid = found[2]
                         wait_line(r"(?:bash-5\.3\$ )?\[AppServer\] joined app worker owner=" + found[1], pos, 8)
+                    if args.app_disk:
+                        pos = len(serial)
+                        shift = lambda down: {"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": "shift"}}}
+                        input_events(shift(True))
+                        try:
+                            uart.sendall(b"/bin/syllable-app-probe; echo APP_STATUS=$?\n")
+                            status = wait_line(r"APP_STATUS=(\d+)", pos, 20)
+                            app = re.search(r"\[syllable-app\] client=(\d+) server=(\d+) channel=([1-9]\d*) locale=es shift=1 callbacks=1/1/1 singleton=cleared PASS", pump()[pos:])
+                            if status[1] != "0" or not app or app[1] in owners or app[2] != server_pid or app[1] == server_pid:
+                                raise RuntimeError("original Application lifecycle failed: " + pump()[pos:][-1200:])
+                            wait_line(r"(?:bash-5\.3\$ )?\[AppServer\] joined app worker owner=" + app[1], pos, 8)
+                            owners.add(app[1])
+                        finally:
+                            input_events(shift(False))
                 else:
                     uart.sendall(b"/bin/syllable-session-probe; echo SESSION_STATUS=$?\n")
                     wait("\nSESSION_STATUS=0", after=start, timeout=30)
@@ -1231,8 +1256,10 @@ def main():
                       "bios": args.bios, "gates": ["A-video", "B-negative-ABI", "C-userspace-Syllable-component",
                       "D-keyboard-mouse-drag", "E-event-integrity-exit-Bash"],
                       "resolution": [800, 600],
-                      **({"originalAppServer": {"typedSettingsReply": True, "registrationAccepted": bool(args.peer_disk),
-                                               **({"workersJoined": len(owners), "clientClose": ["quit", "abandon"]} if args.peer_disk else {}),
+                      **({"originalAppServer": {"typedSettingsReply": True, "registrationAccepted": bool(authenticated),
+                                               **({"workersJoined": len(owners), "clientClose": ["quit", "abandon"]} if authenticated else {}),
+                                               **({"applicationRun": True, "callbacks": [1, 1, 1], "leftShift": True,
+                                                   "singletonAfterQuit": False} if args.app_disk else {}),
                                                "titleGlyphs": True, "keyboardReload": True, "cursorPixelsCompared": 480000,
                                                "desktopRunning": False}} if server_session else {}),
                       **({"nativeDisplay": {"screenMode": "XRGB8888", "areaViews": 2, "presentedDamage": 3,
