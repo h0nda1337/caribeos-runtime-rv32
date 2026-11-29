@@ -19,6 +19,7 @@
                               "ports/syllable/server-native/caribe_locale.cpp",
                               "ports/syllable/server-native/caribe_locale.h",
                               "userland/syllable_application_probe.cpp",
+                              "userland/syllable_window_client.cpp",
                               "ports/syllable/server-native/caribe_peer.h",
                               "userland/syllable_peer_query.cpp",
                               "ports/syllable/server-native/caribe_input.cpp",
@@ -330,6 +331,11 @@
                               }
                           ],
     "reviewedNonCodeBoundaries":  [
+                                      {
+                                          "path": "docs/evidence/syllable-window-link-20261129/*",
+                                          "classification": "GENERATED_EVIDENCE",
+                                          "reason": "Linker provenance and symbol records only. No Window execution evidence."
+                                      },
                                       {
                                           "path": "ports/syllable/server-patches/app-*.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",

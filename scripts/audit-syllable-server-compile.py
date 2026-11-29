@@ -89,6 +89,44 @@ def link_server(out, units, cxx_cmd, env, nm, extra=()):
     return info
 
 
+def link_window_client(out, win_sources, app_objects, cxx_cmd, client_libs, original, compile_unit, sources, env, nm):
+    """Independent link-only gate: never install the unfinished window client."""
+    win = out / "window-client"
+    win.mkdir(exist_ok=True)
+    for name in win_sources:
+        original(name, win / Path(name).relative_to("system/sys/appserver/libsyllable/gui"))
+    window_objects = [out / p for p in ("shortcutkey.o", "client-bitmap.o", "region.o")]
+    window_objects.extend(ROOT / "build/syllable-client-native" / (p + ".o") for p in ("view", "window", "control", "invoker", "font"))
+    for name in win_sources:
+        src = win / Path(name).name
+        if src.suffix != ".cpp":
+            continue
+        obj = src.with_suffix(".o")
+        built = compile_unit([*cxx_cmd, "-c", str(src), "-o", str(obj)])
+        (win / (src.stem + "-compile.txt")).write_bytes(built.stdout)
+        built.check_returncode()
+        window_objects.append(obj)
+    exe = win / "syllable-window-client.elf"
+    client_src = ROOT / "userland/syllable_window_client.cpp"
+    with (win / "link.txt").open("wb") as log:
+        subprocess.run([*cxx_cmd, str(client_src), *app_objects, *map(str, window_objects),
+                        *client_libs, "-o", str(exe)], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
+    symbols = subprocess.check_output([nm, "-C", str(exe)], text=True)
+    required = ("os::Window::Window(", "os::Window::Show(bool)", "os::Window::AddChild(",
+                "os::View::View(", "os::Application::CreateWindow(", "os::Menu::Open(",
+                "os::ScrollBar::SetScrollTarget(", "os::Desktop::GetResolution() const")
+    if any(" T " + name not in symbols for name in required) or subprocess.check_output([nm, "-u", str(exe)]).strip():
+        raise RuntimeError("incomplete Window/View executable")
+    receipt = {"result": "LINKED_NOT_RUN", "installedInInitrd": False, "windowDisplayed": False,
+               "upstreamRevision": REV, "elfSha256": hashlib.sha256(exe.read_bytes()).hexdigest(),
+               "clientSourceSha256": hashlib.sha256(client_src.read_bytes()).hexdigest(),
+               "symbolsChecked": required, "sources": [s for s in sources if s["path"] in win_sources],
+               "objects": [{"path": p.relative_to(ROOT).as_posix(), "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+                           for p in [*(Path(a) for a in app_objects), *window_objects]]}
+    (win / "link-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    print("Window/View client executable: LINKED_NOT_RUN", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--retain-evidence", action="store_true", help="Retain truthful partial compiler proof, never server runtime success")
@@ -99,13 +137,15 @@ def main():
     parser.add_argument("--native-session", action="store_true", help="Link original AppServer with native input and the static default decorator")
     parser.add_argument("--peer-session", action="store_true", help="Build the sender-authenticated native AppServer and registration client")
     parser.add_argument("--application-session", action="store_true", help="Also link the real Application/Locale/Looper client")
+    parser.add_argument("--window-client", action="store_true", help="Additionally link a real Window/View executable; do not install or run it")
     args = parser.parse_args()
+    args.application_session |= args.window_client
     args.peer_session |= args.application_session
     args.native_session |= args.peer_session
     args.link_server |= args.native_session
     args.check_display |= args.link_server
     args.native_raster |= args.check_raster or args.check_display
-    OUT = ROOT / "build" / ("syllable-server-app" if args.application_session else "syllable-server-peer" if args.peer_session else "syllable-server-session" if args.native_session else "syllable-server-entry" if args.link_server else "syllable-server-display" if args.check_display else
+    OUT = ROOT / "build" / ("syllable-window-frontier" if args.window_client else "syllable-server-app" if args.application_session else "syllable-server-peer" if args.peer_session else "syllable-server-session" if args.native_session else "syllable-server-entry" if args.link_server else "syllable-server-display" if args.check_display else
                             "syllable-server-raster" if args.native_raster else "syllable-server-frontier")
     if args.check_display and args.retain_evidence:
         parser.error("display evidence is retained separately from the historical compilation audits")
@@ -116,7 +156,9 @@ def main():
     entry_support = ["system/sys/appserver/libsyllable/" + item for item in ("gui/region.cpp", "util/shortcutkey.cpp")] if args.link_server else []
     keyboard_src = "system/sys/kernel/drivers/keyboard/kbd.c"
     app_sources = ["system/sys/appserver/libsyllable/util/" + name + ".cpp" for name in ("application", "locale", "resources")] if args.application_session else []
-    raw = subprocess.check_output(["git", "-C", str(REPO), "ls-tree", "-rz", REV, "system/sys/include", PREFIX, client_bitmap, *entry_support, *app_sources, keyboard_src])
+    win_prefix = "system/sys/appserver/libsyllable/gui/"
+    win_sources = [win_prefix + n for n in ("menu.cpp", "scrollbar.cpp", "stdbitmaps.cpp", "desktop.cpp", "stdbitmaps.h", "pixmaps/submenu.hex")] if args.window_client else []
+    raw = subprocess.check_output(["git", "-C", str(REPO), "ls-tree", "-rz", REV, "system/sys/include", PREFIX, client_bitmap, *entry_support, *app_sources, *win_sources, keyboard_src])
     objects = {}
     for entry in raw.split(b"\0"):
         if entry:
@@ -368,6 +410,8 @@ def main():
                                                        "platformPatchSha256": hashlib.sha256(platform.read_bytes()).hexdigest(),
                                                        "objects": {Path(p).name: hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in [*app_objects, client]}}
                         (OUT / "locale.fixture").write_bytes(locale_fixture())
+                        if args.window_client:
+                            link_window_client(OUT, win_sources, app_objects, cxx_cmd, client_libs, original, compile_unit, sources, env, nm)
                 record["result"] = "NATIVE_LINKED_NOT_RUN" if record["linked"] else "NATIVE_LINK_FAILED"
                 entry = next(r for r in rows if r["unit"] == "server")
                 summary = {"upstreamRevision": REV, "result": record["result"], "runtimeVerified": False,

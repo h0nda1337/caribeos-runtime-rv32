@@ -44,3 +44,15 @@ QMP frames. The visible cursor belongs to the original AppServer. It is
 not a screenshot of a client window. The next visible milestone is a
 reviewed Window/View creation and paint path with per-application object
 handles, event delivery and damage presentation.
+
+## Separate Window link gate
+
+`python scripts/audit-syllable-server-compile.py --window-client` links
+an RV32 executable that constructs an original Window, adds an original
+View and calls Show. Original Menu, ScrollBar, standard bitmaps and the
+client-side Desktop screen-information class close the linker dependencies.
+That utility class is **not** the Syllable Desktop shell. The [link
+receipt](evidence/syllable-window-link-20261129/link-receipt.json) has
+the upstream source IDs, object hashes, required symbols and ELF digest.
+The build writes into a separate frontier directory. The executable is
+deliberately absent from every initrd and is not counted as a visible window.

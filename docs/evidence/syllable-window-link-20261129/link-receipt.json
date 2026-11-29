@@ -1,0 +1,116 @@
+{
+  "result": "LINKED_NOT_RUN",
+  "installedInInitrd": false,
+  "windowDisplayed": false,
+  "upstreamRevision": "579e480a005321cc320e7e355e8dff398b689be8",
+  "elfSha256": "0c795b78e0547947e3ec0bd18fae3c8c111886d8f08c629fa74314c2ed40a7ed",
+  "clientSourceSha256": "5cdf29f192e2b4a13b1731f292349ca2ef318b500b7a6b10733e5afd6807f4e2",
+  "symbolsChecked": [
+    "os::Window::Window(",
+    "os::Window::Show(bool)",
+    "os::Window::AddChild(",
+    "os::View::View(",
+    "os::Application::CreateWindow(",
+    "os::Menu::Open(",
+    "os::ScrollBar::SetScrollTarget(",
+    "os::Desktop::GetResolution() const"
+  ],
+  "sources": [
+    {
+      "path": "system/sys/appserver/libsyllable/gui/menu.cpp",
+      "upstreamGitBlob": "4fbf3a11d73b31166ba2fc7ccf085426555e61c3",
+      "normalizedSha256": "755d0f8441008d46f9e46a02ef6ce61ebece3ea94fd8c9c39ab7b5e18db672f4"
+    },
+    {
+      "path": "system/sys/appserver/libsyllable/gui/scrollbar.cpp",
+      "upstreamGitBlob": "29835d9feaf94b183b49c4baee80a488c80b5602",
+      "normalizedSha256": "be800aa552c4d25d656180d958278b2337d1ff84d45268b9ac7acd19354e1843"
+    },
+    {
+      "path": "system/sys/appserver/libsyllable/gui/stdbitmaps.cpp",
+      "upstreamGitBlob": "ba223fc26f8daf7de83563e4c5fbe3e5067fde42",
+      "normalizedSha256": "8db3dbb4c8d21c36e3d51f26b05876d4242778d7c0d26270ec1883fbb98fc152"
+    },
+    {
+      "path": "system/sys/appserver/libsyllable/gui/desktop.cpp",
+      "upstreamGitBlob": "2beadc0984e5d3ee6a1fdd7c0e088db9fafd6fb9",
+      "normalizedSha256": "0902d4da894f43bebdbc833974c05504526e36d28216b2c3072a2c791545445c"
+    },
+    {
+      "path": "system/sys/appserver/libsyllable/gui/stdbitmaps.h",
+      "upstreamGitBlob": "572244a571d4881f2b66492444274b6c9d096529",
+      "normalizedSha256": "2539081494b0260f249055e3b786eb4683bc58633ced0e8acb1bd4e123a9cf4d"
+    },
+    {
+      "path": "system/sys/appserver/libsyllable/gui/pixmaps/submenu.hex",
+      "upstreamGitBlob": "60befc1b8dac3201decb66b661e88238c9f68c9a",
+      "normalizedSha256": "c513f91c6eb99a1c1fc18ba36aa8c7f8be41f80a01ef9ed893463581bdcea8c5"
+    }
+  ],
+  "objects": [
+    {
+      "path": "build/syllable-window-frontier/application.o",
+      "sha256": "a6cc1c4f17c2506050025dd5545389490d7e0c2b0e750f545dbb5addbe274625"
+    },
+    {
+      "path": "build/syllable-window-frontier/locale.o",
+      "sha256": "af3fd873563609003e8b8b7a80badea28aa6ab56fb5c8ca4faba54ba7038411d"
+    },
+    {
+      "path": "build/syllable-window-frontier/resources.o",
+      "sha256": "ccc61d4a25e312ec9693d9378be98767db235b1af728bb20fb3bd61b87ff5f80"
+    },
+    {
+      "path": "build/syllable-window-frontier/caribe_locale.o",
+      "sha256": "ccfd40c81594420e2c5c622f0cba1d3b7974f2bf5f59decff850b5634d7f2d91"
+    },
+    {
+      "path": "build/syllable-window-frontier/shortcutkey.o",
+      "sha256": "74ce3e01351b66f71c6395cb5dea92dfd5f962ebaf9ecf3a86e097ece59383c4"
+    },
+    {
+      "path": "build/syllable-window-frontier/client-bitmap.o",
+      "sha256": "7a9ff619b6fdbd9dfa6e72b80dd766db1e15b3f6f6203a7634c60f490c507202"
+    },
+    {
+      "path": "build/syllable-window-frontier/region.o",
+      "sha256": "f474b55dc2535be792ce135fc1734ee595c10eed46f5692dfffb13e8a5bad6c4"
+    },
+    {
+      "path": "build/syllable-client-native/view.o",
+      "sha256": "3d865d56e3379211efcfa1354ccc236d0888d2eda81cdaa6692f7bae445a0295"
+    },
+    {
+      "path": "build/syllable-client-native/window.o",
+      "sha256": "0a74a5d523d03ded223a2c8a15635925838f5c1559b57fe7bf3a66e514409573"
+    },
+    {
+      "path": "build/syllable-client-native/control.o",
+      "sha256": "a146513c0bf9510579e87c12e8e6fb34447cc1465cd73a4778a501bcf1acb223"
+    },
+    {
+      "path": "build/syllable-client-native/invoker.o",
+      "sha256": "01e3ba1f3b9fbbc0b25fc9b4dfd9316ec77223122f98a4a5e8d8d1e6eca3ee42"
+    },
+    {
+      "path": "build/syllable-client-native/font.o",
+      "sha256": "f6f0ec96c259307ad551d278bd8a6f984f2dfbad5c54e6c031ed554b2a832e9c"
+    },
+    {
+      "path": "build/syllable-window-frontier/window-client/menu.o",
+      "sha256": "08c6d64c46f63e143bcd4ffa49d0528126a93e65d5f1dbef4ba6626e0cb1321e"
+    },
+    {
+      "path": "build/syllable-window-frontier/window-client/scrollbar.o",
+      "sha256": "c53d9581a6f30172f0f92591247dbf9f81d9c68a3fe00ca6c6fb739cab92c657"
+    },
+    {
+      "path": "build/syllable-window-frontier/window-client/stdbitmaps.o",
+      "sha256": "9e8af3b8b7b04ac559e9f6c4267550decc1a058b4164ec53aa76f07a80fad609"
+    },
+    {
+      "path": "build/syllable-window-frontier/window-client/desktop.o",
+      "sha256": "8dd802a73ba43d8dba0a836e99c3bfa6d2946d00477fbb099d7db5a4ab8caadf"
+    }
+  ]
+}

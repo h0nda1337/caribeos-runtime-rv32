@@ -261,3 +261,7 @@ The Application profile uses the pinned libsyllable Application, View,
 Locale, Resources and ShortcutKey sources. The derived Application and
 Locale patches retain their upstream notices and terms. No font, linked
 client executable, upstream source archive or binary Release is published.
+
+The Window link-only gate additionally compiles pinned upstream Menu,
+ScrollBar, standard bitmap data/header and the client GUI Desktop class.
+All existing notices are retained; no BSD licensing is inferred for these files.

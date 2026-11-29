@@ -85,6 +85,12 @@ class ServerCompilationGuards(unittest.TestCase):
         self.assertNotIn("return ", text)
         self.assertNotIn("#include <atheos/v86.h>", text)
 
+    def test_link_only_window_client_is_not_shipped_in_any_initrd(self):
+        makefile = (ROOT / "Makefile").read_text()
+        self.assertNotIn("syllable-window-client.elf", makefile)
+        self.assertNotIn("window-frontier/", makefile)
+        self.assertIn("bin/syllable-app-probe=build/syllable-server-app/syllable-app-probe.elf", makefile)
+
     def test_source_identity_and_incomplete_runtime_boundary_are_explicit(self):
         text = (ROOT / "scripts/audit-syllable-server-compile.py").read_text()
         for token in ("helpers.verify_header", "units = inventory(makefile)", '"sourcesModified": False',
