@@ -26,6 +26,13 @@ class ServerCompilationGuards(unittest.TestCase):
         spec.loader.exec_module(mod)
         self.assertEqual(mod.catalog_ids(b"// test\nMSG_A first\nMSG_B=100 second\nMSG_C third"),
                          {"MSG_A":0,"MSG_B":100,"MSG_C":101})
+        import struct
+        source="MSG_A=100 \u00cdconos".encode()
+        text="\u00cdconos\0".encode()
+        self.assertEqual(mod.encode_catalog(source,{"MSG_A":100}),
+                         struct.pack("<8I",0x0ca7a106,2,24,1,0,0,100,len(text))+text)
+        with self.assertRaisesRegex(ValueError,"mismatched"):
+            mod.encode_catalog(source,{"MSG_A":101})
         for bad in (b"MSG_A=0 a\nMSG_B=0 b", b"MSG_A a\nMSG_A b", b"MSG_A=2147483648 a", b"unrecognized"):
             with self.assertRaises(ValueError):
                 mod.catalog_ids(bad)
@@ -45,6 +52,18 @@ class ServerCompilationGuards(unittest.TestCase):
                         [rows[0],rows[1].replace("70","11"),*rows[2:]]):
             with self.assertRaises(RuntimeError):
                 mod.about_receipts(changed,"3",state)
+
+    def test_image_kernel_regression_compares_retained_frames(self):
+        spec = importlib.util.spec_from_file_location("image_regression",ROOT/"scripts/test-syllable-resources.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        old = ROOT/"docs/evidence/syllable-server-label-20261129"
+        prefix = "securesbi-smp2-imacsu-label-"
+        scanouts = {p.name[len(prefix):]:mod.sha(p) for p in old.glob(prefix+"*.png")}
+        self.assertEqual(mod.compare_about(scanouts),12)
+        scanouts["11-about-closed.png"] = "0"*64
+        with self.assertRaisesRegex(RuntimeError,"retained"):
+            mod.compare_about(scanouts)
 
     def test_about_scanout_rejects_stale_detail_and_incomplete_close(self):
         from PIL import Image

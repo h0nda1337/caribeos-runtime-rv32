@@ -1,0 +1,231 @@
+{
+  "revision": "579e480a005321cc320e7e355e8dff398b689be8",
+  "linked": false,
+  "installed": false,
+  "runtimeVerified": false,
+  "resources": {
+    "entries": {
+      "home.png": "8d8cdccd1314b8e174d6efab080cc4e2fbd799fa501f0b0eb0b0d019d7f1f6fe",
+      "up.png": "d25de20e720ac7e5d1e7e5975f8fd634af5c80aab07d62647a950103668fa1df",
+      "breaker.png": "db602d955d80d2cb85c9e3e9852517c93d5c7324c46d4ac993d63e2a613ead75",
+      "view.png": "0382c06afe008bf1c600cca6ef3daa2543b7d4f61fd58997049dbeec8c042fa4",
+      "icon24x24.png": "1bcfe7d6ca5df026027694aa7caef40d3de6e3991e1b4a0aba597a9fdbabebac",
+      "icon48x48.png": "196e05f0a828c4da8e4dd04a8ceb467b0dcf12bbe659e5243c6d83ff62119970",
+      "reload.png": "c306bc0edb4a8c43867a7bf6ee83526924204a6683c0dcfd88094324ba02d6cf",
+      "back.png": "3a387104d06ca9e9951ec46128243ebd9d4e0be8083d7e63057b3b68acd5dd5b",
+      "FileBrowser.catalog": "a5bcd215f15ada5a920cd0ad428fea38adb1afb669b0aa1531e31f7eb983137c",
+      "da/FileBrowser.catalog": "69ec8ec7e530870cea84f9f5f0745dc46174a6b98174110e65246c9d4ed62d0a",
+      "de/FileBrowser.catalog": "2c7da5228daf0d608e5c19c11e9b4baec952046adabf642e19e77e3147b39cf9",
+      "el/FileBrowser.catalog": "54ac28d29c50f071d9aa790195c92d3b75caf4027fc3fd56fac64a0b0e8ba2f8",
+      "es/FileBrowser.catalog": "6abda7b164bc9a74725bd13ce3fee0903a40f95b30cf61841f2cb14aa75cf62f",
+      "fr/FileBrowser.catalog": "03aae00c2d0bd3757c6f204e5c67f0527d664ab2c6105c9ca263aaaca668e1a1",
+      "hu/FileBrowser.catalog": "e1ae67600132bb382901890a7403b79b1d9948aadcea920c9ac7298a43a7b302",
+      "nl/FileBrowser.catalog": "e7dda99af9e905adf74ebdd2e9b8c8e04d97fb08ac8b57db38d8b575af5568da",
+      "ru/FileBrowser.catalog": "72b370aa3d625b94e7ccb8c4fed6efb6787616d9970ef9fd7a4a7b89f049bf9d",
+      "sv/FileBrowser.catalog": "3852fd5d1ee8a18b6e858a86c03f31fbf6697120e6c3c5c31b6b2819835c3128"
+    },
+    "imageSha256": "076baf63a3222f22cee6eabb8dffdf1f509632e9101b51233f38188aa8478d0c",
+    "archiveSha256": "95d4a950ad6d498ed3fe030b940d48e937959e5ea65d794ef6247f595ed37da4"
+  },
+  "result": "LINK_FAILED",
+  "units": [
+    {
+      "source": "main.cpp",
+      "sourceSha256": "ab4e05c23ca3993af0236f4726ffcba22e3714a67cf143f017de78874063af3f",
+      "objectSha256": "07f6d04ecc1e6a21d7f24022459584e5c71542b5ddc712a2cb2e9cecfcd38abe"
+    },
+    {
+      "source": "application.cpp",
+      "sourceSha256": "2f2ba654275131223e8ad82ac8b7e7f21605d45bf5d622e252acf963b437c959",
+      "objectSha256": "62f915270c62e0c70b900297be4af938367cc045ba115331a98d3f1475da5a89"
+    },
+    {
+      "source": "mainwindow.cpp",
+      "sourceSha256": "dfbd6fa0f94bbcf43794b30ceca67e7358b4e9164660988f8791cd81920508a5",
+      "objectSha256": "23251820bf4337821cc22f9855e95a3fc49b112aa4382d994e22f6f3ae968dc1"
+    },
+    {
+      "source": "toolbar.cpp",
+      "sourceSha256": "62a57072afef51f2ef9879b8797228ab139a72b226f40a5598489ff75686b8dc",
+      "objectSha256": "12915b09b2da6b4e3642b12e9b2cc08e7818865804b8a34560b0a75a3e1ff4ba"
+    }
+  ],
+  "providerPass": {
+    "units": [
+      {
+        "source": "system/sys/appserver/libsyllable/gui/layoutview.cpp",
+        "sourceSha256": "83674a460e9b8672c254b476615fd0a17b7c41f2fed070f3b113d883a2bda1d1",
+        "compiledSourceSha256": "83674a460e9b8672c254b476615fd0a17b7c41f2fed070f3b113d883a2bda1d1",
+        "objectSha256": "acda77a870ef7731d52d0cdc6c553bff56a59fe2cc58870dc0c0babab52a4d94"
+      },
+      {
+        "source": "system/sys/appserver/libsyllable/storage/path.cpp",
+        "sourceSha256": "0b4417c2f50ab652334f37f82013e3fbcc8338c6ce28727283df5b2b967bf659",
+        "compiledSourceSha256": "0b4417c2f50ab652334f37f82013e3fbcc8338c6ce28727283df5b2b967bf659",
+        "objectSha256": "25195d36ab8b40a609536cc1d25201d4b5070b743b256216797cfe47e5141302"
+      },
+      {
+        "source": "system/sys/appserver/libsyllable/storage/seekableio.cpp",
+        "sourceSha256": "6d11c221db235b6018619853447be7b77032c68981e1999077413f53bce02cde",
+        "compiledSourceSha256": "6d11c221db235b6018619853447be7b77032c68981e1999077413f53bce02cde",
+        "objectSha256": "0ecd16fb67c499b3c8650ac010df19efd9b822f5a6becf364a26993ec27fc15c"
+      },
+      {
+        "source": "system/sys/appserver/libsyllable/storage/streamableio.cpp",
+        "sourceSha256": "1a280d8cf0a72e9731dea459ce3ff653944b0e4b4a41ce2e0fb55baa902ff522",
+        "compiledSourceSha256": "1a280d8cf0a72e9731dea459ce3ff653944b0e4b4a41ce2e0fb55baa902ff522",
+        "objectSha256": "a2a80735fae920bacb762b59801656a19f2bb676617b101d1e106973e6aecb38"
+      },
+      {
+        "source": "system/sys/appserver/libsyllable/util/catalog.cpp",
+        "sourceSha256": "1d4b711e0cacf9446af11bb8c4e4088afd499657fa57f9debfd63144e6f26f17",
+        "compiledSourceSha256": "1d4b711e0cacf9446af11bb8c4e4088afd499657fa57f9debfd63144e6f26f17",
+        "objectSha256": "ca7aa47a4845c2ca3e3991dd985d6939b86ff7212408e57a8abb2cfdc85925f1"
+      },
+      {
+        "source": "system/sys/appserver/libsyllable/storage/file.cpp",
+        "sourceSha256": "5f7d5ca38c4f204e719a4ae7b57e370bcda2af555524ec71747ca28c83427c00",
+        "compiledSourceSha256": "5f7d5ca38c4f204e719a4ae7b57e370bcda2af555524ec71747ca28c83427c00",
+        "objectSha256": "d613ac1374dc5175143bab20c63fd8321b9b7f13a43f7bed6caf9e800a5080df"
+      },
+      {
+        "source": "system/sys/appserver/libsyllable/storage/fsnode.cpp",
+        "sourceSha256": "96ee82cb32fb472dcd6ab11af02f285a73b596306c7c7612c80b4b5e83bc7aff",
+        "compiledSourceSha256": "9446898eb63db2ace0518fa76dcf4415982bfb6e6fab3537da4d2fda43df9fee",
+        "objectSha256": "a4ed292c19b9b0eb426c9d49dae18f7629dd6044faeea83627344cd1f37f3b16"
+      },
+      {
+        "source": "system/sys/appserver/libsyllable/storage/filereference.cpp",
+        "sourceSha256": "25d2c65eaf0e870419154e5c2be4bc4ec480d2165398d02d3974f1b65e757bbb",
+        "compiledSourceSha256": "25d2c65eaf0e870419154e5c2be4bc4ec480d2165398d02d3974f1b65e757bbb",
+        "objectSha256": "2f5e453658f4a8b13324f4488fcfe4299b48214f0f758832728612bb9b4c42eb"
+      },
+      {
+        "source": "system/sys/appserver/libsyllable/util/settings.cpp",
+        "sourceSha256": "5cbb864130b00d819df737a6a96c83aadf1967877e618605065d8353fbe63c24",
+        "compiledSourceSha256": "5cbb864130b00d819df737a6a96c83aadf1967877e618605065d8353fbe63c24",
+        "objectSha256": "db2594799ca19661f796d4e5f0afe37bb53f5c50c98153c5e2c97313c4fb6c16"
+      }
+    ],
+    "baselineMissing": 79,
+    "resolved": [
+      "get_image_id",
+      "open_image_file",
+      "os::Catalog::Catalog()",
+      "os::Catalog::Load(os::StreamableIO*)",
+      "os::FSNode::FSNode(os::String const&, int)",
+      "os::FSNode::ReadAttr(os::String const&, int, void*, long long, unsigned int)",
+      "os::FSNode::WriteAttr(os::String const&, int, int, void const*, long long, unsigned int)",
+      "os::FSNode::~FSNode()",
+      "os::File::File(int)",
+      "os::File::File(os::String const&, int)",
+      "os::File::~File()",
+      "os::HLayoutNode::HLayoutNode(os::String const&, float, os::LayoutNode*, os::View*)",
+      "os::LString::LString(unsigned int)",
+      "os::LayoutNode::AddChild(os::LayoutNode*)",
+      "os::LayoutNode::AddChild(os::View*, float)",
+      "os::LayoutNode::GetBorders() const",
+      "os::LayoutNode::GetBounds() const",
+      "os::LayoutNode::GetFrame() const",
+      "os::LayoutNode::GetPreferredSize(bool)",
+      "os::LayoutNode::Layout()",
+      "os::LayoutNode::SetBorders(os::Rect const&)",
+      "os::LayoutNode::SetFrame(os::Rect const&)",
+      "os::LayoutNode::SetView(os::View*)",
+      "os::LayoutNode::__LYN_reserved1__()",
+      "os::LayoutNode::__LYN_reserved2__()",
+      "os::LayoutNode::__LYN_reserved3__()",
+      "os::LayoutNode::__LYN_reserved4__()",
+      "os::LayoutNode::__LYN_reserved5__()",
+      "os::LayoutNode::~LayoutNode()",
+      "os::LayoutSpacer::CalculatePreferredSize(bool)",
+      "os::LayoutSpacer::LayoutSpacer(os::String const&, float, os::LayoutNode*, os::Point const&, os::Point const&)",
+      "os::LayoutView::AllAttached()",
+      "os::LayoutView::FrameSized(os::Point const&)",
+      "os::LayoutView::GetPreferredSize(bool) const",
+      "os::LayoutView::LayoutView(os::Rect const&, os::String const&, os::LayoutNode*, unsigned int, unsigned int)",
+      "os::LayoutView::SetRoot(os::LayoutNode*)",
+      "os::LayoutView::__LYV_reserved1__()",
+      "os::LayoutView::__LYV_reserved2__()",
+      "os::LayoutView::__LYV_reserved3__()",
+      "os::LayoutView::__LYV_reserved4__()",
+      "os::LayoutView::__LYV_reserved5__()",
+      "os::LayoutView::~LayoutView()",
+      "os::Path::GetDir() const",
+      "os::Path::GetPath() const",
+      "os::Path::Path(os::String const&)",
+      "os::Path::~Path()",
+      "os::SeekableIO::~SeekableIO()",
+      "os::Settings::GetInt32(char const*, int, int) const",
+      "os::Settings::GetRect(char const*, os::Rect const&, int) const",
+      "os::Settings::Load()",
+      "os::Settings::Save() const",
+      "os::Settings::SetInt32(char const*, int, int)",
+      "os::Settings::SetRect(char const*, os::Rect const&, int)",
+      "os::Settings::Settings()",
+      "os::Settings::~Settings()",
+      "typeinfo for os::LayoutSpacer",
+      "typeinfo for os::LayoutView",
+      "typeinfo for os::SeekableIO",
+      "vtable for os::LayoutSpacer"
+    ],
+    "introduced": []
+  },
+  "archive": {
+    "sha256": "c4c36c6e06627de0fb1975d23f073a971c59aa4630a29176753e63b99bdbeb17",
+    "members": [
+      "stringview.o",
+      "widget-application.o",
+      "locale.o",
+      "resources.o",
+      "caribe_locale.o",
+      "shortcutkey.o",
+      "client-bitmap.o",
+      "region.o",
+      "widget-view.o",
+      "widget-window.o",
+      "control.o",
+      "invoker.o",
+      "type-font.o",
+      "menu.o",
+      "scrollbar.o",
+      "stdbitmaps.o",
+      "desktop.o",
+      "widget-looper.o",
+      "layoutview.o",
+      "path.o",
+      "seekableio.o",
+      "streamableio.o",
+      "catalog.o",
+      "file.o",
+      "fsnode.o",
+      "filereference.o",
+      "settings.o",
+      "caribe_image.o"
+    ],
+    "aboutControlElfSha256": "e750adf4429159fc9f51b4e271af93c012e7fd254304dca7aeb8bbe62b042162",
+    "controlRuntimeVerified": false
+  },
+  "missingProviders": [
+    "os::BitmapImage::BitmapImage(os::BitmapImage const&, unsigned int)",
+    "os::BitmapImage::BitmapImage(unsigned char const*, os::IPoint const&, os::color_space, unsigned int)",
+    "os::BitmapImage::BitmapImage(unsigned int)",
+    "os::IconDirectoryView::GetDirIcon() const",
+    "os::IconDirectoryView::GetPath() const",
+    "os::IconDirectoryView::IconDirectoryView(os::Rect const&, os::String const&, unsigned int)",
+    "os::IconDirectoryView::JobsPending() const",
+    "os::IconDirectoryView::ReRead()",
+    "os::IconDirectoryView::SetDirChangeMsg(os::Message*)",
+    "os::IconDirectoryView::SetPath(os::String const&)",
+    "os::IconView::Clear()",
+    "os::IconView::GetView() const",
+    "os::IconView::SetView(os::IconView::view_type)",
+    "os::Image::ApplyFilter(unsigned int)",
+    "os::Image::GetBounds() const",
+    "os::ImageButton::ImageButton(os::Rect, os::String const&, os::String const&, os::Message*, os::Image*, unsigned int, bool, bool, bool, unsigned int, unsigned int)",
+    "os::ImageButton::SetImage(os::StreamableIO*)",
+    "os::PopupMenu::PopupMenu(os::Rect const&, os::String const&, os::String const&, os::Menu*, os::Image*, unsigned int, unsigned int)",
+    "typeinfo for os::BitmapImage",
+    "typeinfo for os::Image"
+  ]
+}

@@ -491,11 +491,14 @@ def main():
     disks.add_argument("--window-disk", type=Path, help="Private HFS with original SrvWindow and cross-process painting")
     disks.add_argument("--widget-disk", type=Path, help="Private HFS with original Window looper and child callbacks")
     disks.add_argument("--label-disk", type=Path, help="Private HFS with the original StringView and native About app")
+    parser.add_argument("--self-image-kernel", action="store_true", help="Separate label regression with the resource-capable XNU build")
     parser.add_argument("--visible", action="store_true")
     parser.add_argument("--live", action="store_true", help="Open the real QEMU session; close its window to stop")
     parser.add_argument("--live-seconds", type=float, default=0,
                         help="Optional positive live-preview duration; zero waits for window close")
     args = parser.parse_args()
+    if args.self_image_kernel and (not args.label_disk or args.live):
+        parser.error("self-image kernel regression requires the automated private label disk")
     widget_session = args.label_disk or args.widget_disk
     window_session = widget_session or args.window_disk
     type_session = window_session or args.type_disk
@@ -552,6 +555,8 @@ def main():
         name += "-imacsu" if args.cpu == IMACSU_CPU else "-custom-cpu"
     if private_disk:
         name += "-" + profile
+    if args.self_image_kernel:
+        name += "-self-image"
     if args.live:
         name += "-live"
     if args.native_sync:
@@ -623,6 +628,7 @@ def main():
             artifacts["peerProbe"] = hashlib.sha256(peer_client.read_bytes()).hexdigest()
         if authenticated:
             kernel = WORKSPACE / "xnu-2050.48.11/BUILD/obj/RELEASE_RISCV32/osfmk/RELEASE/xnu-caribeos-rv32-ipc-peer.elf"
+            if args.self_image_kernel: kernel=kernel.with_name("xnu-caribeos-rv32-self-image.elf")
             artifacts["xnu"] = hashlib.sha256(kernel.read_bytes()).hexdigest()
         if server_session:
             server = probe.parent / "appserver.elf"

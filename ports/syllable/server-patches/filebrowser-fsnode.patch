@@ -1,0 +1,13 @@
+--- a/fsnode.cpp
++++ b/fsnode.cpp
+@@ -225,3 +225,3 @@
+ 
+-	m->m_nFD = fcntl( cNode.m->m_nFD, F_COPYFD, -1 );
++	m->m_nFD = dup( cNode.m->m_nFD );
+ 	m->m_hAttrDir = NULL;
+@@ -606,4 +606,4 @@
+ {
+-	int nNewFD = fcntl( cNode.m->m_nFD, F_COPYFD, -1 );
++	int nNewFD = dup( cNode.m->m_nFD );
+ 
+ 	if( nNewFD < 0 )

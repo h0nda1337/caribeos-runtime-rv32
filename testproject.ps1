@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 
 param(
-  [ValidateSet("label", "about", "widget", "window", "type", "app", "peer", "session", "display", "raster", "graphics", "graphics-live", "up", "smp", "process-gate-1", "process-gate-2", "process-gate-2-smp", "process-gate-3", "process-gate-3-smp", "process-gate-4", "process-gate-4-smp", "process-gate-5", "process-gate-5-smp", "process-gate-6", "process-gate-6-smp", "process-gate-7", "process-gate-7-smp", "process-gate-7-only", "process-gate-7-only-smp", "process-gate-8", "process-gate-8-smp", "process-gate-8-only", "process-gate-8-only-smp", "process-gate-9", "process-gate-9-smp", "process-gate-9-only", "process-gate-9-only-smp", "process-gate-10-only", "process-gate-10-only-smp", "process-gate-11", "process-gate-11-smp", "process-gate-12", "process-gate-12-smp", "process-gate-13", "process-gate-13-smp", "process-gate-14", "process-gate-15", "process-gate-15-smp", "process-gates", "interactive", "console", "process-stress", "process-stability", "gate-a", "gate-b", "gate-c", "gate-d", "gate-e", "gate-f", "gates", "both", "all")]
+  [ValidateSet("resources", "label", "about", "widget", "window", "type", "app", "peer", "session", "display", "raster", "graphics", "graphics-live", "up", "smp", "process-gate-1", "process-gate-2", "process-gate-2-smp", "process-gate-3", "process-gate-3-smp", "process-gate-4", "process-gate-4-smp", "process-gate-5", "process-gate-5-smp", "process-gate-6", "process-gate-6-smp", "process-gate-7", "process-gate-7-smp", "process-gate-7-only", "process-gate-7-only-smp", "process-gate-8", "process-gate-8-smp", "process-gate-8-only", "process-gate-8-only-smp", "process-gate-9", "process-gate-9-smp", "process-gate-9-only", "process-gate-9-only-smp", "process-gate-10-only", "process-gate-10-only-smp", "process-gate-11", "process-gate-11-smp", "process-gate-12", "process-gate-12-smp", "process-gate-13", "process-gate-13-smp", "process-gate-14", "process-gate-15", "process-gate-15-smp", "process-gates", "interactive", "console", "process-stress", "process-stability", "gate-a", "gate-b", "gate-c", "gate-d", "gate-e", "gate-f", "gates", "both", "all")]
   [string]$Mode = "up",
   [int]$Seconds = 45,
   [ValidateRange(1, 2)]
@@ -47,6 +47,15 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+if ($Mode -eq 'resources') {
+  if (@($PSBoundParameters.Keys | Where-Object { $_ -ne 'Mode' }).Count) {
+    throw 'The resource profile runs its own three-boot matrix.'
+  }
+  $python = Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe'
+  if (-not (Test-Path -LiteralPath $python)) { $python = (Get-Command python).Source }
+  & $python (Join-Path $PSScriptRoot 'scripts/test-syllable-resources.py') --with-about
+  exit $LASTEXITCODE
+}
 if ($Mode -in @('raster','display','session','peer','app','type','window','widget','label','about')) {
   if (@($PSBoundParameters.Keys | Where-Object { $_ -notin @('Mode','Smp') }).Count) {
     throw 'This profile uses the existing kernel and an isolated HFS image. Only -Smp is optional.'

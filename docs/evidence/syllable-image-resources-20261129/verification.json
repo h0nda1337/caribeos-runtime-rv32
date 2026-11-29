@@ -1,0 +1,154 @@
+{
+  "result": "PASS",
+  "upstream": "579e480a005321cc320e7e355e8dff398b689be8",
+  "entries": {
+    "home.png": "8d8cdccd1314b8e174d6efab080cc4e2fbd799fa501f0b0eb0b0d019d7f1f6fe",
+    "up.png": "d25de20e720ac7e5d1e7e5975f8fd634af5c80aab07d62647a950103668fa1df",
+    "breaker.png": "db602d955d80d2cb85c9e3e9852517c93d5c7324c46d4ac993d63e2a613ead75",
+    "view.png": "0382c06afe008bf1c600cca6ef3daa2543b7d4f61fd58997049dbeec8c042fa4",
+    "icon24x24.png": "1bcfe7d6ca5df026027694aa7caef40d3de6e3991e1b4a0aba597a9fdbabebac",
+    "icon48x48.png": "196e05f0a828c4da8e4dd04a8ceb467b0dcf12bbe659e5243c6d83ff62119970",
+    "reload.png": "c306bc0edb4a8c43867a7bf6ee83526924204a6683c0dcfd88094324ba02d6cf",
+    "back.png": "3a387104d06ca9e9951ec46128243ebd9d4e0be8083d7e63057b3b68acd5dd5b",
+    "FileBrowser.catalog": "a5bcd215f15ada5a920cd0ad428fea38adb1afb669b0aa1531e31f7eb983137c",
+    "da/FileBrowser.catalog": "69ec8ec7e530870cea84f9f5f0745dc46174a6b98174110e65246c9d4ed62d0a",
+    "de/FileBrowser.catalog": "2c7da5228daf0d608e5c19c11e9b4baec952046adabf642e19e77e3147b39cf9",
+    "el/FileBrowser.catalog": "54ac28d29c50f071d9aa790195c92d3b75caf4027fc3fd56fac64a0b0e8ba2f8",
+    "es/FileBrowser.catalog": "6abda7b164bc9a74725bd13ce3fee0903a40f95b30cf61841f2cb14aa75cf62f",
+    "fr/FileBrowser.catalog": "03aae00c2d0bd3757c6f204e5c67f0527d664ab2c6105c9ca263aaaca668e1a1",
+    "hu/FileBrowser.catalog": "e1ae67600132bb382901890a7403b79b1d9948aadcea920c9ac7298a43a7b302",
+    "nl/FileBrowser.catalog": "e7dda99af9e905adf74ebdd2e9b8c8e04d97fb08ac8b57db38d8b575af5568da",
+    "ru/FileBrowser.catalog": "72b370aa3d625b94e7ccb8c4fed6efb6787616d9970ef9fd7a4a7b89f049bf9d",
+    "sv/FileBrowser.catalog": "3852fd5d1ee8a18b6e858a86c03f31fbf6697120e6c3c5c31b6b2819835c3128"
+  },
+  "artifacts": {
+    "xnu-caribeos-rv32-self-image.elf": "63474219fb09cd7d2cdd42f97db777403dc738b18c85ba85cd3a83d63455de2b",
+    "resource-session.elf": "076baf63a3222f22cee6eabb8dffdf1f509632e9101b51233f38188aa8478d0c",
+    "resource-reader.elf": "645cd0269c86f454e9b5901b35d956e3bdd26b181b280e8c4a9bb58b5dff1d7a",
+    "caribe_rv32.elf": "b8d7cca7bc52c172947bee825f235f0438959db4a53bb2dc30021e2ccf0908ea",
+    "initrd-resources.img": "ac68f38bc23094b37a9e187cfe0b64bcaac678933c5cd501ab5c2fe1c6ae8770"
+  },
+  "runs": [
+    {
+      "markers": [
+        "[syllable-resource] original File/Resources/Catalog: 8 PNG, 10 catalogs, English and Spanish PASS",
+        "[syllable-resource] exec: distinct image, spoofed argv ignored, no resource section PASS",
+        "[syllable-resource] inherited image before exec, parent image unchanged after wait PASS"
+      ],
+      "serialSha256": "6ae75425ce0708955f3d563063b70ee1f048d2126535d3dc1b8f57162e8c18c7",
+      "bashExit": 0,
+      "banner": "OpenSBI v1.7",
+      "firmware": "opensbi",
+      "smp": 1,
+      "uart": [
+        "OpenSBI v1.7",
+        "MMU Sv32 activa (identidad).",
+        "[CaribeBootX] HFS+ native boot via virtio-blk",
+        "[syllable-resource] original File/Resources/Catalog: 8 PNG, 10 catalogs, English and Spanish PASS",
+        "[syllable-resource] exec: distinct image, spoofed argv ignored, no resource section PASS",
+        "[syllable-resource] inherited image before exec, parent image unchanged after wait PASS",
+        "RESOURCE_STATUS=0",
+        "[process-gate-11] Bash exited status=0 and PID1 reaped PID2 PASS"
+      ]
+    },
+    {
+      "markers": [
+        "[syllable-resource] original File/Resources/Catalog: 8 PNG, 10 catalogs, English and Spanish PASS",
+        "[syllable-resource] exec: distinct image, spoofed argv ignored, no resource section PASS",
+        "[syllable-resource] inherited image before exec, parent image unchanged after wait PASS"
+      ],
+      "serialSha256": "abe3c2ed5b5640b0d69728f22e6c40c3ea302b3b7d1dbf8983852e9c9043ce31",
+      "bashExit": 0,
+      "banner": "OpenSBI v1.7",
+      "firmware": "opensbi",
+      "smp": 2,
+      "uart": [
+        "OpenSBI v1.7",
+        "MMU Sv32 activa (identidad).",
+        "[CaribeBootX] HFS+ native boot via virtio-blk",
+        "[smp-gate-f] dual-processor kernel scheduler and RV32A locks PASS",
+        "[syllable-resource] original File/Resources/Catalog: 8 PNG, 10 catalogs, English and Spanish PASS",
+        "[syllable-resource] exec: distinct image, spoofed argv ignored, no resource section PASS",
+        "[syllable-resource] inherited image before exec, parent image unchanged after wait PASS",
+        "RESOURCE_STATUS=0",
+        "[process-gate-11] Bash exited status=0 and PID1 reaped PID2 PASS"
+      ]
+    },
+    {
+      "markers": [
+        "[syllable-resource] original File/Resources/Catalog: 8 PNG, 10 catalogs, English and Spanish PASS",
+        "[syllable-resource] exec: distinct image, spoofed argv ignored, no resource section PASS",
+        "[syllable-resource] inherited image before exec, parent image unchanged after wait PASS"
+      ],
+      "serialSha256": "ab427a573c0f4f527e1d571e07f8892af7c025dc1313ee62556d60aaa8f4913f",
+      "bashExit": 0,
+      "banner": "OpenSBI v1.9-securesbi-v0.1.0-dev",
+      "firmware": "securesbi",
+      "smp": 2,
+      "firmwareSha256": "1dfef056a1771c777c77379b627d2a725e7d5c2d69d386af27c7ae712a61ad33",
+      "uart": [
+        "OpenSBI v1.9-securesbi-v0.1.0-dev",
+        "MMU Sv32 activa (identidad).",
+        "[CaribeBootX] HFS+ native boot via virtio-blk",
+        "[smp-gate-f] dual-processor kernel scheduler and RV32A locks PASS",
+        "[syllable-resource] original File/Resources/Catalog: 8 PNG, 10 catalogs, English and Spanish PASS",
+        "[syllable-resource] exec: distinct image, spoofed argv ignored, no resource section PASS",
+        "[syllable-resource] inherited image before exec, parent image unchanged after wait PASS",
+        "RESOURCE_STATUS=0",
+        "[process-gate-11] Bash exited status=0 and PID1 reaped PID2 PASS"
+      ]
+    }
+  ],
+  "aboutRegression": {
+    "case": "securesbi-smp2-imacsu-label-self-image",
+    "scanouts": {
+      "00-server-cursor.png": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+      "02-native-window.png": "ae44c80af3f11c1a33118a5de3b3b7fe6da470b69c8d0fbaac61c2e5e834afa5",
+      "03-window-closed.png": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+      "04-window-abandoned.png": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+      "05-widget-paint.png": "ae44c80af3f11c1a33118a5de3b3b7fe6da470b69c8d0fbaac61c2e5e834afa5",
+      "06-widget-click.png": "4b81c47f22d42bdc3e5815828c63d8b05ade688420ba60b96efb1ac9e75432eb",
+      "07-widget-closed.png": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+      "08-about-version.png": "d119246890e2e918c28db9c114198c135934dd38dc96532c0812d6d953b9e65f",
+      "09-about-cpu.png": "537e728f63cff7af40a7cfb74caea6e657c247e46a6a1b17141e5003fcabe5ea",
+      "10-about-restored.png": "94a7de30e30aaa5794cefe50cb6fb63688f891b38b2449a746b7c93f82caae06",
+      "11-about-closed.png": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+      "01-server-pointer.png": "386e107e4fa1196902e576a60f73a8c0c1bec979a79c69f912c54169f5dc0d48",
+      "01-syllable.png": "525629063bb26cbab4bd6b39d01b7d4eb8c75d50d8eb11b8c41df62174384d82",
+      "02-keyboard-focus.png": "6e0a8ad1d96c6880c44cec6ef657013b4d2f56ad1bc759c7993dba3ce557f4d7",
+      "03-mouse-drag.png": "74f0727e220fea4c2fda85c7a3ba3b5eb21d9c3c2fb4e883c16db8eef59c1886",
+      "04-input-verified.png": "f4231c518fc303794389b163d0d56426255663b01b85553bf0ee4aeebff85305",
+      "05-session-restart.png": "525629063bb26cbab4bd6b39d01b7d4eb8c75d50d8eb11b8c41df62174384d82"
+    },
+    "about": {
+      "client": 12,
+      "worker": 1073741890,
+      "epochs": [
+        0,
+        1,
+        2
+      ],
+      "inkWidths": [
+        [
+          130,
+          160,
+          282
+        ],
+        [
+          130,
+          160,
+          99
+        ],
+        [
+          130,
+          160,
+          282
+        ]
+      ],
+      "machine": "riscv32",
+      "decorationClose": true
+    },
+    "identicalBaselineFrames": 12
+  },
+  "xnuRevision": "a06bdb7c8cee1c6773259e76683e5388f265f379"
+}

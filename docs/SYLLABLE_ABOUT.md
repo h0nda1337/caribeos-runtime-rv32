@@ -35,8 +35,10 @@ damage from a stale software cursor backing when the window closes.
 Run `python scripts/audit-syllable-server-compile.py --filebrowser-frontier`
 after preparing the native build inputs. This checks the pinned upstream
 Makefile and compiles its four original units: main, application, mainwindow
-and toolbar. It derives catalog IDs from the original English catalog source,
-but does not package a catalog or icons. First it attempts a static link
+and toolbar. It derives catalog IDs from the original English catalog source.
+The [image resource gate](SYLLABLE_IMAGE_RESOURCES.md) now packages and
+verifies the catalogs and icons in a separate executable. First the
+FileBrowser build attempts a static link
 against the GUI archive alone; then it adds the upstream layout, path, I/O
 and catalog providers and retries. About must link against the resulting
 archive with no undefined symbols as a positive control.
@@ -48,6 +50,6 @@ between the two links. FileBrowser is not installed or boot-tested by this
 command. The [retained link report](evidence/syllable-filebrowser-20261129/frontier.json)
 shows 79 missing symbols before the provider pass and 37 after it. The
 five source units resolved 42 symbols without introducing new missing
-symbols. The remaining dependencies include IconDirectoryView, images,
-settings, file attributes and resource-image access. Desktop, Dock and
-FileBrowser are not yet running.
+symbols. That is the historical baseline. The image resource gate reduced
+the current link to 20 missing GUI symbols. Desktop, Dock and FileBrowser
+are not yet running.

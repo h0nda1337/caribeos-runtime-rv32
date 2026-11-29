@@ -165,7 +165,11 @@ def main():
     parser.add_argument("--widget-session", action="store_true", help="Build the original Window looper and child View runtime")
     parser.add_argument("--label-session", action="store_true", help="Run the stock StringView in the About application")
     parser.add_argument("--filebrowser-frontier", action="store_true", help="Compile the four original FileBrowser units, no installation or boot claim")
+    parser.add_argument("--filebrowser-resources", action="store_true", help="Build the resource reader, independent of the FileBrowser executable link")
     args = parser.parse_args()
+    resources_only=args.filebrowser_resources
+    del args.filebrowser_resources
+    args.filebrowser_frontier |= resources_only
     if args.filebrowser_frontier and any(v for k,v in vars(args).items() if k!="filebrowser_frontier"):
         parser.error("FileBrowser compilation must use its own profile")
     args.label_session |= args.filebrowser_frontier
@@ -455,6 +459,8 @@ def main():
                         subprocess.run(["git", "apply", "--directory=" + OUT.relative_to(ROOT).as_posix(), str(platform)], cwd=ROOT, check=True)
                         for patch in ("client", "qualifiers", "locale"):
                             session_patch(patch, "app")
+                        if args.filebrowser_frontier:
+                            session_patch("resource","filebrowser")
                         app_objects = []
                         for src in [*(OUT / Path(name).name for name in app_sources), driver_dir / "caribe_locale.cpp"]:
                             obj = src.with_suffix(".o").name
@@ -600,6 +606,10 @@ def main():
                                "scope": "linked scalar raster test executable; not the server executable"}
     (OUT / "audit.json").write_text(json.dumps(record, indent=2) + "\n")
     if args.filebrowser_frontier:
+        if resources_only:
+            proof=json.loads((OUT/"filebrowser/frontier.json").read_text())
+            return 0 if "resources" in proof and proof["resources"]["imageSha256"]==hashlib.sha256(
+                (OUT/"filebrowser/resource-session.elf").read_bytes()).hexdigest() else 1
         return filebrowser_status
     if args.retain_evidence:
         evidence = ROOT / "docs/evidence" / ("syllable-server-raster-20261128" if args.native_raster else "syllable-server-frontier-20261025")

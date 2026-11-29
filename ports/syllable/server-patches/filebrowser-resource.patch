@@ -1,0 +1,41 @@
+--- a/resources.cpp
++++ b/resources.cpp
+@@ -328,4 +328,5 @@
+ 	{
+ 		_Init( pcFile, nOffset, false );
++		m->m_bDeleteStream = true;
+ 	}
+ 	catch( ... )
+@@ -380,5 +381,5 @@
+ 	m->m_bReadOnly = !bCreate;
+ 	m->m_nTotalSize = RES_HDR_SIZE;
+-	m->m_bDeleteStream = true;
++	m->m_bDeleteStream = false; // Caller-provided streams may live on the stack.
+ 
+ 	if( bCreate == false )
+@@ -427,4 +428,5 @@
+ Resources::~Resources()
+ {
++	if( m->m_bDeleteStream ) delete m->m_pcStream;
+ 	delete m;
+ }
+@@ -1000,12 +1002,11 @@
+ 			return ( -1 );
+ 		}
+-		char zName[16];
+-
+-		zName[0] = '\0';
+-		if( pcStream->ReadPos( sStringSecHdr.sh_nOffset + sSectionHdr.sh_nName, zName, sizeof( zName ) ) < 0 )
+-		{
+-			return ( -1 );
+-		}
++		char zName[64];
++		size_t wanted = strlen( pzSectionName ) + 1;
++		if( wanted > sizeof( zName ) || sSectionHdr.sh_nName >= sStringSecHdr.sh_nSize ||
++		    wanted > sStringSecHdr.sh_nSize - sSectionHdr.sh_nName ) continue;
++		if( pcStream->ReadPos( (off_t)sStringSecHdr.sh_nOffset + sSectionHdr.sh_nName,
++		    zName, wanted ) != (ssize_t)wanted ) { errno = ENOEXEC; return -1; }
+-		if( strcmp( zName, pzSectionName ) == 0 )
++		if( memcmp( zName, pzSectionName, wanted ) == 0 )
+ 		{
+ 			*pnOffset = sSectionHdr.sh_nOffset;
