@@ -25,13 +25,14 @@ def boot_banner(serial,name,smp,bios):
     return banner[0].decode()
 
 
-def resource_snapshot(uart,wait,serial,pooled=True):
+def resource_snapshot(uart,wait,serial,pooled=True,full=False):
     start=len(serial)
     uart.sendall(b'read -r sample </proc/caribe/resources; echo XNU_USAGE "$sample"\n')
     match=wait(rb"^XNU_USAGE (version=[^\r\n]+)\r?\n",start)
     wait(rb"bash-5\.3\$ ",match.end())
     values={k:int(v) for k,v in re.findall(r"(\w+)=(\d+)",match[1].decode())}
-    return check_resources(values,pooled)
+    checked=check_resources(values,pooled)
+    return values if full else checked
 
 
 def check_resources(values,pooled=True):

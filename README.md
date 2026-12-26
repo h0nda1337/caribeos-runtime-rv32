@@ -50,6 +50,9 @@ rebuilds the graphical providers and exercises the desktop on three boots.
 Try `tty`, `ls -F /usr` and `cat /usr/lib/caribe.note | wc -l` in the
 window. `-Mode tools-check` tests the same tools with the serial Bash.
 
+Run `.\testproject.ps1 -Mode local-check` for the [RV32 local IPC gates](docs/SYLLABLE_LOCAL.md).
+They use separate XNU processes under Bash, not host sockets or the display server.
+
 Run `.\testproject.ps1 -Mode pty-check` for the [XNU pseudoterminal gates](docs/SYLLABLE_PTY.md).
 These launch an independent interactive GNU Bash in a separate controlling
 session without taking over the serial shell.

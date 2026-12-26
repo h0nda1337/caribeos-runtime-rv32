@@ -135,6 +135,10 @@ to tolerate a corrupted entry record.
 
 ## IPC and Protocol Audit
 
+This is the historical v0.1 baseline. For the development branch see the
+[native desktop](SYLLABLE_STUDIO.md), [PTY](SYLLABLE_PTY.md) and
+[local IPC](SYLLABLE_LOCAL.md) gates. The table below predates these ports.
+
 | Facility | Actual status / blocker |
 |---|---|
 | Processes/threads/Sv32/SMP/signals/pipes | Existing native XNU mechanisms retained |
