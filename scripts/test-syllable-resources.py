@@ -47,7 +47,8 @@ def png_receipts(lines,pixels):
 
 
 def gallery_receipts(lines):
-    expected=["[syllable-gallery] ownership, size, single clone and release checks PASS",
+    expected=["[syllable-gallery] per-process views isolated from server lifetime PASS",
+              "[syllable-gallery] ownership, size, single clone and release checks PASS",
               "[syllable-gallery] 1x1 shared, two views, last release reclaimed page PASS",
               "[syllable-gallery] eight original shared bitmaps painted",
               "[syllable-gallery] decoration close, bitmap cleanup and worker join PASS"]

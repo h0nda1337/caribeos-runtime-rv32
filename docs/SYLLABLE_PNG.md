@@ -27,6 +27,10 @@ creates a private HFS+ image, boots the CaribeBootX ELF and verifies:
 * A separate About regression compares twelve frames on the same kernel.
 
 See [the measured run](evidence/syllable-png-20261226/verification.json).
+The [per-process checks](evidence/syllable-png-20261226/local-views.json)
+need XNU `fcca999` or newer. They distinguish the client view from the
+server's retained bitmap before the clone and after client release, and
+count exactly eight local views across ten pages in the running gallery.
 Full serial logs and QMP screenshots are generated locally under
 `build/syllable-png-gates/<firmware>-smp<n>/`. Original artwork and codec
 archives are not distributed here. The `unresolvedFileBrowser` field measures

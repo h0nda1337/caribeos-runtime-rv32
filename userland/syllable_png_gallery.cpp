@@ -45,6 +45,12 @@ void check_areas(unsigned extra, unsigned pages) {
        (now.allocations-initial.allocations)-(now.frees-initial.frees)!=pages)
         throw std::runtime_error("inconsistent shared-area accounting");
 }
+void check_local(unsigned objects,unsigned pages) {
+    caribe_area_request now{};
+    if(caribe_surface::local_stats(now) || now.objects!=objects || now.views!=objects ||
+       now.pages!=pages || now.allocations || now.frees)
+        throw std::runtime_error("incorrect client surface counts");
+}
 void verify_surface_contract() {
     port_id port=Application::GetInstance()->GetAppPort();
     void *pixels=nullptr;
@@ -62,22 +68,32 @@ void verify_surface_contract() {
        reply.m_hHandle<0 || reply.m_hArea<0)
         throw std::runtime_error("create test bitmap");
     area_id src=reply.m_hArea;
+    check_local(0,0); // Server has a bitmap, client has no view yet.
+    caribe_area_request foreign{};
+    foreign.abi=CARIBE_AREA_ABI;
+    foreign.operation=CARIBE_SURFACE_LOCAL_STATS;
+    foreign.id=src;
+    if(caribe_surface::call(foreign)!=-1 || errno!=EINVAL)
+        throw std::runtime_error("local query accepted a caller-supplied handle");
     if(clone_area("ordinary",&pixels,AREA_READ|AREA_WRITE,AREA_NO_LOCK,src)!=-1 || errno!=EPERM ||
        caribe_surface::map(port,src,8192,&pixels)!=-1 || errno!=EPERM || pixels)
         throw std::runtime_error("wrong access or size");
     area_id view=caribe_surface::map(port,src,4,&pixels);
     if(view<0 || !pixels) throw std::runtime_error("valid grant consumed on rejection");
+    check_local(1,1);
     check_areas(1,1);
     if(caribe_surface::map(port,src,4,&pixels)!=-1 || errno!=EPERM ||
        delete_area(view)!=-1 || errno!=EPERM ||
        caribe_surface::release(view) || caribe_surface::release(view)!=-1 || errno!=ENOENT)
         throw std::runtime_error("grant reuse or invalid release");
+    check_local(0,0); // Server's bitmap remains live until AR_DELETE_BITMAP.
     AR_DeleteBitmap_s del(reply.m_hHandle);
     int status=-EIO;
     if(caribe_bitmap_rpc(port,AR_DELETE_BITMAP,del,status) || status ||
        caribe_bitmap_rpc(port,AR_DELETE_BITMAP,del,status) || status!=-ENOENT)
         throw std::runtime_error("server bitmap lifetime");
     check_areas(0,0);
+    puts("[syllable-gallery] per-process views isolated from server lifetime PASS");
     puts("[syllable-gallery] ownership, size, single clone and release checks PASS");
 }
 class Gallery final : public View {
@@ -121,6 +137,7 @@ public:
             if(~crc!=icon.crc) throw std::runtime_error("shared raster CRC");
         }
         check_areas(8,10);
+        check_local(8,10);
     }
     void Paint(const Rect &) override {
         FillRect(GetBounds(),Color32_s(226,237,239));

@@ -38,6 +38,7 @@ class ServerCompilationGuards(unittest.TestCase):
         spec.loader.exec_module(mod)
         lines=["execve path=/bin/appserver transactional commit pid=3 ok",
                "execve path=/bin/syllable-gallery transactional commit pid=4 ok",
+               "[syllable-gallery] per-process views isolated from server lifetime PASS",
                "[syllable-gallery] ownership, size, single clone and release checks PASS",
                "[syllable-gallery] 1x1 shared, two views, last release reclaimed page PASS",
                "[syllable-gallery] eight original shared bitmaps painted",

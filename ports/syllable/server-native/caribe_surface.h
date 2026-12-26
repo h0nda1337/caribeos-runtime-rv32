@@ -36,4 +36,8 @@ inline int stats(caribe_area_request &r) {
     r={}; r.abi=CARIBE_AREA_ABI; r.operation=CARIBE_AREA_STATS;
     return call(r);
 }
+inline int local_stats(caribe_area_request &r) {
+    r={}; r.abi=CARIBE_AREA_ABI; r.operation=CARIBE_SURFACE_LOCAL_STATS;
+    return call(r);
+}
 }
