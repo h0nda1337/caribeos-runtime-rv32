@@ -1,0 +1,21 @@
+{
+  "result": "PASS",
+  "verbose": {
+    "reads": 2943,
+    "sectors": 23544,
+    "bytesToPrompt": 1023523,
+    "secondsToPrompt": 6.641,
+    "serialSha256": "ef5aafdc1ec0f6c6e0ca5229dc6f50afbb954f92d56da2275851f0d3b30d1991"
+  },
+  "summary": {
+    "reads": 2943,
+    "sectors": 23544,
+    "bytesToPrompt": 15698,
+    "secondsToPrompt": 2.125,
+    "serialSha256": "67abf574c6b439f96be4654c01c503fc4b32d31c8c901163bfa6b4dc7fcf2f3c"
+  },
+  "boot": "59d2024725d7066a22251575fef962fdf4930c52130fffea20e7a625feaa96cc",
+  "kernel": "151a858b8622779a595f76bc154a7d98929b84a3dd38f4a07dc85e8d86758292",
+  "initrd": "c46e1670f8b552b8104b607a2eb03f3826c9a5b2c0c469c21f39ac6b982bbfa2",
+  "disk": "ce99500a638c9e085aab3ca5de929df2bbcd4baae2da7d1ceaa4d5844bce3cbd"
+}

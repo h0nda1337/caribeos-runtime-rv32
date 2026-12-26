@@ -331,8 +331,44 @@ static int path_has_more(const char *path, int pos)
     return path[pos] != 0;
 }
 
+static int summary;
+static uint32_t image_reads, image_sectors;
+
+static int summary_requested(const char *line)
+{
+    static const char token[] = "cbx-blk-summary";
+    int len = (int)slen(line);
+    for (int i = 0; i < len; ) {
+        while (i < len && (line[i] == ' ' || line[i] == '\t')) ++i;
+        int start = i;
+        while (i < len && line[i] != ' ' && line[i] != '\t') ++i;
+        if (i - start == (int)sizeof(token) - 1 && s_starts_at(line, len, start, token))
+            return 1;
+    }
+    return 0;
+}
+
+static void finish_image_reads(void)
+{
+    if (!summary) return;
+    summary = 0;
+    p("[hfs-disk] image reads="); pdec(image_reads);
+    p(" sectors="); pdec(image_sectors); p("\r\n");
+}
+
 static int disk_read(uint64_t lba, uint32_t count, void *buf)
 {
+    if (summary) {
+        int status = virtio_blk_read_blocks_logged(lba, count, buf, 0);
+        if (!status) {
+            ++image_reads;
+            image_sectors += count;
+        } else {
+            p("[hfs-disk] failed lba="); pdec((uint32_t)lba);
+            p(" count="); pdec(count); p("\r\n");
+        }
+        return status;
+    }
     p("[hfs-disk] read lba=");
     pdec((uint32_t)lba);
     p(" count=");
@@ -1101,6 +1137,9 @@ int caribe_hfsplus_boot(uint32_t hartid, uintptr_t dtb)
                           xnu_cmdline, (int)sizeof(xnu_cmdline));
     append_dtb_bootargs(dtb, xnu_cmdline, (int)sizeof(xnu_cmdline));
     caribe_security_policy(xnu_cmdline);
+    /* Keep mount and Boot.plist diagnostics. Only summarize bulk image I/O. */
+    image_reads = image_sectors = 0;
+    summary = summary_requested(xnu_cmdline);
     path = kernelPath[0] ? kernelPath : "/kernel.elf";
 
     p("[boot] cargando ");
@@ -1112,6 +1151,7 @@ int caribe_hfsplus_boot(uint32_t hartid, uintptr_t dtb)
     if (hfsplus_read_file(path, HFS_KERNEL_LOAD_BUFFER,
                           HFS_KERNEL_LOAD_CAP, &kernelSize)) {
         p("[boot] fallo leyendo kernel desde HFS+\r\n");
+        finish_image_reads();
         return -3;
     }
 
@@ -1146,6 +1186,7 @@ int caribe_hfsplus_boot(uint32_t hartid, uintptr_t dtb)
                               HFS_INITRD_LOAD_BUFFER, 0, manifest, 0);
     }
 
+    finish_image_reads();
     if (elf32_load_and_jump(HFS_KERNEL_LOAD_BUFFER, kernelSize,
                             hartid, (uint32_t)dtb,
                             initrdSize ?

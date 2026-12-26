@@ -17,6 +17,18 @@ or double-click a desktop directory. Close windows with their top-left
 button. About opens the CaribeOS About client. Quit ends the guest session.
 The test uses a private copy of the boot disk. No guest settings persist.
 
+## Disk Tracing
+
+The graphical runners request `cbx-blk-summary` from CaribeBootX. Mount,
+Boot.plist, error, measurement and handoff diagnostics still go to the UART.
+Only successful bulk kernel, initrd and manifest reads are summarized.
+Without this exact token the full trace remains enabled. Rebuild the
+S-mode loader with `make build/caribe_rv32.elf SBI=1` to use the option.
+After building the Dock image, run `python scripts/test-cbx-block-summary.py`
+to [compare the two modes](evidence/syllable-dock-20261226/cbx-block-summary.json)
+using the same signedness policy, loader, kernel and private HFS+ snapshot.
+The check compares I/O totals, not machine-dependent elapsed times.
+
 ## What Runs
 
 CaribeBootX loads XNU and the read-only initrd over virtio-blk from HFS+.

@@ -13,13 +13,14 @@ BUILD=ROOT/"build"
 
 
 @contextmanager
-def guest(disk,smp,bios,dest,display,visible=False):
+def guest(disk,smp,bios,dest,display,visible=False,*,summarize=True):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1",0))
         listener.listen()
         port=listener.getsockname()[1]
         flags=(["smp-start","smp-gate-f"] if smp==2 else [])+["native-threads","native-futex","native-heap","process-gate-11"]
         if display: flags.append("native-surfaces")
+        if summarize: flags.append("cbx-blk-summary")
         cmd=["qemu-system-riscv32","-M","virt","-cpu","rv32,f=false,d=false,h=false,zfa=false","-m","256",
              "-smp",str(smp),"-bios",bios,"-kernel",BUILD/"caribe_rv32.elf","-display","sdl" if visible else "none","-monitor","none",
              "-serial",f"tcp:127.0.0.1:{port}","-drive",f"if=none,file={disk},format=raw,id=vd0",

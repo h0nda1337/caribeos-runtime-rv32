@@ -29,6 +29,7 @@
                               "scripts/syllable_apps.py",
                               "scripts/syllable_session.py",
                               "scripts/test-syllable-browser.py",
+                              "scripts/test-cbx-block-summary.py",
                               "scripts/syllable_dock.py",
                               "scripts/syllable_desktop.py",
                               "scripts/test-syllable-desktop.py",

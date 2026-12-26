@@ -243,6 +243,10 @@ int virtio_blk_init(void){
 
 /* ===== Leer sectores: wrapper público ===== */
 int virtio_blk_read_blocks(uint64_t lba, uint32_t count, void *buf){
+    return virtio_blk_read_blocks_logged(lba, count, buf, 1);
+}
+
+int virtio_blk_read_blocks_logged(uint64_t lba, uint32_t count, void *buf, int trace){
     if(count == 0) return 0;
 
     g_hdr.type   = VIRTIO_BLK_T_IN;
@@ -321,6 +325,7 @@ int virtio_blk_read_blocks(uint64_t lba, uint32_t count, void *buf){
         return -1;
     }
 
+    if (!trace) return 0;
     v_puts("[virtio] read OK. used.idx=");
     v_putu32(vq_used->idx);
     v_puts("\r\n");
