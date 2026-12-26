@@ -12,6 +12,17 @@ from syllable_session import guest
 ORACLE=ROOT/"docs/evidence/syllable-dock-20261226/scanouts.json"
 
 
+def verify_menu_actions(trace,actions):
+    opened="[menu] opened by application controller"
+    joined="[menu] window worker joined PASS"
+    dispatch="[Dock] dispatched action="
+    events=[line for line in trace.splitlines() if line.startswith((opened,joined,dispatch))]
+    expected=[event for code in actions for event in
+              (opened,joined,dispatch+code+" after menu join")]
+    if events!=expected:
+        raise RuntimeError("out-of-order menu join or action")
+
+
 def verify_tasks(trace,pids,live):
     registered=f"[tasks] registered Dock pid={pids['Dock']} supervisor={pids['SyllableSession']}"
     server=[line for line in trace.splitlines() if line.startswith("[tasks] ")]
@@ -49,6 +60,7 @@ def session_receipt(serial,smp,secure,live=False,stacked=False,tasks=False):
     if menus!=trace.count("[menu] window worker joined PASS") or (not live and menus!=3):
         raise RuntimeError("wrong number of menu workers")
     if not live:
+        verify_menu_actions(trace,("43534f50","43534142","43534c47"))
         owner=result["pids"]["About"]
         server=result["pids"]["AppServer"]
         worker=re.search(rf"^\[syllable-label\] client={owner} server={server} worker=(\d+) machine=riscv32\r?$",trace,re.M)

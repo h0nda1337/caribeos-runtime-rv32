@@ -29,6 +29,12 @@
                               "scripts/syllable_apps.py",
                               "scripts/syllable_session.py",
                               "scripts/test-syllable-heap.py",
+                              "scripts/syllable_probe.py",
+                              "scripts/test-syllable-pool.py",
+                              "userland/exec_frame.c",
+                              "userland/syllable_terminal.cpp",
+                              "scripts/syllable_terminal.py",
+                              "tests/test_syllable_terminal.py",
                               "scripts/test-syllable-pty.py",
                               "tests/test_syllable_pty.py",
                               "userland/pty_probe.c",
@@ -372,6 +378,11 @@
                               }
                           ],
     "reviewedNonCodeBoundaries":  [
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-terminal.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Adaptations of the upstream aterm sources retain the Syllable notices and upstream per-file terms."
+                                      },
                                       {
                                           "path": "ports/syllable/server-patches/desktop-dock.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",

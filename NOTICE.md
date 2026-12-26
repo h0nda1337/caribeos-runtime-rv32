@@ -229,3 +229,10 @@ and metrics probe do not relicense those sources, FreeType or Bitstream Vera.
 The native window protocol service and its test client are new runtime
 code. SrvWindow, WndBorder, TopLayer, DefaultDecorator and the other
 patched Syllable files remain under their respective upstream notices.
+
+The native Desktop, Dock, FileBrowser and aterm builds use original Syllable
+sources and artwork. The local adaptation patches retain their upstream
+terms. In particular, aterm's TermView is Copyright (C) 1999 - 2001 Kurt
+Skauen, GPL-2.0-or-later. The separate controller for XNU PTYs does not
+relicense aterm, the linked GUI, the original icons or GNU Bash. See
+[third-party boundaries](THIRD_PARTY.md) before distributing any build.

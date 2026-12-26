@@ -90,8 +90,14 @@ def build_receipt(record):
                         for key in ("sources","patches")}}
 
 
+def profile_name(argv):
+    for option,profile in (("--terminal","terminal"),("--tasks","tasks"),("--stacked","workspace"),("--dock","dock")):
+        if option in argv: return profile
+    return "desktop"
+
+
 def main():
-    p=argparse.ArgumentParser()
+    p=argparse.ArgumentParser(allow_abbrev=False)
     mode=p.add_mutually_exclusive_group()
     mode.add_argument("--matrix",action="store_true")
     mode.add_argument("--live",action="store_true")
@@ -101,12 +107,15 @@ def main():
     suite.add_argument("--dock",action="store_true")
     suite.add_argument("--stacked",action="store_true")
     suite.add_argument("--tasks",action="store_true")
+    suite.add_argument("--terminal",action="store_true")
     args=p.parse_args()
     if (args.stacked or args.tasks) and args.live: p.error("use --dock --live for an interactive session")
-    profile="tasks" if args.tasks else "workspace" if args.stacked else "dock" if args.dock else "desktop"
-    initrd=BUILD/("initrd-desktop.img" if profile=="desktop" else "initrd-dock.img")
+    profile=profile_name(sys.argv[1:])
+    initrd=BUILD/("initrd-"+(profile if profile in ("desktop","terminal") else "dock")+".img")
     run_session=session
-    if profile!="desktop":
+    if args.terminal:
+        from syllable_terminal import session as run_session
+    elif profile!="desktop":
         from functools import partial
         from syllable_dock import session as run_dock
         run_session=partial(run_dock,stacked=args.stacked,tasks=args.tasks or args.live)
@@ -124,7 +133,8 @@ def main():
     provider=json.loads((OUT/"result.json").read_text())
     if not provider["linked"] or provider["missing"]: raise RuntimeError("missing FileBrowser providers")
     check(OUT/"FileBrowser-session.elf",provider["imageSha256"])
-    if browser or not (DESK/"result.json").exists():
+    if (browser or not (DESK/"result.json").exists() or
+            (args.terminal and not (DESK/"Terminal.elf").exists())):
         run([sys.executable,"scripts/syllable_desktop.py"])
     record=json.loads((DESK/"result.json").read_text())
     if not record.get("linked") or record.get("browserBuild")!=sha(OUT/"result.json"):
@@ -132,6 +142,9 @@ def main():
     for name,digest in record["images"].items(): check(DESK/name,digest)
     run(["make",initrd.relative_to(ROOT).as_posix(),"PYTHON="+Path(sys.executable).as_posix()])
     if initrd.stat().st_size>16*1024*1024: raise RuntimeError("CaribeBootX initrd limit")
+    inputs={"kernel":KERNEL,"boot":BUILD/"caribe_rv32.elf","initrd":initrd}
+    if args.matrix: inputs["secureFirmware"]=SECURE
+    digests={name:sha(path) for name,path in inputs.items()}
     runs=[]
     with tempfile.TemporaryDirectory(dir=BUILD) as t:
         disk=shutil.copyfile(ROOT/"hfsplus.img",Path(t)/"private.img")
@@ -145,16 +158,15 @@ def main():
             dest.mkdir(exist_ok=True)
             runs.append(dict(case=name,**run_session(disk,dest,smp,bios,args.live)))
             print(name,"PASS",flush=True)
-    result.write_text(json.dumps({"result":"PASS","runs":runs,"kernel":sha(KERNEL),
-                                  "boot":sha(BUILD/"caribe_rv32.elf"),"live":args.live,
-                                  "secureFirmware":sha(SECURE) if args.matrix else None,
-                                  "initrd":sha(initrd),"build":build_receipt(record)},indent=2)+"\n")
+    for name,path in inputs.items(): check(path,digests[name])
+    result.write_text(json.dumps({"result":"PASS","runs":runs,"live":args.live,
+                                  "secureFirmware":None,**digests,"build":build_receipt(record)},indent=2)+"\n")
 
 
 if __name__=="__main__":
     try: main()
     except Exception as exc:
-        profile="tasks" if "--tasks" in sys.argv else "workspace" if "--stacked" in sys.argv else "dock" if "--dock" in sys.argv else "desktop"
+        profile=profile_name(sys.argv[1:])
         report=BUILD/("syllable-"+profile+("-gates" if "--matrix" in sys.argv else "-live" if "--live" in sys.argv else "-dev"))
         if report.exists():
             (report/"verification.json").write_text(json.dumps({"result":"FAIL","errorType":type(exc).__name__})+"\n")

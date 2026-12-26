@@ -2,19 +2,11 @@
 # Copyright (c) 2026 h0nda1337
 # SPDX-License-Identifier: BSD-2-Clause
 """Boot the RV32 PTY probe and a second interactive GNU Bash beneath XNU."""
-import argparse
-import json
-from pathlib import Path
 import re
-import subprocess
-import sys
+from syllable_apps import sha
+from syllable_probe import boot_banner, run
+from syllable_session import guest
 
-from syllable_apps import WS, sha
-from syllable_session import BUILD, ROOT, guest, private_disk
-
-KERNEL=WS/"xnu-2050.48.11/BUILD/obj/RELEASE_RISCV32/osfmk/RELEASE/xnu-caribeos-rv32-self-image.elf"
-SECURE=WS/"securesbi/build/platform/generic/firmware/fw_dynamic.bin"
-INITRD=BUILD/"initrd-pty.img"
 DISCIPLINE="[pty] discipline canonical/EOF raw echo vector-IO backpressure=8192 UART-isolated last-close PASS"
 OFF="[pty] disabled ENOENT console preserved PASS"
 
@@ -46,11 +38,7 @@ def boot(disk,out,smp,bios,enabled,rounds):
     dest.mkdir(exist_ok=True)
     pids=[]
     with guest(disk,smp,bios,dest,None,native_pty=enabled) as (uart,wait,serial):
-        banner=re.search(rb"^OpenSBI v[^\r\n]+",serial,re.M)
-        if (not banner or (b"securesbi" in banner[0].lower())!=(bios!="default") or
-                (smp==2 and b"dual-processor kernel scheduler and RV32A locks PASS" not in serial)
-                or b"HFS+ native boot via virtio-blk" not in serial or b"MMU Sv32" not in serial):
-            raise RuntimeError("unexpected boot profile: "+name)
+        banner=boot_banner(serial,name,smp,bios)
         for _ in range(rounds if enabled else 1):
             mark=len(serial)
             uart.sendall(b"/tests/pty"+(b"" if enabled else b" --off")+b"; echo PTY_STATUS=$?\n")
@@ -65,34 +53,8 @@ def boot(disk,out,smp,bios,enabled,rounds):
         uart.sendall(b"exit 0\n")
         wait(rb"Bash exited status=0 and PID1 reaped PID2 PASS",mark)
     print(name,"PASS",pids,flush=True)
-    return dict(case=name,firmware=banner[0].decode(),shellPids=pids,serialSha256=sha(dest/"serial.txt"))
-
-
-def main():
-    parser=argparse.ArgumentParser()
-    parser.add_argument("--matrix",action="store_true")
-    parser.add_argument("--repeat",type=int,default=1)
-    args=parser.parse_args()
-    if not 1<=args.repeat<=32: parser.error("repeat must be in 1..32")
-    out=BUILD/("syllable-pty-gates" if args.matrix else "syllable-pty-dev")
-    out.mkdir(exist_ok=True)
-    result=out/"verification.json"
-    result.write_text('{"result":"RUNNING"}\n')
-    try:
-        subprocess.run(["make","build/initrd-pty.img","PYTHON="+Path(sys.executable).as_posix()],cwd=ROOT,check=True)
-        with private_disk(KERNEL,INITRD) as disk:
-            images=dict(kernel=KERNEL,boot=BUILD/"caribe_rv32.elf",initrd=INITRD,disk=disk)
-            if args.matrix: images["secureFirmware"]=SECURE
-            hashes={k:sha(v) for k,v in images.items()}
-            cases=[(2,"default",False),(1,"default",True)]
-            if args.matrix: cases.extend([(2,"default",True),(2,str(SECURE),True)])
-            runs=[boot(disk,out,*case,args.repeat) for case in cases]
-            if any(sha(v)!=hashes[k] for k,v in images.items()): raise RuntimeError("boot inputs changed")
-        result.write_text(json.dumps(dict(result="PASS",runs=runs,rounds=args.repeat,**hashes),indent=2)+"\n")
-    except Exception as exc:
-        result.write_text(json.dumps({"result":"FAIL","errorType":type(exc).__name__})+"\n")
-        raise
+    return dict(case=name,firmware=banner,shellPids=pids,serialSha256=sha(dest/"serial.txt"))
 
 
 if __name__=="__main__":
-    main()
+    run("pty",boot)

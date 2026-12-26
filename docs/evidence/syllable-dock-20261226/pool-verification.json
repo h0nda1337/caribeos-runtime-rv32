@@ -1,0 +1,267 @@
+{
+  "result": "PASS",
+  "runs": [
+    {
+      "case": "opensbi-smp2-off",
+      "firmware": "OpenSBI v1.7",
+      "cycles": [
+        {
+          "activeLoans": 0,
+          "final": {
+            "user_pages": 48,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        },
+        {
+          "activeLoans": 0,
+          "final": {
+            "user_pages": 49,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        },
+        {
+          "activeLoans": 0,
+          "final": {
+            "user_pages": 49,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        },
+        {
+          "activeLoans": 0,
+          "final": {
+            "user_pages": 50,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        }
+      ],
+      "baseline": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2
+      },
+      "serialSha256": "0da8eaa5a6de88e988b04409702e71b74d8761b0919869275f9538233074de30"
+    },
+    {
+      "case": "opensbi-smp1",
+      "firmware": "OpenSBI v1.7",
+      "cycles": [
+        {
+          "activeLoans": 464,
+          "final": {
+            "user_pages": 48,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2,
+            "image_frames": 256,
+            "image_free": 3712,
+            "image_loans": 0,
+            "image_loans_peak": 464
+          }
+        },
+        {
+          "activeLoans": 464,
+          "final": {
+            "user_pages": 48,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2,
+            "image_frames": 256,
+            "image_free": 3712,
+            "image_loans": 0,
+            "image_loans_peak": 464
+          }
+        },
+        {
+          "activeLoans": 464,
+          "final": {
+            "user_pages": 49,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2,
+            "image_frames": 256,
+            "image_free": 3712,
+            "image_loans": 0,
+            "image_loans_peak": 464
+          }
+        },
+        {
+          "activeLoans": 465,
+          "final": {
+            "user_pages": 50,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2,
+            "image_frames": 256,
+            "image_free": 3712,
+            "image_loans": 0,
+            "image_loans_peak": 465
+          }
+        }
+      ],
+      "baseline": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2,
+        "image_frames": 256,
+        "image_free": 3712,
+        "image_loans": 0,
+        "image_loans_peak": 0
+      },
+      "serialSha256": "ccbeb7c67bc4d0ffff16dc0a61fed8e7335af0b14a3a6a61ad55a3b16a63383c"
+    },
+    {
+      "case": "opensbi-smp2",
+      "firmware": "OpenSBI v1.7",
+      "cycles": [
+        {
+          "activeLoans": 464,
+          "final": {
+            "user_pages": 48,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2,
+            "image_frames": 256,
+            "image_free": 3712,
+            "image_loans": 0,
+            "image_loans_peak": 464
+          }
+        },
+        {
+          "activeLoans": 464,
+          "final": {
+            "user_pages": 48,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2,
+            "image_frames": 256,
+            "image_free": 3712,
+            "image_loans": 0,
+            "image_loans_peak": 464
+          }
+        },
+        {
+          "activeLoans": 464,
+          "final": {
+            "user_pages": 49,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2,
+            "image_frames": 256,
+            "image_free": 3712,
+            "image_loans": 0,
+            "image_loans_peak": 464
+          }
+        },
+        {
+          "activeLoans": 465,
+          "final": {
+            "user_pages": 50,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2,
+            "image_frames": 256,
+            "image_free": 3712,
+            "image_loans": 0,
+            "image_loans_peak": 465
+          }
+        }
+      ],
+      "baseline": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2,
+        "image_frames": 256,
+        "image_free": 3712,
+        "image_loans": 0,
+        "image_loans_peak": 0
+      },
+      "serialSha256": "4d2a74971fe5d8ead431fbe3e72f644b5657ac4539137b8cd1695e0aecc0a7a9"
+    },
+    {
+      "case": "securesbi-smp2",
+      "firmware": "OpenSBI v1.9-securesbi-v0.1.0-dev",
+      "cycles": [
+        {
+          "activeLoans": 464,
+          "final": {
+            "user_pages": 48,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2,
+            "image_frames": 256,
+            "image_free": 3712,
+            "image_loans": 0,
+            "image_loans_peak": 464
+          }
+        },
+        {
+          "activeLoans": 464,
+          "final": {
+            "user_pages": 48,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2,
+            "image_frames": 256,
+            "image_free": 3712,
+            "image_loans": 0,
+            "image_loans_peak": 464
+          }
+        },
+        {
+          "activeLoans": 464,
+          "final": {
+            "user_pages": 49,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2,
+            "image_frames": 256,
+            "image_free": 3712,
+            "image_loans": 0,
+            "image_loans_peak": 464
+          }
+        },
+        {
+          "activeLoans": 465,
+          "final": {
+            "user_pages": 50,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2,
+            "image_frames": 256,
+            "image_free": 3712,
+            "image_loans": 0,
+            "image_loans_peak": 465
+          }
+        }
+      ],
+      "baseline": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2,
+        "image_frames": 256,
+        "image_free": 3712,
+        "image_loans": 0,
+        "image_loans_peak": 0
+      },
+      "serialSha256": "a5df97454a19045143a6d948a3159c65bacb217485ae21fb6cb0c89ee3b9845c"
+    }
+  ],
+  "rounds": 4,
+  "kernel": "ed941368c208f635a42109cec14c197a63f91f7ee96a4690ee4d27b6d580627e",
+  "boot": "778363ae468019030c9f94280cdb5c8254e38cfea6b1392b6cba31099082278e",
+  "initrd": "3f88ec50cffd26df34115cf0cf3392458a0320cb0a926eba930dfcce1956c66e",
+  "disk": "2f918a8c0c9dd6c36f54f64c43a5fd8c94929eb49de468ece70d27ffc205624f",
+  "secureFirmware": "1dfef056a1771c777c77379b627d2a725e7d5c2d69d386af27c7ae712a61ad33"
+}

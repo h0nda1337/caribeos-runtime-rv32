@@ -19,7 +19,7 @@
 #include <unistd.h>
 
 // This process never creates windows, threads or bitmap mappings. Only this
-// single-threaded session owner forks. A graphical client supplies a directory,
+// single-threaded session owner launches GUI clients. A client supplies a directory,
 // never an executable name or a shell command.
 namespace {
 struct Resources {
@@ -159,6 +159,9 @@ int main(int argc,char **argv) {
        caribe_surface::stats(before)) return 3;
     Child desktop{"Desktop","/bin/Desktop"},dock{"Dock","/bin/Dock"},browser{"FileBrowser","/bin/FileBrowser"};
     Child about{"About","/bin/About"};
+    Child terminal{"Terminal","/bin/Terminal"};
+    struct stat image{};
+    const bool has_terminal=with_dock && !stat(terminal.executable,&image) && S_ISREG(image.st_mode);
     Child server{"AppServer","/bin/appserver"};
     bool ok=server.start() && server.wait_server() && (with_dock ? dock.start() : desktop.start());
     bigtime_t stop_deadline=0;
@@ -166,7 +169,7 @@ int main(int argc,char **argv) {
         // An exec can still be registering its Application port when Logout
         // arrives. Accept registrations, but no more launches, during the drain.
         if(stop_deadline) {
-            if(!desktop.pending() && !dock.pending() && !browser.pending() && !about.pending()) break;
+            if(!desktop.pending() && !dock.pending() && !browser.pending() && !about.pending() && !terminal.pending()) break;
             if(get_system_time()>=stop_deadline) {
                 fprintf(stderr,"session: application registration timeout\n");
                 ok=false;
@@ -181,7 +184,8 @@ int main(int argc,char **argv) {
         uint32 code=0; size_t size=0; CaribePeer peer{};
         if(!caribe_peer_receive(listener,&code,bytes,sizeof(bytes),100000,&size,&peer)) {
             Child *source=peer.pid==desktop.pid ? &desktop : peer.pid==dock.pid ? &dock :
-                          peer.pid==browser.pid ? &browser : peer.pid==about.pid ? &about : nullptr;
+                          peer.pid==browser.pid ? &browser : peer.pid==about.pid ? &about :
+                          peer.pid==terminal.pid ? &terminal : nullptr;
             if(source && source->pid>0 && !peer.reply) {
                 if(code==caribe_session::Ready && !size && peer.events>0 && source->events==-1) {
                     // XNU attests the sending PID and ownership of the event endpoint.
@@ -197,23 +201,31 @@ int main(int argc,char **argv) {
                                                   &pid,sizeof(pid),200000,listener,0);
                         }
                         if(ok) ok=desktop.start();
+                    } else if(source==&desktop && has_terminal && !stop_deadline && !terminal.pid) {
+                        ok=terminal.start();
                     }
                 } else if(!stop_deadline && source->events>0 && !peer.events && (source==&desktop || source==&dock)) {
                     if(code==caribe_session::Open && !browser.pid && directory(bytes,size))
                         ok=browser.start(bytes);
                     if(source==&dock && code==caribe_session::About && !size && !about.pid)
                         ok=about.start("--session");
-                    if(source==&dock && code==caribe_session::Logout && !size)
+                    if(source==&dock && code==caribe_session::Terminal && !size && has_terminal && !terminal.pid)
+                        ok=terminal.start();
+                    if(source==&dock && code==caribe_session::Logout && !size) {
+                        printf("[session] logout requested by Dock pid=%d\n",source->pid);
+                        fflush(stdout);
                         stop_deadline=get_system_time()+5000000;
+                    }
                 }
             }
         } else if(errno!=EINTR && errno!=ETIMEDOUT && errno!=EAGAIN) {
             perror("session: receive"); ok=false;
         }
         int result=browser.poll();
-        if(result<0 || about.poll()<0 || desktop.poll() || dock.poll() || server.poll()) ok=false;
+        if(result<0 || about.poll()<0 || terminal.poll()<0 || desktop.poll() || dock.poll() || server.poll()) ok=false;
         if(result==1 && once) stop_deadline=get_system_time()+5000000;
     }
+    if(!terminal.stop()) ok=false;
     if(!browser.stop()) ok=false;
     if(!about.stop()) ok=false;
     if(!desktop.stop()) ok=false;

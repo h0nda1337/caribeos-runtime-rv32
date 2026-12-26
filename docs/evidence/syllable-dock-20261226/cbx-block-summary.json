@@ -1,21 +1,28 @@
 {
   "result": "PASS",
   "verbose": {
-    "reads": 2943,
-    "sectors": 23544,
-    "bytesToPrompt": 1023523,
-    "secondsToPrompt": 6.641,
-    "serialSha256": "ef5aafdc1ec0f6c6e0ca5229dc6f50afbb954f92d56da2275851f0d3b30d1991"
+    "reads": 2952,
+    "sectors": 23616,
+    "bytesToPrompt": 1026604,
+    "secondsToPrompt": 6.859,
+    "serialSha256": "3ad48a2bded3508f3a11a5347f53bd7759e9a2c64ab559cf1c5f0a97d4a0ea6f"
   },
   "summary": {
-    "reads": 2943,
-    "sectors": 23544,
+    "reads": 2952,
+    "sectors": 23616,
     "bytesToPrompt": 15698,
-    "secondsToPrompt": 2.125,
-    "serialSha256": "67abf574c6b439f96be4654c01c503fc4b32d31c8c901163bfa6b4dc7fcf2f3c"
+    "secondsToPrompt": 0.813,
+    "serialSha256": "b0159aaa49d4e72cf0a7e88aba58e1848988cfa8939d1f4fa327e1b80bd63156"
   },
-  "boot": "59d2024725d7066a22251575fef962fdf4930c52130fffea20e7a625feaa96cc",
-  "kernel": "151a858b8622779a595f76bc154a7d98929b84a3dd38f4a07dc85e8d86758292",
-  "initrd": "c46e1670f8b552b8104b607a2eb03f3826c9a5b2c0c469c21f39ac6b982bbfa2",
-  "disk": "ce99500a638c9e085aab3ca5de929df2bbcd4baae2da7d1ceaa4d5844bce3cbd"
+  "extended": {
+    "reads": 2952,
+    "sectors": 23616,
+    "bytesToPrompt": 17000,
+    "secondsToPrompt": 0.812,
+    "serialSha256": "bf44dc60d7cb95a414517d796aa73b3b908d79ddf75cff3d4c3351d66b395ce4"
+  },
+  "boot": "778363ae468019030c9f94280cdb5c8254e38cfea6b1392b6cba31099082278e",
+  "kernel": "ed941368c208f635a42109cec14c197a63f91f7ee96a4690ee4d27b6d580627e",
+  "initrd": "774a216766f0319aaaaeeeda75c99deebd69bdeadd839f7c52c0f2991f106a89",
+  "disk": "b439f868f7ecca2a2c43b4f94d9d3e2e142300e08038049baeaf884e5b26b00e"
 }

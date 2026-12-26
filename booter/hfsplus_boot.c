@@ -114,16 +114,26 @@ static void sappend_token(char *dst, uint32_t cap, const char *src)
 {
     uint32_t i;
     uint32_t j = 0;
+    uint32_t original;
 
     if (cap == 0 || src == 0 || src[0] == 0)
         return;
     i = slen(dst);
     if (i + 1 >= cap)
         return;
+    original = i;
     if (i != 0 && dst[i - 1] != ' ')
         dst[i++] = ' ';
     while (i + 1 < cap && src[j])
         dst[i++] = src[j++];
+    /* Do not turn a truncated option into a different, valid flag. */
+    if (src[j] && src[j] != ' ' && src[j] != '\t') {
+        while (j && src[j - 1] != ' ' && src[j - 1] != '\t') {
+            --j;
+            --i;
+        }
+        if (!j) i = original;
+    }
     dst[i] = 0;
 }
 
@@ -917,7 +927,8 @@ static int load_boot_plist_paths(char *kernel_out, int kernel_cap,
 
 static void append_dtb_bootargs(uintptr_t dtb, char *cmd_out, int cmd_cap)
 {
-    char bootargs[128];
+    /* Keep one extra byte for the token boundary at the command line limit. */
+    char bootargs[sizeof(xnu_cmdline) + 1];
 
     if (fdt_get_chosen_bootargs((const void *)dtb, bootargs,
                                 (uint32_t)sizeof(bootargs)) != 0) {

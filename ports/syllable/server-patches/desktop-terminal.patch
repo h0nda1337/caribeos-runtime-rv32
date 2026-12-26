@@ -1,0 +1,630 @@
+--- a/aterm/settings.cpp
++++ b/aterm/settings.cpp
+@@ -1,4 +1,4 @@
+ 
+-#include <util/settings.h>
++// CaribeOS: use upstream in-memory defaults, no filesystem preferences.
+ 
+ #include <stdio.h>
+@@ -74,5 +74,4 @@
+ {
+     RevertToDefaults();
+-    Load();
+ }
+ 
+@@ -114,4 +113,5 @@
+ }
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ /**
+  * Load user settings from filesystem
+@@ -174,4 +174,5 @@
+ }
+ 
++#endif
+ void TermSettings::SetPosition( const IPoint & pos )
+ {
+--- a/aterm/tview.h
++++ b/aterm/tview.h
+@@ -23,5 +23,4 @@
+ #include <gui/view.h>
+ #include <gui/font.h>
+-#include <gui/menu.h>
+ 
+ #include "settings.h"
+@@ -32,9 +31,6 @@
+ using namespace os;
+ 
+-extern ScrollBar *g_pcScrollBar;
+-
+-extern int g_nMasterPTY;
+-extern int g_nSlavePTY;
+-extern int g_nDebugLevel;
++void caribe_terminal_key(const char *bytes, int count);
++void caribe_terminal_size(int columns,int rows);
+ 
+ #define	ATTR_FG_MASK	0x000f
+@@ -94,9 +90,5 @@
+ 	virtual void Paint( const Rect & cUpdateRect );
+ 	virtual void KeyDown( const char *pzString, const char *pzRawString, uint32 nQualifiers );
+-	virtual void MouseDown( const Point & cPosition, uint32 nButtons );
+-	virtual void MouseUp( const Point & cPosition, uint32 nButtons, Message * pcData );
+-	virtual void MouseMove( const Point & cNewPos, int nCode, uint32 nButtons, Message * pcData );
+ 	void FrameSized( const Point & cDelta );
+-	void HandleMessage( Message * pcMsg );
+ 
+ 	// From TermView:
+@@ -106,5 +98,5 @@
+ 	void ScrollBack( int npos );
+ 
+-	void RefreshDisplay( bool bAll );
++	void RefreshDisplay(bool all, int first=0, int last=200);
+ 	Point GetGlyphSize() const
+ 	{
+@@ -203,5 +195,4 @@
+ 	TextLine **m_pPrevBuffer;
+ 
+-	Menu *m_pcMenu;
+ 
+ 	int m_nMaxLineCount;
+--- a/aterm/tview.cpp
++++ b/aterm/tview.cpp
+@@ -18,4 +18,6 @@
+  */
+ 
++// CaribeOS RV32 port, 2026-12-26: PTY via the application controller.
++#include <algorithm>
+ #include <stdio.h>
+ #include <string.h>
+@@ -30,19 +32,10 @@
+ #include <util/application.h>
+ #include <gui/window.h>
+-#include <gui/scrollbar.h>
+ #include <util/message.h>
+-#include <util/clipboard.h>
+-#include <atheos/time.h>
+-
+-#include <gui/requesters.h>
+-
+ #include "tview.h"
+-#include "swindow.h"
+-#include "messages.h"
+-
+-#include <macros.h>
+ 
+ #include <string>
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ #define POINTER1_WIDTH  7
+ #define POINTER1_HEIGHT 14
+@@ -85,4 +78,5 @@
+ 	0x03, 0x03, 0x03, 0x03, 0x00, 0x03, 0x03, 0x03, 0x03,
+ };
++#endif
+ 
+ 
+@@ -92,5 +86,5 @@
+ int g_nDefaultAttribs = 0x07;	/* These attributes will be replaced by custom colors. */
+ 
+-#define DEBUG( level, fmt, args... ) do { if ( level < g_nDebugLevel ) printf( fmt, ## args ); } while(0)
++#define DEBUG(...) ((void)0)
+ 
+ const char *g_pzAboutText = "ATerm is a virtual terminal for Syllable.\n" "\n" "Version " VERSION "\n\n" "Copyright (C) 2004 Damien Daneels, Rick Caudill and Henrik Isaksson.\n" "Copyright (C) 1999 - 2001 Kurt Skauen\n\n" "This program is free software; you can redistribute it and/or modify\n" "it under the terms of the GNU General Public License as published by\n" "the Free Software Foundation; either version 2 of the License, or\n" "(at your option) any later version.\n" "\n" "This program is distributed in the hope that it will be useful,\n" "but WITHOUT ANY WARRANTY; without even the implied warranty of\n" "MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n" "GNU General Public License for more details.\n" "\n" "You should have received a copy of the GNU General Public License\n" "along with this program; if not, write to the Free Software\n" "Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA";
+@@ -129,5 +123,5 @@
+ 	else
+ 	{
+-		return TermSettings::GetPaletteColor( nAttrib >> 4 );
++		return TermSettings::GetPaletteColor( (nAttrib >> 4) & 0x0f );
+ 	}
+ }
+@@ -225,10 +219,8 @@
+ 	m_bAlternateCursorKeys = false;
+ 
+-	m_pcMenu = new Menu( Rect( 0, 0, 1, 1 ), "unnamed popup menu", ITEMS_IN_COLUMN );
+-	m_pcMenu->AddItem( "About...", new Message( M_MENU_ABOUT ) );
+-	m_pcMenu->AddItem( "Settings...", new Message( M_MENU_SETTINGS ) );
+-	m_pcMenu->AddItem( new MenuSeparator() );
+-	m_pcMenu->AddItem( "Copy", new Message( M_MENU_COPY ), "CTRL+C" );
+-	m_pcMenu->AddItem( "Paste", new Message( M_MENU_PASTE ), "CTRL+V" );
++	m_cCsrPos = m_cSavedCsrPos = IPoint(0,0);
++	m_cLastCsrPos = IPoint(-1,-1);
++	m_nSavedAttribs = m_nCurAttrib;
++	m_cCharSize = Point(0,0);
+ }
+ 
+@@ -239,4 +231,9 @@
+ TermView::~TermView()
+ {
++	for (int i=0; i<m_nTotLineCnt; ++i) delete m_pBuffer[i];
++	for (int i=0; i<m_cCurCharMapSize.y; ++i) delete m_pPrevBuffer[i];
++	delete[] m_pBuffer;
++	delete[] m_pPrevBuffer;
++	delete[] m_pabModifiedLines;
+ }
+ 
+@@ -251,4 +248,5 @@
+ 		y2 = m_cCurCharMapSize.y - 1;
+ 
++	if (y1 >= y2) return;
+ 
+ 	m_nScrollTop = y1;
+@@ -313,5 +311,5 @@
+ 	m_cCharSize.y = m_sFontHeight.ascender + m_sFontHeight.descender + m_sFontHeight.line_gap + 1;
+ 
+-	g_pcScrollBar->SetSteps( 2, GetBounds().Height(  ) / m_cCharSize.y - 1.0f );
++	FrameSized(Point());
+ 
+ 	MakeFocus( true );
+@@ -337,5 +335,5 @@
+ 			TextLine **pNewBuf = new TextLine *[nNewMaxHeight];
+ 
+-			memcpy( pNewBuf, m_pBuffer, sizeof( m_pBuffer[0] ) * m_nTotLineCnt );
++			if (m_nTotLineCnt) memcpy( pNewBuf, m_pBuffer, sizeof( m_pBuffer[0] ) * m_nTotLineCnt );
+ 
+ 			delete[]m_pBuffer;
+@@ -351,4 +349,5 @@
+ 				m_nTotLineCnt = cNewSize.y;
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ 				if( NULL != g_pcScrollBar )
+ 				{
+@@ -358,4 +357,5 @@
+ 					g_pcScrollBar->SetValue( m_nTotLineCnt - m_nScrollPos - cNewSize.y );
+ 				}
++#endif
+ 			}
+ 
+@@ -391,7 +391,10 @@
+ {
+ 	Rect cBounds = GetBounds();
++	if(m_cCharSize.x < 1 || m_cCharSize.y < 1) return;
+ 
+ 	int nWidth  = std::max( 10,(int)((cBounds.Width() + 1.0f ) / m_cCharSize.x));
+ 	int nHeight = (int)((cBounds.Height() + 1.0f ) / m_cCharSize.y);
++	nWidth = std::min(128,nWidth);
++	nHeight = std::clamp(nHeight,2,64);
+ 	IPoint cNewSize(nWidth,nHeight);
+ 
+@@ -407,17 +410,7 @@
+ 	g_bDontRender = false;
+ 
+-	g_pcScrollBar->SetValue( m_nTotLineCnt - m_nScrollPos - m_cCurCharMapSize.y );
+-
+-	struct winsize sWinSize;
+-
+-	sWinSize.ws_col = m_cCurCharMapSize.x;
+-	sWinSize.ws_row = m_cCurCharMapSize.y;
+-	sWinSize.ws_xpixel = int ( cBounds.Width() ) + 1;
+-	sWinSize.ws_ypixel = int ( cBounds.Height() ) + 1;
+-
+-	ioctl( g_nMasterPTY, TIOCSWINSZ, &sWinSize );
++	caribe_terminal_size(nWidth,nHeight);
+ 	g_bDontRender = false;
+-
+-	RefreshDisplay( true );
++	Invalidate();
+ 
+ 	/* Save new size to settings */
+@@ -428,4 +421,5 @@
+ 
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ /**
+  * Copy selection to clipboard
+@@ -1101,4 +1095,5 @@
+ 	m_bModified = true;
+ }
++#endif
+ 
+ /**
+@@ -1110,5 +1105,6 @@
+ void TermView::Paint( const Rect & cUpdateRect )
+ {
+-	RefreshDisplay( true );
++	if(m_cCharSize.y < 1) return;
++	RefreshDisplay(true, int(cUpdateRect.top/m_cCharSize.y), int(cUpdateRect.bottom/m_cCharSize.y));
+ }
+ 
+@@ -1236,5 +1232,5 @@
+ 				}
+ 				int nStrLen = x - nStartX + 1;
+-				char zBuffer[nStrLen * 3];
++				char zBuffer[nStrLen * 4 + 1];
+ 
+ 				const int32 *pzString = &pcLine->m_pCharMap[nStartX];
+@@ -1249,4 +1245,5 @@
+ 						nUTF8Len += nChLen;
+ 					}
++					zBuffer[nUTF8Len]=0;
+ 					nStrLen = nUTF8Len;
+ 				}
+@@ -1340,5 +1337,5 @@
+  *
+  */
+-void TermView::RefreshDisplay( bool bAll )
++void TermView::RefreshDisplay( bool bAll, int first, int last )
+ {
+ 	int y;
+@@ -1358,5 +1355,5 @@
+ 			SetFgColor( GetAttrBgColor( m_nCurAttrib ) );
+ 
+-			FillRect( Rect( m_cCurCharMapSize.x * m_cCharSize.x, 0, 1000000, 1000000 ) );
++			FillRect( Rect( m_cCurCharMapSize.x * m_cCharSize.x, 0, cBounds.right, cBounds.bottom ) );
+ 		}
+ 
+@@ -1365,5 +1362,5 @@
+ 			SetFgColor( GetAttrBgColor( m_nCurAttrib ) );
+ 
+-			FillRect( Rect( 0, m_cCurCharMapSize.y * m_cCharSize.y, 1000000, 1000000 ) );
++			FillRect( Rect( 0, m_cCurCharMapSize.y * m_cCharSize.y, cBounds.right, cBounds.bottom ) );
+ 		}
+ 
+@@ -1388,16 +1385,15 @@
+ 		if( NULL != pcFont )
+ 		{
+-			for( y = 0; y < m_cCurCharMapSize.y; ++y )
++			for( y = std::max(0,first); y <= last && y < m_cCurCharMapSize.y; ++y )
+ 			{
+ 				if( bAll || m_pabModifiedLines[y] )
+ 				{
+ 					RenderLine( y, ( int )m_sFontHeight.ascender, !bAll );
+-					// Preserve the dirty flag if from Paint() since the rendering might get clipped away
+-					m_pabModifiedLines[y] = bAll;
++					m_pabModifiedLines[y] = false;
+ 				}
+ 			}
+ 			Flush();
+ 		}
+-		m_bModified = bAll;	// Preserve the dirty flag if from pain() since the rendering might get clipped
++		m_bModified = false;
+ 	}
+ }
+@@ -1409,4 +1405,6 @@
+ void TermView::Scroll( int nDeltaY, int y1, int y2 )
+ {
++	if(y1 < 0 || y2 < y1 || y2 >= m_cCurCharMapSize.y) return;
++	nDeltaY = std::clamp(nDeltaY, y1-y2-1, y2-y1+1);
+ 	int y;
+ 
+@@ -1419,5 +1417,5 @@
+ 			if( m_nTotLineCnt + nSteps > m_nMaxLineCount )
+ 			{
+-				if( m_nTotLineCnt < 1500 )
++				if( m_nTotLineCnt < 100 )
+ 				{
+ 					m_nMaxLineCount = m_nTotLineCnt + nSteps + 100;
+@@ -1441,4 +1439,5 @@
+ 					}
+ 
++					m_nTotLineCnt=m_nMaxLineCount;
+ 					for( i = 0; i < nSteps; ++i )
+ 					{
+@@ -1459,4 +1458,5 @@
+ 			}
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ 			if( NULL != g_pcScrollBar )
+ 			{
+@@ -1466,4 +1466,5 @@
+ 				g_pcScrollBar->SetValue( m_nTotLineCnt - m_nScrollPos - m_cCurCharMapSize.y );
+ 			}
++#endif
+ 			int i;
+ 
+@@ -1968,4 +1969,5 @@
+ void TermView::PrintEscStr()
+ {
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	char zStr[514];
+ 
+@@ -1991,4 +1993,5 @@
+ 
+ 	printf( "\"<ESC>%s\"\n", zStr );
++#endif
+ }
+ 
+@@ -1998,5 +2001,5 @@
+ void TermView::ParseBraceEsc()
+ {
+-	int argv[16];
++	int argv[16] = {};
+ 	int argc = 0;
+ 	int nNumStart = 2;
+@@ -2014,4 +2017,5 @@
+ 			if( isdigit( m_zEscString[nNumStart] ) )
+ 			{
++				if(argc == 16 || i - nNumStart > 4) return;
+ 				argv[argc++] = atoi( &m_zEscString[nNumStart] );
+ 				nNumStart = i + 1;
+@@ -2187,5 +2191,5 @@
+ 			break;
+ 		case 'm':	// Set display characteristics
+-			m_nCurAttrib = g_nDefaultAttribs;
++			if(!argc) m_nCurAttrib = g_nDefaultAttribs;
+ 			for( i = 0; i < argc; ++i )
+ 			{
+@@ -2297,5 +2301,5 @@
+ void TermView::ParseParanEsc()
+ {
+-	int argv[16];
++	int argv[16] = {};
+ 	int argc = 0;
+ 	int nNumStart = 2;
+@@ -2310,4 +2314,5 @@
+ 			if( isdigit( m_zEscString[nNumStart] ) )
+ 			{
++				if(argc == 16 || i - nNumStart > 4) return;
+ 				argv[argc++] = atoi( &m_zEscString[nNumStart] );
+ 				nNumStart = i + 1;
+@@ -2349,4 +2354,7 @@
+ void TermView::AddEscCode( char nChar )
+ {
++	if (nChar=='\x1b' || m_nEscStringSize >= int(sizeof(m_zEscString)-1))
++		m_nEscStringSize=0;
++	if(!m_nEscStringSize && nChar!='\x1b') return;
+ 	m_zEscString[m_nEscStringSize] = nChar;
+ 	m_nEscStringSize++;
+@@ -2428,55 +2436,7 @@
+ 			break;
+ 		case ']':
+-			{
+-				static char zWindowTitle[512];
+-				static char zPrevWindowTitle[512];
+-				static int nTitleLen = 0;
+-
+-				if( m_nEscStringSize == 3 )
+-				{
+-					if( nChar != '0' )
+-					{
+-						InvalideEsc();
+-						m_nEscStringSize = 0;
+-					}
+-					break;
+-				}
+-				if( m_nEscStringSize == 4 )
+-				{
+-					if( nChar != ';' )
+-					{
+-						InvalideEsc();
+-						m_nEscStringSize = 0;
+-					}
+-					break;
+-				}
+-				if( nChar != 7 )
+-				{
+-					if( nTitleLen < 512 - 1 )
+-					{
+-						zWindowTitle[nTitleLen++] = nChar;
+-					}
+-					else
+-					{
+-						zWindowTitle[511] = '\0';
+-					}
+-				}
+-				else
+-				{
+-					Window *pcWnd = GetWindow();
+-
+-					zWindowTitle[nTitleLen++] = '\0';
+-
+-					if( pcWnd != NULL && strcmp( zWindowTitle, zPrevWindowTitle ) != 0 )
+-					{
+-						pcWnd->SetTitle( zWindowTitle );
+-						strcpy( zPrevWindowTitle, zWindowTitle );
+-					}
+-					nTitleLen = 0;
+-					PrintEscStr();
+-					m_nEscStringSize = 0;
+-				}
+-				break;
+-			}
++			// Never let shell output change the trusted window name.
++			if(nChar == 7) m_nEscStringSize=0;
++			break;
+ 		case '(':
+ 			if( !( isdigit( nChar ) || nChar == ';' || nChar == '?' ) )
+@@ -2518,5 +2478,6 @@
+ 	{
+ 		DEBUG( 6, "%03d '%c'\n", zBuf[i], ( zBuf[i] < 32 ) ? '.' : zBuf[i] );
+-		int nCharLen = utf8_char_length( zBuf[i] );
++		int nCharLen = utf8_char_length( zBuf[i] );
++		if(nCharLen < 1 || nCharLen > 4 || nCharLen > nSize-i) { PutChar('?'); ++i; continue; }
+ 
+ 		if( m_nEscStringSize > 0 || '\x1b' == zBuf[i] )
+@@ -2530,4 +2491,20 @@
+ 		i += nCharLen;
+ 	}
++	// Give AppServer an exposure ticket only for changed rows. A restored
++	// or newly uncovered view still receives its full visible damage.
++	if(m_bModified && m_cCharSize.y > 0) {
++		if(m_nScrollPos) Invalidate();
++		else {
++			InvalidateLine(m_cLastCsrPos.y);
++			InvalidateLine(m_cCsrPos.y);
++			int first=m_cCurCharMapSize.y, last=-1;
++			for(int y=0; y<m_cCurCharMapSize.y; ++y) if(m_pabModifiedLines[y]) {
++				first=std::min(first,y);
++				last=y;
++			}
++			if(last>=first)
++				Invalidate(Rect(0,first*m_cCharSize.y,GetBounds().right,(last+1)*m_cCharSize.y-1));
++		}
++	}
+ 	return ( 0 );
+ }
+@@ -2563,4 +2540,5 @@
+ 	}
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	if( ( nQualifiers & QUAL_SHIFT ) && pzRawString[0] == VK_INSERT )
+ 	{
+@@ -2568,4 +2546,5 @@
+ 		return;
+ 	}
++#endif
+ 
+ 	nChar = utf8_to_unicode( pzString );
+@@ -2573,4 +2552,12 @@
+ 	if( nQualifiers & QUAL_CTRL )
+ 	{
++		if (pzRawString[0]==VK_PAGE_UP || pzRawString[0]==VK_PAGE_DOWN) {
++			const int step=m_cCurCharMapSize.y-1;
++			ScrollBack(m_nTotLineCnt-m_cCurCharMapSize.y-m_nScrollPos + (pzRawString[0]==VK_PAGE_UP ? -step : step));
++			RefreshDisplay(true);
++			return;
++		}
++		caribe_terminal_key(pzString,1);
++#ifndef CARIBE_SYLLABLE_READONLY
+ 		bool bExpandSel = false;
+ 
+@@ -2770,4 +2757,5 @@
+ 			break;
+ 		}
++#endif
+ 	}
+ 	else
+@@ -2776,5 +2764,5 @@
+ 		{
+ 			m_nScrollPos = 0;
+-			g_pcScrollBar->SetValue( m_nTotLineCnt - m_nScrollPos - m_cCurCharMapSize.y );
++			RefreshDisplay(true);
+ 			memset( m_pabModifiedLines, true, sizeof( m_pabModifiedLines[0] ) * m_cCurCharMapSize.y );
+ 			m_bModified = true;
+@@ -2788,9 +2776,9 @@
+ 			if( m_bAlternateCursorKeys )
+ 			{
+-				write( g_nMasterPTY, "\x1bOA", 3 );
++				caribe_terminal_key( "\x1bOA", 3 );
+ 			}
+ 			else
+ 			{
+-				write( g_nMasterPTY, "\x1b[A", 3 );
++				caribe_terminal_key( "\x1b[A", 3 );
+ 			}
+ 			break;
+@@ -2798,9 +2786,9 @@
+ 			if( m_bAlternateCursorKeys )
+ 			{
+-				write( g_nMasterPTY, "\x1bOB", 3 );
++				caribe_terminal_key( "\x1bOB", 3 );
+ 			}
+ 			else
+ 			{
+-				write( g_nMasterPTY, "\x1b[B", 3 );
++				caribe_terminal_key( "\x1b[B", 3 );
+ 			}
+ 			break;
+@@ -2808,9 +2796,9 @@
+ 			if( m_bAlternateCursorKeys )
+ 			{
+-				write( g_nMasterPTY, "\x1bOC", 3 );
++				caribe_terminal_key( "\x1bOC", 3 );
+ 			}
+ 			else
+ 			{
+-				write( g_nMasterPTY, "\x1b[C", 3 );
++				caribe_terminal_key( "\x1b[C", 3 );
+ 			}
+ 			break;
+@@ -2818,31 +2806,34 @@
+ 			if( m_bAlternateCursorKeys )
+ 			{
+-				write( g_nMasterPTY, "\x1bOD", 3 );
++				caribe_terminal_key( "\x1bOD", 3 );
+ 			}
+ 			else
+ 			{
+-				write( g_nMasterPTY, "\x1b[D", 3 );
++				caribe_terminal_key( "\x1b[D", 3 );
+ 			}
+ 			break;
++		case VK_HOME:
++			caribe_terminal_key("\x01",1);
++			break;
+ 		case VK_END:
+-			write( g_nMasterPTY, "\x05", 1 );
++			caribe_terminal_key( "\x05", 1 );
+ 			break;
+ 		case VK_PAGE_UP:
+-			write( g_nMasterPTY, "\x1b[5~", 4 );
++			caribe_terminal_key( "\x1b[5~", 4 );
+ 			break;
+ 		case VK_PAGE_DOWN:
+-			write( g_nMasterPTY, "\x1b[6~", 4 );
++			caribe_terminal_key( "\x1b[6~", 4 );
+ 			break;
+ 		case VK_DELETE:
+-			write( g_nMasterPTY, "\x1b[3~", 4 );
++			caribe_terminal_key( "\x1b[3~", 4 );
+ 			break;
+ 		case VK_BACKSPACE:
+-			write( g_nMasterPTY, "\x08", 1 );
++			caribe_terminal_key( "\x08", 1 );
+ 			break;
+ 		case VK_ENTER:
+-			write( g_nMasterPTY, "\r", 1 );
++			caribe_terminal_key( "\r", 1 );
+ 			break;
+ 		case VK_INSERT:
+-			write( g_nMasterPTY, "\x1b[2~", 4 );
++			caribe_terminal_key( "\x1b[2~", 4 );
+ 			break;
+ 		case VK_FUNCTION_KEY:
+@@ -2864,38 +2855,38 @@
+ 				{
+ 				case 2:	// F1
+-					write( g_nMasterPTY, "\x1b[11~", 5 );
++					caribe_terminal_key( "\x1b[11~", 5 );
+ 					break;
+ 				case 3:	// F2
+-					write( g_nMasterPTY, "\x1b[12~", 5 );
++					caribe_terminal_key( "\x1b[12~", 5 );
+ 					break;
+ 				case 4:	// F3
+-					write( g_nMasterPTY, "\x1b[13~", 5 );
++					caribe_terminal_key( "\x1b[13~", 5 );
+ 					break;
+ 				case 5:	// F4
+-					write( g_nMasterPTY, "\x1b[14~", 5 );
++					caribe_terminal_key( "\x1b[14~", 5 );
+ 					break;
+ 				case 6:	// F5
+-					write( g_nMasterPTY, "\x1b[15~", 5 );
++					caribe_terminal_key( "\x1b[15~", 5 );
+ 					break;
+ 				case 7:	// F6
+-					write( g_nMasterPTY, "\x1b[17~", 5 );
++					caribe_terminal_key( "\x1b[17~", 5 );
+ 					break;
+ 				case 8:	// F7
+-					write( g_nMasterPTY, "\x1b[18~", 5 );
++					caribe_terminal_key( "\x1b[18~", 5 );
+ 					break;
+ 				case 9:	// F8
+-					write( g_nMasterPTY, "\x1b[19~", 5 );
++					caribe_terminal_key( "\x1b[19~", 5 );
+ 					break;
+ 				case 10:	// F9
+-					write( g_nMasterPTY, "\x1b[20~", 5 );
++					caribe_terminal_key( "\x1b[20~", 5 );
+ 					break;
+ 				case 11:	// F10
+-					write( g_nMasterPTY, "\x1b[21~", 5 );
++					caribe_terminal_key( "\x1b[21~", 5 );
+ 					break;
+ 				case 12:	// F11
+-					write( g_nMasterPTY, "\x1b[23~", 5 );
++					caribe_terminal_key( "\x1b[23~", 5 );
+ 					break;
+ 				case 13:	// F12
+-					write( g_nMasterPTY, "\x1b[24~", 5 );
++					caribe_terminal_key( "\x1b[24~", 5 );
+ 					break;
+ 
+@@ -2905,5 +2896,5 @@
+ 			}
+ 		default:
+-			write( g_nMasterPTY, pzString, utf8_char_length( pzString[0] ) );
++			caribe_terminal_key( pzString, utf8_char_length( pzString[0] ) );
+ 			break;
+ 		}

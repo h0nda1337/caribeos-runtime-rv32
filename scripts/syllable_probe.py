@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 h0nda1337
+# SPDX-License-Identifier: BSD-2-Clause
+"""Shared firmware, integrity and execution checks for headless Syllable prerequisites."""
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+from syllable_apps import WS, sha
+from syllable_session import BUILD, ROOT, private_disk
+
+KERNEL=WS/"xnu-2050.48.11/BUILD/obj/RELEASE_RISCV32/osfmk/RELEASE/xnu-caribeos-rv32-self-image.elf"
+SECURE=WS/"securesbi/build/platform/generic/firmware/fw_dynamic.bin"
+
+
+def boot_banner(serial,name,smp,bios):
+    banner=re.search(rb"^OpenSBI v[^\r\n]+",serial,re.M)
+    if (not banner or (b"securesbi" in banner[0].lower())!=(bios!="default") or
+            (smp==2 and b"dual-processor kernel scheduler and RV32A locks PASS" not in serial)
+            or b"HFS+ native boot via virtio-blk" not in serial or b"MMU Sv32" not in serial):
+        raise RuntimeError("unexpected boot profile: "+name)
+    return banner[0].decode()
+
+
+def resource_snapshot(uart,wait,serial,pooled=True):
+    start=len(serial)
+    uart.sendall(b'read -r sample </proc/caribe/resources; echo XNU_USAGE "$sample"\n')
+    match=wait(rb"^XNU_USAGE (version=[^\r\n]+)\r?\n",start)
+    wait(rb"bash-5\.3\$ ",match.end())
+    values={k:int(v) for k,v in re.findall(r"(\w+)=(\d+)",match[1].decode())}
+    return check_resources(values,pooled)
+
+
+def check_resources(values,pooled=True):
+    if (values["version"]!=1 or values["process_live"]!=2 or values["zombies"]!=0 or
+            values["exec_arenas"]!=2 or values["user_pages"]!=values["backing_alloc"]-values["backing_free"] or
+            values["pipes"] or values["signal_frames"] or values["signal_failures"]):
+        raise RuntimeError("unreaped process or private backing")
+    keys=["user_pages","exec_arenas","zombies","process_live"]
+    if pooled:
+        if values["image_loans"] or values["image_frames"]+values["image_free"]!=3968:
+            raise RuntimeError("ELF pool ownership mismatch")
+        keys+=["image_frames","image_free","image_loans","image_loans_peak"]
+    elif "image_frames" in values:
+        raise RuntimeError("pool active without boot argument")
+    return {k:values[k] for k in keys}
+
+
+def run(profile,boot):
+    INITRD=BUILD/f"initrd-{profile}.img"
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--matrix",action="store_true")
+    parser.add_argument("--repeat",type=int,default=1)
+    args=parser.parse_args()
+    if not 1<=args.repeat<=32: parser.error("repeat must be in 1..32")
+    out=BUILD/("syllable-"+profile+("-gates" if args.matrix else "-dev"))
+    out.mkdir(exist_ok=True)
+    result=out/"verification.json"
+    result.write_text('{"result":"RUNNING"}\n')
+    try:
+        subprocess.run(["make",INITRD.relative_to(ROOT).as_posix(),"PYTHON="+Path(sys.executable).as_posix()],cwd=ROOT,check=True)
+        with private_disk(KERNEL,INITRD) as disk:
+            images=dict(kernel=KERNEL,boot=BUILD/"caribe_rv32.elf",initrd=INITRD,disk=disk)
+            if args.matrix: images["secureFirmware"]=SECURE
+            hashes={k:sha(v) for k,v in images.items()}
+            cases=[(2,"default",False),(1,"default",True)]
+            if args.matrix: cases.extend([(2,"default",True),(2,str(SECURE),True)])
+            runs=[boot(disk,out,*case,args.repeat) for case in cases]
+            if any(sha(v)!=hashes[k] for k,v in images.items()): raise RuntimeError("boot inputs changed")
+        result.write_text(json.dumps(dict(result="PASS",runs=runs,rounds=args.repeat,**hashes),indent=2)+"\n")
+    except Exception as exc:
+        result.write_text(json.dumps({"result":"FAIL","errorType":type(exc).__name__})+"\n")
+        raise

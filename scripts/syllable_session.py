@@ -26,7 +26,7 @@ def private_disk(kernel,initrd):
 
 
 @contextmanager
-def guest(disk,smp,bios,dest,display,visible=False,*,summarize=True,native_heap=True,native_pty=False):
+def guest(disk,smp,bios,dest,display,visible=False,*,summarize=True,native_heap=True,native_pty=False,exec_pool=False):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1",0))
         listener.listen()
@@ -34,6 +34,7 @@ def guest(disk,smp,bios,dest,display,visible=False,*,summarize=True,native_heap=
         flags=(["smp-start","smp-gate-f"] if smp==2 else [])+["native-threads","native-futex"]
         if native_heap: flags.append("native-heap")
         if native_pty: flags.append("native-pty")
+        if exec_pool: flags.append("native-exec-pool")
         flags.append("process-gate-11")
         if display: flags.append("native-surfaces")
         if summarize: flags.append("cbx-blk-summary")

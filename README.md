@@ -32,6 +32,12 @@ to check two overlapping clients, dragging, input and teardown on all three
 boot profiles. The [minimal Desktop profile](docs/SYLLABLE_DESKTOP.md)
 remains available. Neither profile depends on X11 or Wayland.
 
+For [interactive GNU Bash in the Syllable Terminal](docs/SYLLABLE_TERMINAL.md),
+run `.\testproject.ps1 -Mode terminal -Smp 2` with the matching development
+kernel. Type into the QEMU window. Use `exit` to close the shell, the Dock
+menu to reopen it and Quit to end the desktop. `-Mode terminal-check`
+rebuilds the graphical providers and exercises the desktop on three boots.
+
 Run `.\testproject.ps1 -Mode pty-check` for the [XNU pseudoterminal gates](docs/SYLLABLE_PTY.md).
 These launch an independent interactive GNU Bash in a separate controlling
 session without taking over the serial shell.

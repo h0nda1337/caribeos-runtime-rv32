@@ -1,0 +1,59 @@
+# Interactive Syllable Terminal on XNU RV32
+
+Build the self-image kernel on `develop/syllable-native-v0.2` (XNU
+`ae49939` or newer). Use the matching runtime and the pinned source and
+toolchain prerequisites of the [Dock](SYLLABLE_DOCK.md). Run these from
+the runtime directory. The first command rebuilds the graphical providers;
+the second reuses those local builds and opens a QEMU display.
+
+~~~powershell
+.\testproject.ps1 -Mode terminal-check
+.\testproject.ps1 -Mode terminal -Smp 2
+~~~
+
+A private HFS+ copy boots through the firmware and CaribeBootX ELF. The
+session manager selects Syllable from the read-only initrd. Type in the
+focused Terminal. Try `echo $BASH_VERSION`, `pwd`, `cd /usr/lib`, `echo *`
+or `caribectl`. Up recalls the last command; Ctrl+C cancels a line. The
+leftmost titlebar button closes the terminal. The first button on the
+right minimizes it; click its task icon to restore. Use the top-left
+Syllable menu to reopen Terminal, start FileBrowser or About, or Quit the
+desktop. The shell runs inside the guest, not in the host console.
+
+## Data path
+
+* The session supervisor launches a separate RV32 Terminal. Its controller
+  opens and unlocks the [native XNU PTY](SYLLABLE_PTY.md) and forks before
+  creating GUI workers. The child creates a session and foreground process
+  group, acquires the slave and execs real GNU Bash with standard descriptors
+  attached to the slave. The UART shell is separate.
+* Syllable's original aterm TermView and TermSettings are built from the
+  pinned upstream tree. A CaribeOS Application/Window bridge replaces the
+  host-specific program launcher and preferences. The Window worker processes
+  AppServer key events and paints the glyph grid. A bounded queue and a
+  nonblocking Application timer carry input and output through the master.
+  Only the controller uses Linux descriptors. No X11 or Wayland is involved.
+* `native-exec-pool` enables a fixed-budget image frame pool and up to 12
+  active image slots. Run `.\testproject.ps1 -Mode pool-check` for the
+  [pressure and rollback tests](evidence/syllable-dock-20261226/pool-verification.json).
+  The ordinary image layout remains selectable without the option.
+
+## Verification
+
+The [matrix](evidence/syllable-dock-20261226/terminal-verification.json)
+covers OpenSBI UP, OpenSBI SMP2 and SecureSBI SMP2. Each boot uses QMP
+virtio input and compares [19 full RGB scanouts](evidence/syllable-dock-20261226/terminal-scanouts.json),
+including editing, history, ANSI attributes, minimize/restore, and concurrent
+FileBrowser, About and Terminal. Three different Bash children must exit
+normally, hang up on a window close and hang up on logout, respectively.
+The runner checks owner PIDs, CPU affinity, the external command, Dock task
+transitions, menu joins, lost messages, resource return and final PID 1
+reaping. See `build/syllable-terminal-gates/<case>/` for local logs and PNGs.
+A local one-boot check is `python scripts/test-syllable-desktop.py --terminal --smp 2`.
+
+This is one PTY pair, a US keymap, an initial 64x20 grid and a bounded
+scrollback, not a full modern terminal emulator or a general devpts mount.
+No persistent preferences, full clipboard integration, writable home or
+complete Unix tool suite are implied. Source patches keep their upstream
+terms; see [third-party licensing](../THIRD_PARTY.md). No upstream binary
+distribution is part of the source checkout.

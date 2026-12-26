@@ -142,21 +142,25 @@ bool window_request(SrvWindow &win,uint32 code,const void *wire,size_t size,cons
     return true;
 }
 struct RenderTrace {
+    int owner,port,expected,top,reply,claimed,count;
+    size_t bytes;
     uint32 index=0,code=0,token=0,size=0;
     bool accepted=false;
     ~RenderTrace() {
-        if(!accepted) fprintf(stderr,"[AppServer] rejected render i=%u cmd=%u layer=%u size=%u\n",
-                             index,code,token,size);
+        if(!accepted) fprintf(stderr,"[AppServer] rejected render i=%u cmd=%u layer=%u size=%u "
+                             "owner=%d port=%d root=%d/%d reply=%d/%d count=%d bytes=%zu\n",
+                             index,code,token,size,owner,port,top,expected,claimed,reply,count,bytes);
     }
 };
 #endif
 bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePeer &peer) {
-#ifdef CARIBE_SYLLABLE_APPS
-    RenderTrace trace;
-#endif
     constexpr size_t header = sizeof(WR_Render_s)-RENDER_BUFFER_SIZE;
     static_assert(header == 12);
     Layer *view = win.GetClientView();
+#ifdef CARIBE_SYLLABLE_APPS
+    RenderTrace trace{peer.pid,win.GetMsgPort(),int(view->GetHandle()),size>=header?int(packet.m_hTopView):-1,
+                      peer.reply,size>=header?int(packet.hReply):-1,size>=header?int(packet.nCount):-1,size};
+#endif
     if (size < header || packet.m_hTopView != view->GetHandle() ||
         (peer.reply ? packet.hReply != peer.reply : packet.hReply != -1) ||
         packet.nCount < 0 || uint32(packet.nCount) > RENDER_BUFFER_SIZE/sizeof(GRndHeader_s)) return false;

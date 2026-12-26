@@ -29,7 +29,9 @@ def lifecycle(dock=False,apps=("FileBrowser","About"),stacked=False):
                       "[session] baseline "+sample,
                       "[session] sampled-high ports=20/32 messages=4/64 sync=78/112 objects=20 views=40",
                       "[session] final "+sample])
-        lines.extend(["[menu] opened by application controller","[menu] window worker joined PASS"]*3)
+        for action in ("43534f50","43534142","43534c47"):
+            lines.extend(["[menu] opened by application controller","[menu] window worker joined PASS",
+                          f"[Dock] dispatched action={action} after menu join"])
     else:
         programs.extend([("Desktop",6,1),("FileBrowser",7,1)])
     for image,pid,gen in programs:

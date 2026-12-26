@@ -46,3 +46,74 @@
 +	std::unique_ptr<WndBorder> border(new WndBorder(this, NULL, "wnd_border", (nFlags & WND_BACKMOST)!=0));
  	m_pcWndBorder = border.get();
  	std::unique_ptr<WindowDecorator> decorator(AppServer::GetInstance()->CreateWindowDecorator(m_pcWndBorder,nFlags));
+@@ -1242,8 +1242,19 @@
+ }
+ 
++// Single-level system popups own the entire click, including dismissal.
++static unsigned s_nPopupButtons;
+ void SrvWindow::HandleMouseDown( const Point & cMousePos, int nButton, Message * pcEvent )
+ {
+ 	SrvWindow *pcActiveWindow = NULL;
+ 	SrvWindow *pcMouseWnd = NULL;
++
++	const unsigned button = nButton >= 1 && nButton <= 3 ? 1U << nButton : 0;
++	s_nPopupButtons &= ~button;
++	pcActiveWindow = get_active_window(false);
++	if (pcActiveWindow && (pcActiveWindow->GetFlags() & WND_SYSTEM)) {
++		s_nPopupButtons |= button;
++		pcActiveWindow->MouseDown(pcEvent);
++		return;
++	}
+ 
+ 
+@@ -1312,4 +1323,11 @@
+ 
+ 	SrvWindow *pcActiveWindow = get_active_window( false );
++	const unsigned button = nButton >= 1 && nButton <= 3 ? 1U << nButton : 0;
++	if (s_nPopupButtons & button) {
++		s_nPopupButtons &= ~button;
++		if (pcActiveWindow && (pcActiveWindow->GetFlags() & WND_SYSTEM))
++			pcActiveWindow->MouseUp(pcEvent,false);
++		return;
++	}
+ 	SrvWindow *pcActiveAppWindow = get_active_window( true );	
+ 	SrvWindow *pcMouseWnd = NULL;
+--- a/fontnode.cpp
++++ b/fontnode.cpp
+@@ -155,7 +155,8 @@
+ 			if( pcInstance != NULL )
+ 			{
+-				m_pcInstance->Release();
+-				m_pcInstance = pcInstance;
+-				m_pcInstance->AddRef();
++				// The cache key ignores FPF_MONOSPACED. The result can be this instance.
++				pcInstance->AddRef();
++				m_pcInstance->Release();
++				m_pcInstance = pcInstance;
+ 			}
+ 			else
+--- a/input.cpp
++++ b/input.cpp
+@@ -224,8 +224,12 @@
+ 			s_cEventQueue.Lock();
+ 			pcEvent = s_cEventQueue.NextMessage();
++			// Collapse adjacent X/Y updates, never a move before a button or key.
++			Message *next = s_cEventQueue.FindMessage(0);
++			bool adjacent = next && next->GetCode()==M_MOUSE_MOVED;
+ 			s_cEventQueue.Unlock();
+ 			if( pcEvent != NULL && pcEvent->GetCode() == M_MOUSE_MOVED )
+ 			{
+-				if( !atomic_dec_and_test( &s_nMouseMoveEventCount ) )
++				(void)atomic_dec_and_test(&s_nMouseMoveEventCount);
++				if (adjacent)
+ 				{
+ 					delete pcEvent;
+@@ -234,5 +238,7 @@
+ 				}
+ 				g_cLayerGate.Close();
+-				g_pcDispDrv->SetMousePos( static_cast < IPoint > ( s_cMousePos ) );
++				Point at;
++				if (pcEvent->FindPoint("_scr_pos", &at)==0)
++					g_pcDispDrv->SetMousePos(static_cast<IPoint>(at));
+ 				g_cLayerGate.Open();
+ 			} 

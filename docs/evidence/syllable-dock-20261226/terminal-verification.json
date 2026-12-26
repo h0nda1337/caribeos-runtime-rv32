@@ -1,0 +1,868 @@
+{
+  "result": "PASS",
+  "runs": [
+    {
+      "case": "opensbi-smp1",
+      "pids": {
+        "SyllableSession": 3,
+        "AppServer": 4,
+        "Dock": 5,
+        "Desktop": 6,
+        "Terminal": 7,
+        "Terminal:9": 9,
+        "Terminal:11": 11,
+        "FileBrowser": 13,
+        "About": 14
+      },
+      "firmware": "OpenSBI v1.7",
+      "smp": 1,
+      "menus": 5,
+      "sampledHigh": {
+        "ports": 30,
+        "messages": 9,
+        "sync": 110,
+        "objects": 26,
+        "views": 52
+      },
+      "taskTargets": [
+        83,
+        1042,
+        1298,
+        279,
+        284
+      ],
+      "serialSha256": "c9caebc56f0fafe9e4113a9647dbb88083fe0e44f482ec4bbfeb16585b06e1b7",
+      "frames": {
+        "initial": {
+          "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
+          "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
+        },
+        "editing": {
+          "png": "f0c398ece3092e7d3bc0d6d56f6dc4e4efa1fb66f3186db8787683daedef40b3",
+          "rgb": "a8f633af7b5b78c88d3e25db5810b596c31d09f396679201cd7e6033f6a80d07"
+        },
+        "cancel": {
+          "png": "f3be15ad8ab70ff695f9303858ea6f5ffcf2507ead1c87ff1ac025cf73a75e32",
+          "rgb": "78424e14f72800dab4732604e2dad5632256ecf8862fd9c065067048d65d024b"
+        },
+        "shell": {
+          "png": "dfb4799f7cd6037e6e80d67d8d2ebd4b7f298c845e07f5dcc77dd6aa144148f9",
+          "rgb": "7e041bf462fec264d376522dc6e77868278891ffb3e6e839459a3f21b7edfda8"
+        },
+        "minimized": {
+          "png": "e657bfca06de542752d0294ef7825e0439bf3aa64a7f4aa0604a3283b32c672c",
+          "rgb": "7a34e4476d414de03e78e419b0783fd6961ae2ec2a1235cdd334a46451a622aa"
+        },
+        "restored": {
+          "png": "dfb4799f7cd6037e6e80d67d8d2ebd4b7f298c845e07f5dcc77dd6aa144148f9",
+          "rgb": "7e041bf462fec264d376522dc6e77868278891ffb3e6e839459a3f21b7edfda8"
+        },
+        "empty": {
+          "png": "79bbf9f11c9726c60ef9f651f71b032e883e7a492ab26f5dce7af300aa53433e",
+          "rgb": "2652caef1362648901f818602146cfe5a7b0f7b70e1f9443f7946198a2322803"
+        },
+        "menu": {
+          "png": "5b4ec14cf2332b50b2b8999f15d90ea9351f41f751f6d97135d8182105347811",
+          "rgb": "f9b274091c72869af85ef8b1fdd20dba2ff371cfce7d5e4a4e5792d99ab414f8"
+        },
+        "start2": {
+          "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
+          "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
+        },
+        "home": {
+          "png": "fe5b05746a076669de84adc52c4ac8cf6b745b32489faf356eec2ce177c2469b",
+          "rgb": "81a566b617bc6a997b628333584a5f0e740a1256000e4798125cbe013f414679"
+        },
+        "ansi": {
+          "png": "dcdc254f296b0a4903b818c833894d93eb442cacb613eeeda81cb5c57974d6aa",
+          "rgb": "98d507db081c9b3979e147be4d4755edd9307330ea17e25acb7f02f5030816a6"
+        },
+        "empty2": {
+          "png": "79bbf9f11c9726c60ef9f651f71b032e883e7a492ab26f5dce7af300aa53433e",
+          "rgb": "2652caef1362648901f818602146cfe5a7b0f7b70e1f9443f7946198a2322803"
+        },
+        "menu2": {
+          "png": "5b4ec14cf2332b50b2b8999f15d90ea9351f41f751f6d97135d8182105347811",
+          "rgb": "f9b274091c72869af85ef8b1fdd20dba2ff371cfce7d5e4a4e5792d99ab414f8"
+        },
+        "start3": {
+          "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
+          "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
+        },
+        "mix0": {
+          "png": "57965188fc09817fd1482f32c682a2ab91c7bbe24da4de3bf377d8f52dceadb7",
+          "rgb": "83e7f562954770ca2690664c78fc4fe74d376d972ea0b7190e6945b07344dd09"
+        },
+        "mix1": {
+          "png": "e191f7264de1ed5757856b7412dcb5c133756c3fc84bfee0b4e05326820746cd",
+          "rgb": "834c976229aab507ded8fe05340b1989ab2f30a8299cce4291acf1858102c32e"
+        },
+        "mixed": {
+          "png": "2f94cae084d9a27348cedb5a5af103f988bb9bb0862fc854bc2526b7c20e39e7",
+          "rgb": "b9807f1fc0f1c0366fb9a0e0ecc46c1cb43d808262d85dfe685c30ad7ca43a5d"
+        },
+        "quit": {
+          "png": "e77a003c83b714b6af83d511308089c2fba1368b59b3e45f2b98592c3fffa36a",
+          "rgb": "64d8973d92418cd87c4f98d945028080fdd85442450f3118808fe387a32d342e"
+        },
+        "closed": {
+          "png": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+          "rgb": "d9e543dbcfbc6b4cc6ae17e531b902d78409508054f73935c4f552fa86370073"
+        }
+      },
+      "shells": [
+        {
+          "pid": 8,
+          "owner": 7,
+          "worker": 1073741862,
+          "keys": 91,
+          "paints": 92,
+          "exit": 0,
+          "signal": 0,
+          "decoration": false
+        },
+        {
+          "pid": 10,
+          "owner": 9,
+          "worker": 1073741894,
+          "keys": 55,
+          "paints": 57,
+          "exit": -1,
+          "signal": 1,
+          "decoration": true
+        },
+        {
+          "pid": 12,
+          "owner": 11,
+          "worker": 1073741926,
+          "keys": 10,
+          "paints": 17,
+          "exit": -1,
+          "signal": 1,
+          "decoration": false
+        }
+      ],
+      "baseline": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2,
+        "image_frames": 256,
+        "image_free": 3712,
+        "image_loans": 0,
+        "image_loans_peak": 0
+      },
+      "final": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2,
+        "image_frames": 256,
+        "image_free": 3712,
+        "image_loans": 0,
+        "image_loans_peak": 462
+      }
+    },
+    {
+      "case": "opensbi-smp2",
+      "pids": {
+        "SyllableSession": 3,
+        "AppServer": 4,
+        "Dock": 5,
+        "Desktop": 6,
+        "Terminal": 7,
+        "Terminal:9": 9,
+        "Terminal:11": 11,
+        "FileBrowser": 13,
+        "About": 14
+      },
+      "firmware": "OpenSBI v1.7",
+      "smp": 2,
+      "menus": 5,
+      "sampledHigh": {
+        "ports": 30,
+        "messages": 11,
+        "sync": 110,
+        "objects": 26,
+        "views": 52
+      },
+      "taskTargets": [
+        83,
+        1042,
+        1298,
+        279,
+        284
+      ],
+      "serialSha256": "f9b21d0834005ff7f2eb52da524f33553f8ba57f0e0aaafda5726018154a1e1e",
+      "frames": {
+        "initial": {
+          "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
+          "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
+        },
+        "editing": {
+          "png": "f0c398ece3092e7d3bc0d6d56f6dc4e4efa1fb66f3186db8787683daedef40b3",
+          "rgb": "a8f633af7b5b78c88d3e25db5810b596c31d09f396679201cd7e6033f6a80d07"
+        },
+        "cancel": {
+          "png": "f3be15ad8ab70ff695f9303858ea6f5ffcf2507ead1c87ff1ac025cf73a75e32",
+          "rgb": "78424e14f72800dab4732604e2dad5632256ecf8862fd9c065067048d65d024b"
+        },
+        "shell": {
+          "png": "dfb4799f7cd6037e6e80d67d8d2ebd4b7f298c845e07f5dcc77dd6aa144148f9",
+          "rgb": "7e041bf462fec264d376522dc6e77868278891ffb3e6e839459a3f21b7edfda8"
+        },
+        "minimized": {
+          "png": "e657bfca06de542752d0294ef7825e0439bf3aa64a7f4aa0604a3283b32c672c",
+          "rgb": "7a34e4476d414de03e78e419b0783fd6961ae2ec2a1235cdd334a46451a622aa"
+        },
+        "restored": {
+          "png": "dfb4799f7cd6037e6e80d67d8d2ebd4b7f298c845e07f5dcc77dd6aa144148f9",
+          "rgb": "7e041bf462fec264d376522dc6e77868278891ffb3e6e839459a3f21b7edfda8"
+        },
+        "empty": {
+          "png": "79bbf9f11c9726c60ef9f651f71b032e883e7a492ab26f5dce7af300aa53433e",
+          "rgb": "2652caef1362648901f818602146cfe5a7b0f7b70e1f9443f7946198a2322803"
+        },
+        "menu": {
+          "png": "5b4ec14cf2332b50b2b8999f15d90ea9351f41f751f6d97135d8182105347811",
+          "rgb": "f9b274091c72869af85ef8b1fdd20dba2ff371cfce7d5e4a4e5792d99ab414f8"
+        },
+        "start2": {
+          "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
+          "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
+        },
+        "home": {
+          "png": "fe5b05746a076669de84adc52c4ac8cf6b745b32489faf356eec2ce177c2469b",
+          "rgb": "81a566b617bc6a997b628333584a5f0e740a1256000e4798125cbe013f414679"
+        },
+        "ansi": {
+          "png": "dcdc254f296b0a4903b818c833894d93eb442cacb613eeeda81cb5c57974d6aa",
+          "rgb": "98d507db081c9b3979e147be4d4755edd9307330ea17e25acb7f02f5030816a6"
+        },
+        "empty2": {
+          "png": "79bbf9f11c9726c60ef9f651f71b032e883e7a492ab26f5dce7af300aa53433e",
+          "rgb": "2652caef1362648901f818602146cfe5a7b0f7b70e1f9443f7946198a2322803"
+        },
+        "menu2": {
+          "png": "5b4ec14cf2332b50b2b8999f15d90ea9351f41f751f6d97135d8182105347811",
+          "rgb": "f9b274091c72869af85ef8b1fdd20dba2ff371cfce7d5e4a4e5792d99ab414f8"
+        },
+        "start3": {
+          "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
+          "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
+        },
+        "mix0": {
+          "png": "57965188fc09817fd1482f32c682a2ab91c7bbe24da4de3bf377d8f52dceadb7",
+          "rgb": "83e7f562954770ca2690664c78fc4fe74d376d972ea0b7190e6945b07344dd09"
+        },
+        "mix1": {
+          "png": "e191f7264de1ed5757856b7412dcb5c133756c3fc84bfee0b4e05326820746cd",
+          "rgb": "834c976229aab507ded8fe05340b1989ab2f30a8299cce4291acf1858102c32e"
+        },
+        "mixed": {
+          "png": "2f94cae084d9a27348cedb5a5af103f988bb9bb0862fc854bc2526b7c20e39e7",
+          "rgb": "b9807f1fc0f1c0366fb9a0e0ecc46c1cb43d808262d85dfe685c30ad7ca43a5d"
+        },
+        "quit": {
+          "png": "e77a003c83b714b6af83d511308089c2fba1368b59b3e45f2b98592c3fffa36a",
+          "rgb": "64d8973d92418cd87c4f98d945028080fdd85442450f3118808fe387a32d342e"
+        },
+        "closed": {
+          "png": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+          "rgb": "d9e543dbcfbc6b4cc6ae17e531b902d78409508054f73935c4f552fa86370073"
+        }
+      },
+      "shells": [
+        {
+          "pid": 8,
+          "owner": 7,
+          "worker": 1073741862,
+          "keys": 91,
+          "paints": 75,
+          "exit": 0,
+          "signal": 0,
+          "decoration": false
+        },
+        {
+          "pid": 10,
+          "owner": 9,
+          "worker": 1073741894,
+          "keys": 55,
+          "paints": 57,
+          "exit": -1,
+          "signal": 1,
+          "decoration": true
+        },
+        {
+          "pid": 12,
+          "owner": 11,
+          "worker": 1073741926,
+          "keys": 10,
+          "paints": 16,
+          "exit": -1,
+          "signal": 1,
+          "decoration": false
+        }
+      ],
+      "baseline": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2,
+        "image_frames": 256,
+        "image_free": 3712,
+        "image_loans": 0,
+        "image_loans_peak": 0
+      },
+      "final": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2,
+        "image_frames": 256,
+        "image_free": 3712,
+        "image_loans": 0,
+        "image_loans_peak": 462
+      }
+    },
+    {
+      "case": "securesbi-smp2",
+      "pids": {
+        "SyllableSession": 3,
+        "AppServer": 4,
+        "Dock": 5,
+        "Desktop": 6,
+        "Terminal": 7,
+        "Terminal:9": 9,
+        "Terminal:11": 11,
+        "FileBrowser": 13,
+        "About": 14
+      },
+      "firmware": "OpenSBI v1.9-securesbi-v0.1.0-dev",
+      "smp": 2,
+      "menus": 5,
+      "sampledHigh": {
+        "ports": 30,
+        "messages": 11,
+        "sync": 110,
+        "objects": 26,
+        "views": 52
+      },
+      "taskTargets": [
+        83,
+        1042,
+        1298,
+        279,
+        284
+      ],
+      "serialSha256": "afdffcfa72694e7526917bfed00427f61c5136a639ea930a0eac86c194cb1c32",
+      "frames": {
+        "initial": {
+          "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
+          "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
+        },
+        "editing": {
+          "png": "f0c398ece3092e7d3bc0d6d56f6dc4e4efa1fb66f3186db8787683daedef40b3",
+          "rgb": "a8f633af7b5b78c88d3e25db5810b596c31d09f396679201cd7e6033f6a80d07"
+        },
+        "cancel": {
+          "png": "f3be15ad8ab70ff695f9303858ea6f5ffcf2507ead1c87ff1ac025cf73a75e32",
+          "rgb": "78424e14f72800dab4732604e2dad5632256ecf8862fd9c065067048d65d024b"
+        },
+        "shell": {
+          "png": "dfb4799f7cd6037e6e80d67d8d2ebd4b7f298c845e07f5dcc77dd6aa144148f9",
+          "rgb": "7e041bf462fec264d376522dc6e77868278891ffb3e6e839459a3f21b7edfda8"
+        },
+        "minimized": {
+          "png": "e657bfca06de542752d0294ef7825e0439bf3aa64a7f4aa0604a3283b32c672c",
+          "rgb": "7a34e4476d414de03e78e419b0783fd6961ae2ec2a1235cdd334a46451a622aa"
+        },
+        "restored": {
+          "png": "dfb4799f7cd6037e6e80d67d8d2ebd4b7f298c845e07f5dcc77dd6aa144148f9",
+          "rgb": "7e041bf462fec264d376522dc6e77868278891ffb3e6e839459a3f21b7edfda8"
+        },
+        "empty": {
+          "png": "79bbf9f11c9726c60ef9f651f71b032e883e7a492ab26f5dce7af300aa53433e",
+          "rgb": "2652caef1362648901f818602146cfe5a7b0f7b70e1f9443f7946198a2322803"
+        },
+        "menu": {
+          "png": "5b4ec14cf2332b50b2b8999f15d90ea9351f41f751f6d97135d8182105347811",
+          "rgb": "f9b274091c72869af85ef8b1fdd20dba2ff371cfce7d5e4a4e5792d99ab414f8"
+        },
+        "start2": {
+          "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
+          "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
+        },
+        "home": {
+          "png": "fe5b05746a076669de84adc52c4ac8cf6b745b32489faf356eec2ce177c2469b",
+          "rgb": "81a566b617bc6a997b628333584a5f0e740a1256000e4798125cbe013f414679"
+        },
+        "ansi": {
+          "png": "dcdc254f296b0a4903b818c833894d93eb442cacb613eeeda81cb5c57974d6aa",
+          "rgb": "98d507db081c9b3979e147be4d4755edd9307330ea17e25acb7f02f5030816a6"
+        },
+        "empty2": {
+          "png": "79bbf9f11c9726c60ef9f651f71b032e883e7a492ab26f5dce7af300aa53433e",
+          "rgb": "2652caef1362648901f818602146cfe5a7b0f7b70e1f9443f7946198a2322803"
+        },
+        "menu2": {
+          "png": "5b4ec14cf2332b50b2b8999f15d90ea9351f41f751f6d97135d8182105347811",
+          "rgb": "f9b274091c72869af85ef8b1fdd20dba2ff371cfce7d5e4a4e5792d99ab414f8"
+        },
+        "start3": {
+          "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
+          "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
+        },
+        "mix0": {
+          "png": "57965188fc09817fd1482f32c682a2ab91c7bbe24da4de3bf377d8f52dceadb7",
+          "rgb": "83e7f562954770ca2690664c78fc4fe74d376d972ea0b7190e6945b07344dd09"
+        },
+        "mix1": {
+          "png": "e191f7264de1ed5757856b7412dcb5c133756c3fc84bfee0b4e05326820746cd",
+          "rgb": "834c976229aab507ded8fe05340b1989ab2f30a8299cce4291acf1858102c32e"
+        },
+        "mixed": {
+          "png": "2f94cae084d9a27348cedb5a5af103f988bb9bb0862fc854bc2526b7c20e39e7",
+          "rgb": "b9807f1fc0f1c0366fb9a0e0ecc46c1cb43d808262d85dfe685c30ad7ca43a5d"
+        },
+        "quit": {
+          "png": "e77a003c83b714b6af83d511308089c2fba1368b59b3e45f2b98592c3fffa36a",
+          "rgb": "64d8973d92418cd87c4f98d945028080fdd85442450f3118808fe387a32d342e"
+        },
+        "closed": {
+          "png": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+          "rgb": "d9e543dbcfbc6b4cc6ae17e531b902d78409508054f73935c4f552fa86370073"
+        }
+      },
+      "shells": [
+        {
+          "pid": 8,
+          "owner": 7,
+          "worker": 1073741862,
+          "keys": 91,
+          "paints": 92,
+          "exit": 0,
+          "signal": 0,
+          "decoration": false
+        },
+        {
+          "pid": 10,
+          "owner": 9,
+          "worker": 1073741894,
+          "keys": 55,
+          "paints": 57,
+          "exit": -1,
+          "signal": 1,
+          "decoration": true
+        },
+        {
+          "pid": 12,
+          "owner": 11,
+          "worker": 1073741926,
+          "keys": 10,
+          "paints": 17,
+          "exit": -1,
+          "signal": 1,
+          "decoration": false
+        }
+      ],
+      "baseline": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2,
+        "image_frames": 256,
+        "image_free": 3712,
+        "image_loans": 0,
+        "image_loans_peak": 0
+      },
+      "final": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2,
+        "image_frames": 256,
+        "image_free": 3712,
+        "image_loans": 0,
+        "image_loans_peak": 462
+      }
+    }
+  ],
+  "kernel": "ed941368c208f635a42109cec14c197a63f91f7ee96a4690ee4d27b6d580627e",
+  "boot": "778363ae468019030c9f94280cdb5c8254e38cfea6b1392b6cba31099082278e",
+  "live": false,
+  "secureFirmware": "1dfef056a1771c777c77379b627d2a725e7d5c2d69d386af27c7ae712a61ad33",
+  "initrd": "d93c7e47ae9cf1714149080a7ad8f0d3d9d6b29423c8ce5b4fa145d55cc23297",
+  "build": {
+    "revision": "579e480a005321cc320e7e355e8dff398b689be8",
+    "librarySha256": "b4774efae3a3854d16cb01deeb12221bd8c0d2337b90a64081665065c4c447fd",
+    "sources": [
+      {
+        "path": "system/apps/desktop/desktop/Makefile",
+        "sha256": "a3f28f5c96b489dafa3f86edf39890ddecb7c78a7f08fcb6b98272a07c6b22a0"
+      },
+      {
+        "path": "system/apps/desktop/desktop/icon48x48.png",
+        "sha256": "9737d9da359a2a3189d67b63578bbdc9c1b3e0ad967d97aa1bad7726ab9f5815"
+      },
+      {
+        "path": "system/apps/desktop/desktop/resources/desktop.cd",
+        "sha256": "7943abdcfd040a27227b316ed7793f2b9cf09979ae04de2601da85880f4f16cb"
+      },
+      {
+        "path": "system/apps/desktop/desktop/resources/da/desktop.cd",
+        "sha256": "9df51d4d390b99ad6cdb9a842a0bce0b7d7f1e198668cae840181709b338f052"
+      },
+      {
+        "path": "system/apps/desktop/desktop/resources/de/desktop.cd",
+        "sha256": "473afc319dfb6775a98adf557a7852eea22893435fd49ae730fc080a90b62544"
+      },
+      {
+        "path": "system/apps/desktop/desktop/resources/el/desktop.cd",
+        "sha256": "5b86c9cd8d799a4cadeb8be76a227ee5c0e9fb46e3e471ee8bc9ad7d8b2012d2"
+      },
+      {
+        "path": "system/apps/desktop/desktop/resources/es/desktop.cd",
+        "sha256": "2e9875b4904ecbc531f7f92ca40606d78272c8d7daaa046465391257297b1a7d"
+      },
+      {
+        "path": "system/apps/desktop/desktop/resources/fr/desktop.cd",
+        "sha256": "ab27ef341e31b4dd0b73fe97f710cb13ad2cff389ced200ab53afe0e8b1e75dc"
+      },
+      {
+        "path": "system/apps/desktop/desktop/resources/hu/desktop.cd",
+        "sha256": "e8c189c5521bfb1a807eea88ad7bb2700ad31ad028a212c0c894e0b66abaabed"
+      },
+      {
+        "path": "system/apps/desktop/desktop/resources/nl/desktop.cd",
+        "sha256": "15800d7b85384a7c7a99d819e0eda4fb74c6ace2dfade4733018f676eb8e6552"
+      },
+      {
+        "path": "system/apps/desktop/desktop/resources/ru/desktop.cd",
+        "sha256": "73ed15ad858ee821d4eef5bbf6d11d987e2d67861ef4ab5a09657bdd8a173ec5"
+      },
+      {
+        "path": "system/apps/desktop/desktop/resources/sl/desktop.cd",
+        "sha256": "97e6191038b3e3517456791eda59ec27b163f9efe487dd60a7cad584ab81dcc4"
+      },
+      {
+        "path": "system/apps/desktop/desktop/resources/sv/desktop.cd",
+        "sha256": "8f335ec8a92262ac2f09ad285c39f91072238c9bc04009e2d1c7008d228c04b4"
+      },
+      {
+        "path": "system/apps/desktop/desktop/main.cpp",
+        "sha256": "e8616fbea799147f3dd51af0d05d07679e37bb61ea21137a0db21c4badbc529f"
+      },
+      {
+        "path": "system/apps/desktop/desktop/application.cpp",
+        "sha256": "7ddfd8f2d8f240775f53de406db0333067493ade7254aab72715390fd68ddd1e"
+      },
+      {
+        "path": "system/apps/desktop/desktop/desktop.cpp",
+        "sha256": "dddb5d216d2c28b5852648d65622ae50cbe99bcd8c6e621489049050b37cb3ed"
+      },
+      {
+        "path": "system/apps/desktop/desktop/desktop.h",
+        "sha256": "fc5284f31189dbbff6ea7448f7f14a1c2e9d30753efb51a12f5e21fd3ef01334"
+      },
+      {
+        "path": "system/apps/desktop/desktop/application.h",
+        "sha256": "8a8155176b6234d708667c56a882607fc2b1035ef0e40a9351298d400fe9223a"
+      },
+      {
+        "path": "system/apps/desktop/desktop/messages.h",
+        "sha256": "f8d39e0b9c5d7ebdd5cf28d8059b7d844285954239661c683ad259e5b4eb358c"
+      },
+      {
+        "path": "system/apps/desktop/dock/Makefile",
+        "sha256": "46e292e316f9dcc9eafefc81daec675ce8f964702b326e92c6bbaee9cee7c02f"
+      },
+      {
+        "path": "system/apps/utils/aterm/icon48x48.png",
+        "sha256": "3457c04d618b0b95f3c327c53ecdfaff2f0b5c41b3435b9e573f087919c4875f"
+      },
+      {
+        "path": "system/apps/desktop/dock/logout.png",
+        "sha256": "d1431d556a42c535b28d65f24e4259ea2506a0484ee5335952262c764806413d"
+      },
+      {
+        "path": "system/apps/desktop/dock/Syllable.png",
+        "sha256": "b166d80cf99b55c4e3b6c1f12e4cbf9f9356773f9f9947778abc38b8036ee79c"
+      },
+      {
+        "path": "system/apps/desktop/dock/window.png",
+        "sha256": "2729698aadaf14672da716c3eae2c447fdcfaf67a3c7204e0cfec59cb1c58bc9"
+      },
+      {
+        "path": "system/apps/desktop/dock/folder.png",
+        "sha256": "0de38fdb9da124ffb290aeff0b556d88231f59520b9bb6461133d330a4143473"
+      },
+      {
+        "path": "system/apps/desktop/dock/resources/Dock.cd",
+        "sha256": "6fa781b2ffd4d84f437696a13adc5fe4b818fc2fb6d8f49071c8bbf0cd5be2a0"
+      },
+      {
+        "path": "system/apps/desktop/dock/resources/da/Dock.cd",
+        "sha256": "5e31134ae1360c49a4cf71127fa6542ce1d63e463fa374d5abaae7b378738334"
+      },
+      {
+        "path": "system/apps/desktop/dock/resources/de/Dock.cd",
+        "sha256": "240b44b477d4d961752298cb5d3e1c10b6ef362ce7505b3c48f60fa2b7721d86"
+      },
+      {
+        "path": "system/apps/desktop/dock/resources/el/Dock.cd",
+        "sha256": "d688268757f7da032339f9d4ef9c6fcbda05c412bf121ceb244e370ea5b606d5"
+      },
+      {
+        "path": "system/apps/desktop/dock/resources/es/Dock.cd",
+        "sha256": "abca99bc9958111267f05d714bbcdd9897d181d54a0c8e207f32591169c371b3"
+      },
+      {
+        "path": "system/apps/desktop/dock/resources/fr/Dock.cd",
+        "sha256": "e223b95cd39a73f4cf40e5ff74656b87615dd23243db1bde0844806d54182058"
+      },
+      {
+        "path": "system/apps/desktop/dock/resources/hu/Dock.cd",
+        "sha256": "5d9ad4e204b7c76df50480c85b8d66848346f9cf487d9cfb0fc91820a3c8d341"
+      },
+      {
+        "path": "system/apps/desktop/dock/resources/nl/Dock.cd",
+        "sha256": "1429ed4416ca4aba515128f1b9616d0f0d0904b1af8886c5079d75b1700afb58"
+      },
+      {
+        "path": "system/apps/desktop/dock/resources/ru/Dock.cd",
+        "sha256": "6cb5e5f2f1c1bd54a737626b113f195601928f6110238345a31be55b8f31313b"
+      },
+      {
+        "path": "system/apps/desktop/dock/resources/sl/Dock.cd",
+        "sha256": "37e03feacfcbbb12ba665974a5f85125d2431fc84047002fb90c392877e2cf28"
+      },
+      {
+        "path": "system/apps/desktop/dock/resources/sv/Dock.cd",
+        "sha256": "52f1a61efc776d9a983a831461648fa3c0ccbae5eec2b2b344ef4733fe3f5537"
+      },
+      {
+        "path": "system/apps/desktop/dock/Dock.cpp",
+        "sha256": "0453fca3c69191edb7e8f3d907b91b3eea268c57665aeed1318ab62295a4a313"
+      },
+      {
+        "path": "system/apps/desktop/dock/DockMenu.cpp",
+        "sha256": "666d65a4fc033cfd8d403e89d1855b853fbada9da05143fc8fe536b3f3d0719e"
+      },
+      {
+        "path": "system/apps/desktop/dock/Dock.h",
+        "sha256": "48d3c35a033e3ae5952ef800c1ea5c1a5aa2d890e3df2458bdd4d5420a845052"
+      },
+      {
+        "path": "system/apps/desktop/dock/DockMenu.h",
+        "sha256": "adf2156b00b40ec06b74152647947a6683eace9f24be24e4ef1693277fb69e7f"
+      },
+      {
+        "path": "system/apps/utils/keymapconv/keymapconv.cpp",
+        "sha256": "faf0e75aae6ef5cff2debf8eddb9e459cd563f6389437b4279dd82f284f74261"
+      },
+      {
+        "path": "system/sys/include/appserver/keymap.h",
+        "sha256": "4be3b0ee2aa111cc582ac06c296aa34638237ac4ef7802d841ad50c9e3667789"
+      },
+      {
+        "path": "system/other/keymaps/American.map",
+        "sha256": "bedccc6ac3c853b9e67e58dd71791f73b933164ef881e635ef4003633cfe2256"
+      },
+      {
+        "path": "system/apps/utils/aterm/settings.cpp",
+        "sha256": "7c012c1b326166e999274fc8384bd41296c6dcc1f9cc2b3f2d5993f5f2dda85f"
+      },
+      {
+        "path": "system/apps/utils/aterm/tview.cpp",
+        "sha256": "4fc1cf7c409e181292b7b92e1a761af35721ee60483176646bc58c7487ebf890"
+      },
+      {
+        "path": "system/apps/utils/aterm/settings.h",
+        "sha256": "8fbd7a179a4ed7937230a88d41c550e783f4f374ba48e43b979161919a6ddc88"
+      },
+      {
+        "path": "system/apps/utils/aterm/tview.h",
+        "sha256": "6e9de587e88a6fbebe4d89895f50979b61b95a54279d696c6a1051be644051a8"
+      }
+    ],
+    "patches": [
+      {
+        "path": "desktop-protocol.patch",
+        "sha256": "cc7abe80dbf97b216b3345efe20e74eaf47883b3279fdb75728f9d00cd6e752a"
+      },
+      {
+        "path": "browser-layer-lifetime.patch",
+        "sha256": "0fdbe92c30658b997ff3c0fc67ffd232b9a876a7055f3839cea84c530df7515f"
+      },
+      {
+        "path": "desktop-application.patch",
+        "sha256": "8d018d009f7e5e30c3ee18857c73b9fcf29f688ba76b75d35bccf7124d292eb9"
+      },
+      {
+        "path": "desktop-dock.patch",
+        "sha256": "866d6270cc9da80e187f30edaad431f0130c4faaed28d72a9d3c0cdfaf1a0ce6"
+      },
+      {
+        "path": "desktop-keymap.patch",
+        "sha256": "2adde1f69a1c94925b3f1fcc3489963899a71680a9b7301f23cb63f8b646cefb"
+      },
+      {
+        "path": "desktop-terminal.patch",
+        "sha256": "478fb5b7093a1e133114ab5b8bafe736e1ec9dc80e75c42dcf5003b86d0aaf88"
+      }
+    ],
+    "units": {
+      "session/caribe_tasks.cpp": {
+        "sourceSha256": "06f745678e418c516596b3b5a05acb0e4ae17b744245b9d87d61a68d52595edc",
+        "exitCode": 0,
+        "objectSha256": "74d4b0625c51873d800e8418fdc6e118218a0754ce34fe28704051336efbcf61"
+      },
+      "session/server.cpp": {
+        "sourceSha256": "af61edf7794837e83f0f8bca5b867bebbce4d5eaab52e0da96756187daaca99f",
+        "exitCode": 0,
+        "objectSha256": "32d1b038b44146bec9339bdea02af996d260eafd29ff1272265f8bee400d3663"
+      },
+      "session/input.cpp": {
+        "sourceSha256": "f1ae7a01a565ef90e64642a0edeae72187fc876a2ca40a61b2e6466321bf11a2",
+        "exitCode": 0,
+        "objectSha256": "9c171da0b5121707d546c2e76f54ff381d077e8d6c6364b77d8d1f3252e00b71"
+      },
+      "session/sapplication.cpp": {
+        "sourceSha256": "e01436bab67b368d5a132eb623225fe3022d8e243a1f09444d8e4a06afb1b182",
+        "exitCode": 0,
+        "objectSha256": "b5091c829f0fab2b53ecaa8517bd5eb97161669a036a4d25773a8447e85161bd"
+      },
+      "session/swindow.cpp": {
+        "sourceSha256": "e9eed3bedc2e01f8830c48245e21cbc5abd18831642a3ad185ce8cecd26eaf13",
+        "exitCode": 0,
+        "objectSha256": "549e2335344cf60f23e2d7e8a9057739f9c90b65c9f29a82638df377d149195c"
+      },
+      "layer.cpp": {
+        "sourceSha256": "0118eaf088b1e6b5355bfc6bffa71587c3a482e0a831146330538545aac489b6",
+        "exitCode": 0,
+        "objectSha256": "8e68cc558119662229defdc2144647d095a0efc01acae8ddc47ae0ae156c1782"
+      },
+      "session/fontnode.cpp": {
+        "sourceSha256": "70523e453686debe868ad5d8a9c9760f33f26859ed2dcb2a635cddce7919e669",
+        "exitCode": 0,
+        "objectSha256": "a961dabd1c47ab0cda21fa342f2127c6bb7aa8714a2c774c4126c6819c145af9"
+      },
+      "session/desktop/main.cpp": {
+        "sourceSha256": "be04118bee33471958a1574bb11843ef6f0aa019f96fb9be476c5f1ecb597388",
+        "exitCode": 0,
+        "objectSha256": "acbc0a51038ac778dc05197596c71cc378e1bfa07c8d75c13a9c88d19f9bb9de"
+      },
+      "session/desktop/application.cpp": {
+        "sourceSha256": "0300635fc6e89f419385ae57be04b89c9f3043550776c32e8ba2b12cfcb0bbfa",
+        "exitCode": 0,
+        "objectSha256": "f4d7c074e7c556a45bac403167c0ebdb6850b65ceb844351df7dd84d383e5278"
+      },
+      "session/desktop/desktop.cpp": {
+        "sourceSha256": "c9f43251ae0ec5a237022dba7676e72d5ab7e206181ff8bb8745612c3e5ff179",
+        "exitCode": 0,
+        "objectSha256": "edf311a8fb26dc6167d68d009409ef8cc010a484b6bdef1593e94376cf4e10dd"
+      },
+      "session/caribe_directory.cpp": {
+        "sourceSha256": "bbd18c9cc71f83edd87da576d2dfb68880448ed44ddf8fa8ebce021d9df30deb",
+        "exitCode": 0,
+        "objectSha256": "c6b4dcb387104bf18434e5971e7d9992dac0f8ada597017a8cb8040d86ac9ff0"
+      },
+      "native/syllable_session.cpp": {
+        "sourceSha256": "f8d35424da53e64e9d4782b983ba61a7ac99435b1f13ec42e1b84902ac6e3504",
+        "exitCode": 0,
+        "objectSha256": "efabd0464a62948444e120816c899be737828d6c76b25ce6e2c4372f2328ec57"
+      },
+      "session/dock/Dock.cpp": {
+        "sourceSha256": "2498bd784af4c03e41c669e68733098672ce8b97c314ea0b4a806f4620b8a1ba",
+        "exitCode": 0,
+        "objectSha256": "c9e663d9d3d3790a8a9f8b1da406cec3f3d840dbcf54d2a5ce1192a50193d36f"
+      },
+      "session/dock/DockMenu.cpp": {
+        "sourceSha256": "8390fd68ec993c48ab5469d38c3758e9f7c0910406dff721d2ad4d8c4dde0fcc",
+        "exitCode": 0,
+        "objectSha256": "d06a897da15b0553d287b95b40732bd9a6327611150f5b7c0bb7aec3ac69e984"
+      },
+      "native/syllable_about.cpp": {
+        "sourceSha256": "cb99a4e391121e5ecb7bf2ca2a8b57585fd79c29f1e4f646ff1beb0820835783",
+        "exitCode": 0,
+        "objectSha256": "23af0efa094b58c16742ef7e353d5bbf21a5aca956946567f3b36500a44bd768"
+      },
+      "session/aterm/settings.cpp": {
+        "sourceSha256": "fd2d4610b52a37994db8001af109d2d092368043d4c838e1db57808a6b8bd27f",
+        "exitCode": 0,
+        "objectSha256": "948ef453fc57b5b9cb9bde6e3732f4d3c7537a67d6044f19606e92c0203cf9b3"
+      },
+      "session/aterm/tview.cpp": {
+        "sourceSha256": "e5b12cac4d5d03889182d3406c56f9c5647f74e980d4bb7c44cc638d0213e10a",
+        "exitCode": 0,
+        "objectSha256": "7f87620d3ba9311866bfa31d66cd62fc5db423b0a0af2d2f3884eb6d0251f62c"
+      },
+      "native/syllable_terminal.cpp": {
+        "sourceSha256": "524f83f3e6c234938884aa8ada8e79e2f90bd7a044b5a79e3ff03c5793ce0b58",
+        "exitCode": 0,
+        "objectSha256": "ea7e61cc9a63cf672475f5c69743d17fc89686e6226e73d4b8381c0cb5f4bd77"
+      }
+    },
+    "browserBuild": "2ca694cf69646d672dcd3aea8d85064606a210fb043af73fd83b7e4f4eb215b2",
+    "linked": true,
+    "server": {
+      "elfSha256": "c8eb3b3d876eda4303695bb84dfd7f910b633b51b719bf9211bcc3623ec768fd",
+      "adapterSha256": "4bd330b03cbce1b1a7e13565dbf50af8368b65469e7b8435da63b397cb8ac1ac",
+      "inputsSha256": "84a9d989d9ddc92db3303e24d8eb213e629dbf5bd833d6b45492789bb21dbf56"
+    },
+    "taskAdapter": {
+      "caribe_tasks.cpp": "06f745678e418c516596b3b5a05acb0e4ae17b744245b9d87d61a68d52595edc",
+      "caribe_tasks.h": "4e950be3545d9d08479f4097d232c8081440248c30804099be6ddeb8e8317baa"
+    },
+    "images": {
+      "appserver.elf": "c8eb3b3d876eda4303695bb84dfd7f910b633b51b719bf9211bcc3623ec768fd",
+      "Desktop-session.elf": "68bae8ab4b6bd451b5a80ff60882e0a7e57f693fccf4cbf2e0beeb262b14c8d8",
+      "session.elf": "63c892f0b99a157ccc77c7aac2da4132f3b17fdf28a154b64584ced269e1a51f",
+      "Dock-session.elf": "c4c270e3f1af794479a1c6213ce8a1c834f6f06c54ff78137d41df49b3181c5b",
+      "About.elf": "cbfc03c930833b5b48473a900c2a7364b2957c8bb74a3dca0ecbba04a460ca45",
+      "American": "a60daeec2082f52bb5cdf16ce0dd3178e0a3e3ce936942fc0131bb5d025ee80a",
+      "Terminal.elf": "4c41116a755afa45981f2b71077a6ef38a778e7816b6b5abe1e02792a1ac5128"
+    },
+    "resources": {
+      "desktop": {
+        "names": [
+          "icon48x48.png",
+          "desktop.catalog",
+          "da/desktop.catalog",
+          "de/desktop.catalog",
+          "el/desktop.catalog",
+          "es/desktop.catalog",
+          "fr/desktop.catalog",
+          "hu/desktop.catalog",
+          "nl/desktop.catalog",
+          "ru/desktop.catalog",
+          "sl/desktop.catalog",
+          "sv/desktop.catalog"
+        ],
+        "sha256": "761b70967db60a3f53e48fb0176d6b8c2ca898feda86d89f107072debdf2f06a"
+      },
+      "Dock": {
+        "names": [
+          "terminal.png",
+          "logout.png",
+          "Syllable.png",
+          "window.png",
+          "folder.png",
+          "Dock.catalog",
+          "da/Dock.catalog",
+          "de/Dock.catalog",
+          "el/Dock.catalog",
+          "es/Dock.catalog",
+          "fr/Dock.catalog",
+          "hu/Dock.catalog",
+          "nl/Dock.catalog",
+          "ru/Dock.catalog",
+          "sl/Dock.catalog",
+          "sv/Dock.catalog"
+        ],
+        "sha256": "ebc47e3bac581a78027a10c419c650c9ada2184956072dd6d516f8f85f983068"
+      }
+    }
+  }
+}

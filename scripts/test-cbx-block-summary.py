@@ -5,13 +5,10 @@
 import json
 from pathlib import Path
 import re
-import shutil
-import subprocess
-import sys
-import tempfile
 import time
 from syllable_apps import WS, sha
-from syllable_session import BUILD, ROOT, guest
+from syllable_gallery import Display
+from syllable_session import BUILD, guest, private_disk
 
 KERNEL=WS/"xnu-2050.48.11/BUILD/obj/RELEASE_RISCV32/osfmk/RELEASE/xnu-caribeos-rv32-self-image.elf"
 INITRD=BUILD/"initrd-dock.img"
@@ -19,11 +16,12 @@ BOOT=BUILD/"caribe_rv32.elf"
 REPORT=BUILD/"cbx-block-summary"
 
 
-def sample(disk,brief):
-    folder=REPORT/("summary" if brief else "verbose")
+def sample(disk,brief,extended=False):
+    folder=REPORT/("extended" if extended else "summary" if brief else "verbose")
     folder.mkdir(exist_ok=True)
     started=time.monotonic()
-    with guest(disk,1,"default",folder,None,summarize=brief) as (uart,wait,serial):
+    with guest(disk,2 if extended else 1,"default",folder,Display(folder) if extended else None,
+               summarize=brief,native_pty=extended,exec_pool=extended) as (uart,wait,serial):
         elapsed=time.monotonic()-started
         prefix=bytes(serial[:serial.index(b"bash-5.3$ ")])
         mark=len(serial)
@@ -32,6 +30,11 @@ def sample(disk,brief):
     if any(s not in prefix for s in (b"HFS+ native boot via virtio-blk",b"[virtio] read OK.",
                                      b"MMU Sv32",b"bootloader CaribeBootX v=2")):
         raise RuntimeError("incomplete boot")
+    if extended:
+        args=re.search(rb"^\[DTB\] bootargs=([^\r\n]+)",prefix,re.M)
+        if (not args or len(args[1])<=127 or not args[1].endswith(b" cbx-blk-summary")
+                or b"[linux-exec] pooled image slots=12 frames=3968" not in prefix):
+            raise RuntimeError("truncated CBX or XNU arguments")
     start=prefix.index(b"[boot] cargando /kernel.elf")
     data=prefix[start:prefix.index(b"[ELF]",start)]
     reads=re.findall(rb"^\[hfs-disk\] read lba=\d+ count=(\d+)\r?$",data,re.M)
@@ -54,20 +57,19 @@ def main():
     REPORT.mkdir(exist_ok=True)
     result=REPORT/"verification.json"
     result.write_text('{"result":"RUNNING"}\n')
-    with tempfile.TemporaryDirectory(dir=BUILD) as temp:
-        disk=shutil.copyfile(ROOT/"hfsplus.img",Path(temp)/"private.img")
-        updater=[sys.executable,ROOT/"scripts/update-hfs-kernel.py",disk]
-        subprocess.run([*updater,KERNEL,"--allow-grow"],check=True)
-        subprocess.run([*updater,INITRD,"--path","/initrd.img","--allow-grow"],check=True)
+    with private_disk(KERNEL,INITRD) as disk:
         hashes=[sha(f) for f in (BOOT,KERNEL,INITRD,disk)]
         verbose=sample(disk,False)
         print("verbose",verbose,flush=True)
         summary=sample(disk,True)
         print("summary",summary,flush=True)
+        extended=sample(disk,True,True)
+        print("extended",extended,flush=True)
         if hashes!=[sha(f) for f in (BOOT,KERNEL,INITRD,disk)]: raise RuntimeError("artifact changed")
-    if any(verbose[k]!=summary[k] for k in ("reads","sectors")): raise RuntimeError("different disk I/O")
+    if any(verbose[k]!=summary[k] or summary[k]!=extended[k] for k in ("reads","sectors")):
+        raise RuntimeError("different disk I/O")
     if summary["bytesToPrompt"]*2>=verbose["bytesToPrompt"]: raise RuntimeError("excessive diagnostic volume")
-    result.write_text(json.dumps(dict(result="PASS",verbose=verbose,summary=summary,
+    result.write_text(json.dumps(dict(result="PASS",verbose=verbose,summary=summary,extended=extended,
                           boot=hashes[0],kernel=hashes[1],initrd=hashes[2],disk=hashes[3]),indent=2)+"\n")
     print("CBX disk summary PASS")
 

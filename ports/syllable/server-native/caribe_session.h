@@ -8,7 +8,8 @@
 #include <stdexcept>
 
 namespace caribe_session {
-enum : uint32 { Ready=0x43535244, Open=0x43534f50, Logout=0x43534c47, About=0x43534142 };
+enum : uint32 { Ready=0x43535244, Open=0x43534f50, Logout=0x43534c47, About=0x43534142,
+                Terminal=0x4353544d };
 constexpr size_t MaxPath=256;
 inline port_id listener() {
     const char *value=getenv("CARIBE_SESSION_PORT");
@@ -30,5 +31,8 @@ inline bool logout() {
 }
 inline bool about() {
     return !caribe_peer_send(listener(),About,nullptr,0,200000,0,0);
+}
+inline bool terminal() {
+    return !caribe_peer_send(listener(),Terminal,nullptr,0,200000,0,0);
 }
 }

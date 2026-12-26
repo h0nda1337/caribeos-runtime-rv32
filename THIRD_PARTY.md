@@ -282,3 +282,25 @@ upstream LICENSE) from pinned upstream Git revisions. See scripts/syllable_png.p
 Their source trees, archives, and the FileBrowser artwork are not vendored
 here. The Syllable translator and image library retain their original notices;
 the runtime BSD-2-Clause license does not apply to these dependencies or images.
+
+### Native desktop and terminal profiles
+
+The desktop build reads Syllable commit
+`579e480a005321cc320e7e355e8dff398b689be8` from a local checkout, verifies
+Git blob IDs and records the source and patch digests. The Desktop, Dock,
+FileBrowser, keymap, menu, AppServer and library units retain the terms
+and attribution of the respective files. Resources extracted during the
+build (including icons, catalogues and keymaps) are not original BSD code.
+
+The terminal profile additionally compiles the upstream
+`system/apps/utils/aterm/tview.cpp` (Kurt Skauen, GPL-2.0-or-later) and
+`settings.cpp` with their headers. The settings sources and the terminal
+icon are upstream material, not covered by the runtime grant; do not infer
+separate redistribution rights from absent file headers. The original
+CaribeOS PTY controller is a separate source file. Its BSD notice does not
+apply to the linked Terminal executable. GNU Bash remains GPL-3.0-or-later
+and runs as a distinct process. Musl, Vera and the remaining dependencies
+retain their respective terms. The evidence inventory contains hashes, not
+the built ELFs, original assets or disk images. Review all per-file terms,
+artwork rights, corresponding source and relinking obligations before
+any binary distribution.

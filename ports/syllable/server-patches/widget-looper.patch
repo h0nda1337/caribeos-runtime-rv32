@@ -18,3 +18,18 @@
 +	if (m->m_hPort < 0) { delete m; throw std::runtime_error("Looper event port"); }
  	m->m_pcDefaultHandler = NULL;
  	m->m_pcFirstTimer = NULL;
+@@ -1857,8 +1863,14 @@
+ 
+ 			if( FilterMessage( m->m_pcCurrentMessage, &pcTarget, &m->m_cCommonFilterList ) ) {
++				const uint32 code = m->m_pcCurrentMessage->GetCode();
+ 				try
+ 				{
+ 					DispatchMessage( m->m_pcCurrentMessage, pcTarget );
+ 				}
++				catch( const std::exception &error )
++				{
++					dbprintf( "Error: Looper::_Loop() tid=%d dispatch=%u what=%s\n",
++					          get_thread_id(NULL), code, error.what() );
++				}
+ 				catch( ... )
+ 				{
