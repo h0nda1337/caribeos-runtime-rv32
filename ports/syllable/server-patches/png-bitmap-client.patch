@@ -1,0 +1,111 @@
+--- a/application.cpp
++++ b/application.cpp
+@@ -28,4 +28,5 @@
+ #include <stdexcept>
+ #include "caribe_peer.h"
++#include "caribe_bitmap_client.h"
+ #include <errno.h>
+ #include <string.h>
+@@ -754,36 +755,12 @@
+ int Application::CreateBitmap( int nWidth, int nHeight, color_space eColorSpc, uint32 nFlags, int *phHandle, int *phArea )
+ {
+-	AR_CreateBitmap_s sReq;
+-	AR_CreateBitmapReply_s sReply;
+-
+-	sReq.hReply = m->m_hReplyPort;
+-	sReq.nFlags = nFlags;
+-	sReq.nWidth = nWidth;
+-	sReq.nHeight = nHeight;
+-	sReq.eColorSpc = eColorSpc;
+-	
+-	Lock();
+-
+-	if( send_msg( m->m_hSrvAppPort, AR_CREATE_BITMAP, &sReq, sizeof( sReq ) ) != 0 )
+-	{
+-		Unlock();
+-		dbprintf( "Error: Application::CreateBitmap() failed to send request to server\n" );
+-		return ( -1 );
+-	}
+-
+-	if( get_msg( m->m_hReplyPort, NULL, &sReply, sizeof( sReply ) ) < 0 )
+-	{
+-		Unlock();
+-		dbprintf( "Error: Application::CreateBitmap() failed to read reply from server\n" );
+-		return ( -1 );
+-	}
+-	Unlock();
+-	if( sReply.m_hHandle < 0 )
+-	{
+-		return ( sReply.m_hHandle );
+-	}
+-	*phHandle = sReply.m_hHandle;
+-	*phArea = sReply.m_hArea;
+-	return ( 0 );
++	AR_CreateBitmap_s req{};
++	req.nWidth=nWidth; req.nHeight=nHeight; req.eColorSpc=eColorSpc; req.nFlags=nFlags;
++	AR_CreateBitmapReply_s reply(-EIO,-1);
++	int status=caribe_bitmap_rpc(m->m_hSrvAppPort,AR_CREATE_BITMAP,req,reply,&req.hReply);
++	if(status) return status;
++	if(reply.m_hHandle<0) return reply.m_hHandle;
++	*phHandle=reply.m_hHandle; *phArea=reply.m_hArea;
++	return 0;
+ }
+ 
+@@ -798,37 +775,5 @@
+ 				int* pnHeight, color_space* peColorSpc )
+ {
+-	AR_CloneBitmap_s sReq;
+-	AR_CloneBitmapReply_s sReply;
+-
+-	sReq.m_hReply = m->m_hReplyPort;
+-	sReq.m_hHandle = hHandle;
+-
+-	Lock();
+-
+-	if( send_msg( m->m_hSrvAppPort, AR_CLONE_BITMAP, &sReq, sizeof( sReq ) ) != 0 )
+-	{
+-		Unlock();
+-		dbprintf( "Error: Application::CloneBitmap() failed to send request to server\n" );
+-		return ( -1 );
+-	}
+-
+-	if( get_msg( m->m_hReplyPort, NULL, &sReply, sizeof( sReply ) ) < 0 )
+-	{
+-		Unlock();
+-		dbprintf( "Error: Application::CloneBitmap() failed to read reply from server\n" );
+-		return ( -1 );
+-	}
+-	Unlock();
+-	if( sReply.m_hHandle < 0 )
+-	{
+-		return ( sReply.m_hHandle );
+-	}
+-	*phHandle = sReply.m_hHandle;
+-	*phArea = sReply.m_hArea;
+-	*pnFlags = sReply.m_nFlags;
+-	*pnWidth = sReply.m_nWidth;
+-	*pnHeight = sReply.m_nHeight;
+-	*peColorSpc = sReply.m_eColorSpc;
+-	return ( 0 );
++	return -ENOTSUP;
+ }
+ 
+@@ -842,15 +787,7 @@
+ int Application::DeleteBitmap( int nBitmap )
+ {
+-	AR_DeleteBitmap_s sReq( nBitmap );
+-
+-	if( send_msg( m->m_hSrvAppPort, AR_DELETE_BITMAP, &sReq, sizeof( sReq ) ) != 0 )
+-	{
+-		dbprintf( "Error: Application::DeleteBitmap() failed to send request to server\n" );
+-		return ( -1 );
+-	}
+-	else
+-	{
+-		return ( 0 );
+-	}
++	AR_DeleteBitmap_s req(nBitmap);
++	int reply=-EIO, status=caribe_bitmap_rpc(m->m_hSrvAppPort,AR_DELETE_BITMAP,req,reply);
++	return status ? status : reply;
+ }
+ 

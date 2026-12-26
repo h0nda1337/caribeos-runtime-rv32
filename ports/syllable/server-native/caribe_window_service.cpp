@@ -6,6 +6,9 @@
 #include "sapplication.h"
 #include "swindow.h"
 #include "sfont.h"
+#ifdef CARIBE_SYLLABLE_PNG
+#include "bitmap.h"
+#endif
 #include "caribe_font_wire.h"
 #ifdef CARIBE_SYLLABLE_LABEL
 #include "caribe_label_wire.h"
@@ -123,6 +126,26 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
             if (!bounded(Rect(r[0],r[1],r[2],r[3]),0,0,view->GetBounds().right,view->GetBounds().bottom)) return false;
             break;
         }
+#ifdef CARIBE_SYLLABLE_PNG
+        case DRC_SET_DRAWING_MODE: {
+            if(cmd.nSize!=sizeof(GRndSetDrawingMode_s)) return false;
+            int mode; memcpy(&mode,p+sizeof(cmd),sizeof(mode));
+            if(mode!=DM_COPY && mode!=DM_BLEND) return false;
+            break;
+        }
+        case DRC_DRAW_BITMAP: {
+            if(cmd.nSize!=sizeof(GRndDrawBitmap_s) || !visible) return false;
+            GRndDrawBitmap_s draw; memcpy(&draw,p,sizeof(draw));
+            auto *bitmap=win.GetApp()->OwnedBitmap(draw.hBitmapToken);
+            Rect s=draw.cSrcRect,d=draw.cDstRect;
+            if(!bitmap || !bounded(s,0,0,bitmap->m_nWidth-1,bitmap->m_nHeight-1) ||
+               !bounded(d,0,0,view->GetBounds().right,view->GetBounds().bottom) ||
+               s.Size()!=d.Size()) return false;
+            for(float v:{s.left,s.top,s.right,s.bottom,d.left,d.top,d.right,d.bottom})
+                if(v!=static_cast<int>(v)) return false;
+            break;
+        }
+#endif
         case DRC_SET_FONT: {
             int font;
             if (cmd.nSize != sizeof(GRndSetFont_s)) return false;

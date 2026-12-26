@@ -1,0 +1,96 @@
+--- a/sapplication.cpp
++++ b/sapplication.cpp
+@@ -43,4 +43,5 @@
+ #include <algorithm>
+ 
++#include "caribe_surface.h"
+ #include "caribe_peer.h"
+ #include "caribe_font_wire.h"
+@@ -356,4 +357,10 @@
+ //----------------------------------------------------------------------------
+ 
++SrvBitmap* SrvApplication::OwnedBitmap(int token) const
++{
++	for(auto *b : m_cBitmaps) if(b->GetToken()==token) return b;
++	return nullptr;
++}
++
+ void SrvApplication::CreateBitmap( port_id hReply, int nWidth, int nHeight, color_space eColorSpc, uint32 nFlags )
+ {
+@@ -367,14 +374,24 @@
+ 	if( nFlags & Bitmap::SHARE_FRAMEBUFFER )
+ 	{
+-		hArea = create_area( "bitmap_area", &pRaster, nSize, AREA_FULL_ACCESS, AREA_NO_LOCK );
++		hArea = caribe_surface::map(m_hReqPort,-1,nSize,&pRaster);
+ 		if( hArea < 0 )
+ 		{
+-			AR_CreateBitmapReply_s sReply( -ENOMEM, -1 );
++			AR_CreateBitmapReply_s sReply( -errno, -1 );
+ 
+-			send_msg( hReply, 0, &sReply, sizeof( sReply ) );
+-			return;
+-		}
+-	}
+-	SrvBitmap *pcBitmap = new SrvBitmap( nWidth, nHeight, eColorSpc, ( uint8 * )pRaster );
++			send_msg_x( hReply, 0, &sReply, sizeof( sReply ), 200000 );
++			return;
++		}
++	}
++	SrvBitmap *pcBitmap = nullptr;
++	try {
++		pcBitmap = new SrvBitmap( nWidth,nHeight,eColorSpc,(uint8*)pRaster );
++		pcBitmap->m_hArea = hArea;
++		pcBitmap->m_bCaribeSurface = true;
++		m_cBitmaps.insert(pcBitmap);
++	} catch (...) {
++		if(pcBitmap) pcBitmap->Release(); else if(hArea>=0) caribe_surface::release(hArea);
++		AR_CreateBitmapReply_s reply(-ENOMEM,-1);
++		send_msg_x(hReply,0,&reply,sizeof(reply),200000); return;
++	}
+ 
+ 	pcBitmap->m_hArea = hArea;
+@@ -382,8 +399,7 @@
+ 	pcBitmap->m_pcDriver = g_pcDispDrv;
+ 
+-	m_cBitmaps.insert( pcBitmap );
+-	AR_CreateBitmapReply_s sReply( pcBitmap->GetToken(), hArea );
+-
+-	send_msg( hReply, 0, &sReply, sizeof( sReply ) );
++	AR_CreateBitmapReply_s sReply( pcBitmap->GetToken(), hArea );
++
++	if(send_msg_x(hReply,0,&sReply,sizeof(sReply),200000)<0) { m_cBitmaps.erase(pcBitmap); pcBitmap->Release(); }
+ }
+ 
+@@ -1674,5 +1690,5 @@
+ 		}
+ 		if( peer.pid != m_hOwner ) continue;
+-		if( code == AR_CREATE_FONT || code == AR_DELETE_FONT || code == AR_SET_FONT_FAMILY_AND_STYLE ||
++		if( code == AR_CREATE_BITMAP || code == AR_DELETE_BITMAP || code == AR_CREATE_FONT || code == AR_DELETE_FONT || code == AR_SET_FONT_FAMILY_AND_STYLE ||
+ 		    code == AR_SET_FONT_PROPERTIES || code == AR_GET_STRING_WIDTHS ) {
+ 			m_controller.submit({code, bytes, len, peer});
+@@ -1708,4 +1724,25 @@
+ {
+ 	if( r.peer.pid != m_hOwner || r.peer.reply <= 0 ) return;
++	if(r.code==AR_CREATE_BITMAP) {
++		AR_CreateBitmap_s req{};
++		int error=EINVAL;
++		if(r.size==sizeof(req)) {
++			memcpy(&req,r.bytes,sizeof(req));
++			if(req.hReply==r.peer.reply && req.eColorSpc==CS_RGB32 && req.nFlags==Bitmap::SHARE_FRAMEBUFFER &&
++			   req.nWidth>0 && req.nWidth<=256 && req.nHeight>0 && req.nHeight<=256) {
++				if(m_cBitmaps.size()<16) { CreateBitmap(r.peer.reply,req.nWidth,req.nHeight,req.eColorSpc,req.nFlags); return; }
++				error=ENOSPC;
++			}
++		}
++		AR_CreateBitmapReply_s reply(-error,-1); send_msg_x(r.peer.reply,0,&reply,sizeof(reply),200000); return;
++	}
++	if(r.code==AR_DELETE_BITMAP) {
++		int handle=-1, status=-EINVAL;
++		if(r.size==sizeof(handle)) {
++			memcpy(&handle,r.bytes,sizeof(handle));
++			if(OwnedBitmap(handle)) { DeleteBitmap(handle); status=0; } else status=-ENOENT;
++		}
++		send_msg_x(r.peer.reply,0,&status,sizeof(status),200000); return;
++	}
+ 	if( r.code == AR_GET_STRING_WIDTHS ) {
+ 		int32 result[1 + caribe_width::limit] = {-EINVAL};

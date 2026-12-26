@@ -1,0 +1,136 @@
+--- a/pngtrans.cpp
++++ b/pngtrans.cpp
+@@ -34,9 +34,8 @@
+ private:
+     void AddProcessedData( void* pData, int nLen ) {
+-    	static int total = 0;
+-	m_cOutBuffer.Write( pData, nLen );
++	if( m_cOutBuffer.Write( pData, nLen ) < 0 ) png_error( m_psPNGStruct, "output allocation" );
+     }
+     void AllocRowBuffer( int nPixels ) {
+-	if( m_pRowBuffer) delete m_pRowBuffer;
++	if( m_pRowBuffer) delete[] m_pRowBuffer;
+     	m_pRowBuffer = new png_byte[nPixels * 3];
+     	m_nRowSize = nPixels * 3;
+@@ -66,4 +65,6 @@
+     int			m_nRowSize;
+     
++    bool m_done=false, m_failed=false;
++    png_bytep m_rows=nullptr;
+     bool		m_bWriteMode;
+ };
+@@ -155,5 +156,5 @@
+ 		}
+ 
+-		if ( setjmp( m_psPNGStruct->jmpbuf ) ) {
++		if ( setjmp( png_jmpbuf(m_psPNGStruct) ) ) {
+ 			png_destroy_write_struct( &m_psPNGStruct, (png_infopp)NULL);
+ 			throw std::bad_alloc();
+@@ -177,5 +178,5 @@
+ 		}
+ 
+-		if ( setjmp( m_psPNGStruct->jmpbuf ) ) {
++		if ( setjmp( png_jmpbuf(m_psPNGStruct) ) ) {
+ 			png_destroy_read_struct( &m_psPNGStruct, &m_psPNGInfo, (png_infopp)NULL );
+ 			throw std::bad_alloc();
+@@ -200,7 +201,8 @@
+ PNGTrans::~PNGTrans()
+ {
++    delete[] m_rows;
+ 	if( m_bWriteMode ) {
+ 		png_destroy_write_struct( &m_psPNGStruct, (png_infopp)NULL);
+-		if( m_pRowBuffer) delete m_pRowBuffer;
++		if( m_pRowBuffer) delete[] m_pRowBuffer;
+ 	} else {
+ 		png_destroy_read_struct( &m_psPNGStruct, &m_psPNGInfo, (png_infopp)NULL );
+@@ -217,4 +219,9 @@
+ 		  &interlace_type, NULL, NULL);
+ 
++    if( !width || !height || width>1024 || height>1024 || width*height>262144 )
++        png_error(m_psPNGStruct,"image exceeds RV32 surface limit");
++    m_sBitmapHeader.bh_flags=0;
++    if( bit_depth==16 ) png_set_strip_16(m_psPNGStruct);
++    if( color_type==PNG_COLOR_TYPE_GRAY && bit_depth<8 ) png_set_expand_gray_1_2_4_to_8(m_psPNGStruct);
+     m_sBitmapHeader.bh_header_size = sizeof( m_sBitmapHeader );
+     m_sBitmapHeader.bh_data_size = 0;
+@@ -239,4 +246,6 @@
+     } else {
+ 	m_bIsInterlaced = true;
++	m_rows=new(std::nothrow) png_byte[width*height*4]();
++	if(!m_rows) png_error(m_psPNGStruct,"interlace allocation");
+     }
+       /* expand paletted colors into true RGB triplets */
+@@ -295,4 +304,5 @@
+        */
+     png_read_update_info( m_psPNGStruct, m_psPNGInfo);
++    if(png_get_rowbytes(m_psPNGStruct,m_psPNGInfo)!=width*4) png_error(m_psPNGStruct,"row format");
+     return 0;
+ }
+@@ -304,9 +314,6 @@
+     }
+     if ( m_bIsInterlaced ) {
+-	m_sCurrentFrame.bf_frame.top	 = y;
+-	m_sCurrentFrame.bf_frame.bottom	 = y;
+-	m_sCurrentFrame.bf_data_size     = m_sCurrentFrame.bf_bytes_per_row;
+-	
+-	AddProcessedData( &m_sCurrentFrame, sizeof(m_sCurrentFrame) );
++	png_progressive_combine_row(m_psPNGStruct,m_rows+y*m_sCurrentFrame.bf_bytes_per_row,pRow);
++	return 0;
+     }
+     AddProcessedData( pRow, m_sBitmapHeader.bh_bytes_per_row );
+@@ -316,4 +323,9 @@
+ int PNGTrans::EndCallback()
+ {
++    if(m_bIsInterlaced) {
++        AddProcessedData(&m_sCurrentFrame,sizeof(m_sCurrentFrame));
++        AddProcessedData(m_rows,m_sCurrentFrame.bf_data_size);
++    }
++    m_done=true;
+     return 0;
+ }
+@@ -364,12 +376,15 @@
+ status_t PNGTrans::AddData( const void* pData, size_t nLen, bool bFinal )
+ {
++    if(m_failed || (!pData && nLen)) return ERR_INVALID_DATA;
++    if(m_done) return nLen ? ERR_INVALID_DATA : 0;
+ 	if( !m_bWriteMode ) {
+ 	//	dbprintf("PNG-Read: AddData()\n");
+-		if ( setjmp( m_psPNGStruct->jmpbuf ) ) {
++		if ( setjmp( png_jmpbuf(m_psPNGStruct) ) ) {
+-			png_destroy_read_struct( &m_psPNGStruct, &m_psPNGInfo, (png_infopp)NULL );
++			m_failed=true; m_cOutBuffer.Clear();
+ 			return -1;
+ 		}
+ 	    
+ 		png_process_data( m_psPNGStruct, m_psPNGInfo, (png_bytep)pData, nLen );
++		if(bFinal && !m_done) { m_failed=true; m_cOutBuffer.Clear(); return ERR_INVALID_DATA; }
+ 		return 0;
+ 	} else {
+@@ -419,4 +434,6 @@
+ ssize_t PNGTrans::Read( void* pData, size_t nLen )
+ {
++    if(m_failed) return ERR_INVALID_DATA;
++    if(!nLen || (m_done && !m_cOutBuffer.Size())) return 0;
+     ssize_t nCurLen = m_cOutBuffer.Read( pData, nLen );
+     if ( nCurLen == 0 /*&& m_bDone == false*/ ) {
+@@ -438,8 +455,8 @@
+ public:
+     virtual int Identify( const String& cSrcType, const String& cDstType, const void* pData, int nLen ) {
+-	if ( nLen < 4 ) {
++	if ( nLen < 8 ) {
+ 	    return( TranslatorFactory::ERR_NOT_ENOUGH_DATA );
+ 	}
+-	if ( png_check_sig( (png_bytep)pData, nLen ) ) {
++	if ( pData && png_sig_cmp( (png_const_bytep)pData, 0, 8 )==0 ) {
+ 	    return( 0 );
+ 	}
+@@ -480,4 +497,9 @@
+ #endif
+ 
++TranslatorNode *caribe_png_reader_node() {
++    static PNGReaderNode reader;
++    return &reader;
++}
++
+ int get_translator_count()
+ {

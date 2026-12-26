@@ -24,9 +24,15 @@
                               "userland/syllable_widget_probe.cpp",
                               "userland/syllable_about.cpp",
                               "scripts/syllable_filebrowser.py",
+                              "scripts/syllable_png.py",
+                              "scripts/syllable_gallery.py",
+                              "ports/syllable/server-native/caribe_bitmap_client.h",
+                              "ports/syllable/server-native/caribe_surface.h",
                               "scripts/test-syllable-resources.py",
                               "ports/syllable/server-native/caribe_image.cpp",
                               "userland/syllable_resource_reader.cpp",
+                              "userland/syllable_png_reader.cpp",
+                              "userland/syllable_png_gallery.cpp",
                               "ports/syllable/server-native/caribe_label_wire.h",
                               "ports/syllable/server-native/caribe_window_service.cpp",
                               "tests/font_wire_cases.cpp",
@@ -344,6 +350,16 @@
                               }
                           ],
     "reviewedNonCodeBoundaries":  [
+                                      {
+                                          "path": "ports/syllable/server-patches/png-*.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Adaptations of Syllable image, server, bitmap and translator providers retain original per-file terms."
+                                      },
+                                      {
+                                          "path": "docs/evidence/syllable-png-20261226/*",
+                                          "classification": "GENERATED_EVIDENCE",
+                                          "reason": "QEMU scanouts and validation receipts are not original runtime code."
+                                      },
                                       {
                                           "path": "ports/syllable/server-patches/win-*.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",

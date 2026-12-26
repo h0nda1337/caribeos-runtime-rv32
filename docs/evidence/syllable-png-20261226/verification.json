@@ -1,0 +1,329 @@
+{
+  "result": "PASS",
+  "upstream": "579e480a005321cc320e7e355e8dff398b689be8",
+  "entries": {
+    "home.png": "8d8cdccd1314b8e174d6efab080cc4e2fbd799fa501f0b0eb0b0d019d7f1f6fe",
+    "up.png": "d25de20e720ac7e5d1e7e5975f8fd634af5c80aab07d62647a950103668fa1df",
+    "breaker.png": "db602d955d80d2cb85c9e3e9852517c93d5c7324c46d4ac993d63e2a613ead75",
+    "view.png": "0382c06afe008bf1c600cca6ef3daa2543b7d4f61fd58997049dbeec8c042fa4",
+    "icon24x24.png": "1bcfe7d6ca5df026027694aa7caef40d3de6e3991e1b4a0aba597a9fdbabebac",
+    "icon48x48.png": "196e05f0a828c4da8e4dd04a8ceb467b0dcf12bbe659e5243c6d83ff62119970",
+    "reload.png": "c306bc0edb4a8c43867a7bf6ee83526924204a6683c0dcfd88094324ba02d6cf",
+    "back.png": "3a387104d06ca9e9951ec46128243ebd9d4e0be8083d7e63057b3b68acd5dd5b",
+    "FileBrowser.catalog": "a5bcd215f15ada5a920cd0ad428fea38adb1afb669b0aa1531e31f7eb983137c",
+    "da/FileBrowser.catalog": "69ec8ec7e530870cea84f9f5f0745dc46174a6b98174110e65246c9d4ed62d0a",
+    "de/FileBrowser.catalog": "2c7da5228daf0d608e5c19c11e9b4baec952046adabf642e19e77e3147b39cf9",
+    "el/FileBrowser.catalog": "54ac28d29c50f071d9aa790195c92d3b75caf4027fc3fd56fac64a0b0e8ba2f8",
+    "es/FileBrowser.catalog": "6abda7b164bc9a74725bd13ce3fee0903a40f95b30cf61841f2cb14aa75cf62f",
+    "fr/FileBrowser.catalog": "03aae00c2d0bd3757c6f204e5c67f0527d664ab2c6105c9ca263aaaca668e1a1",
+    "hu/FileBrowser.catalog": "e1ae67600132bb382901890a7403b79b1d9948aadcea920c9ac7298a43a7b302",
+    "nl/FileBrowser.catalog": "e7dda99af9e905adf74ebdd2e9b8c8e04d97fb08ac8b57db38d8b575af5568da",
+    "ru/FileBrowser.catalog": "72b370aa3d625b94e7ccb8c4fed6efb6787616d9970ef9fd7a4a7b89f049bf9d",
+    "sv/FileBrowser.catalog": "3852fd5d1ee8a18b6e858a86c03f31fbf6697120e6c3c5c31b6b2819835c3128"
+  },
+  "artifacts": {
+    "xnu-caribeos-rv32-self-image.elf": "f3f242607021ce89cb0e0d5b8dffbc27080eec3114273594ef96e3b2f42610c3",
+    "resource-session.elf": "076baf63a3222f22cee6eabb8dffdf1f509632e9101b51233f38188aa8478d0c",
+    "resource-reader.elf": "645cd0269c86f454e9b5901b35d956e3bdd26b181b280e8c4a9bb58b5dff1d7a",
+    "caribe_rv32.elf": "b8d7cca7bc52c172947bee825f235f0438959db4a53bb2dc30021e2ccf0908ea",
+    "initrd-png.img": "6d184fb2d92f5db8db549126042b5cdf571c2202944dcc2ee11f3c13ea718d50",
+    "appserver.elf": "9dc69b1de8bd3f7df4a30e81ec92548297d412b5d3213683bf497fb1a017a76e"
+  },
+  "runs": [
+    {
+      "markers": [
+        "[syllable-resource] original File/Resources/Catalog: 8 PNG, 10 catalogs, English and Spanish PASS",
+        "[syllable-resource] exec: distinct image, spoofed argv ignored, no resource section PASS",
+        "[syllable-resource] inherited image before exec, parent image unchanged after wait PASS"
+      ],
+      "serialSha256": "3349dfca00a8bd6e32f436a3b3d4ad8564984cffa764d3cd4ad2416ce97c659b",
+      "bashExit": 0,
+      "banner": "OpenSBI v1.7",
+      "png": [
+        "[syllable-png] home.png 32x32 BGRA bytes=4096 crc=77d952d4 PASS",
+        "[syllable-png] up.png 32x32 BGRA bytes=4096 crc=1ec9ad97 PASS",
+        "[syllable-png] breaker.png 7x28 BGRA bytes=784 crc=2cb94264 PASS",
+        "[syllable-png] view.png 32x32 BGRA bytes=4096 crc=eccff2f3 PASS",
+        "[syllable-png] icon24x24.png 24x24 BGRA bytes=2304 crc=36a4962a PASS",
+        "[syllable-png] icon48x48.png 48x48 BGRA bytes=9216 crc=45c980c4 PASS",
+        "[syllable-png] reload.png 32x32 BGRA bytes=4096 crc=fb284c45 PASS",
+        "[syllable-png] back.png 32x32 BGRA bytes=4096 crc=8060784e PASS",
+        "[syllable-png] factory selection, progressive decode and incomplete-input rejection PASS"
+      ],
+      "frames": {
+        "idle": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+        "icons": "92a0364d1ffbb0c4af65a9d0f0216aa2a344b67ba9554771452cdcdf4d9b5de3",
+        "closed": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29"
+      },
+      "gallery": {
+        "markers": [
+          "[syllable-gallery] ownership, size, single clone and release checks PASS",
+          "[syllable-gallery] 1x1 shared, two views, last release reclaimed page PASS",
+          "[syllable-gallery] eight original shared bitmaps painted",
+          "[syllable-gallery] decoration close, bitmap cleanup and worker join PASS"
+        ],
+        "pids": {
+          "appserver": 6,
+          "syllable-gallery": 7
+        },
+        "objectCount": 8,
+        "sharedPages": 10,
+        "views": 16
+      },
+      "matchedClientPixels": 50688,
+      "firmware": "opensbi",
+      "smp": 1
+    },
+    {
+      "markers": [
+        "[syllable-resource] original File/Resources/Catalog: 8 PNG, 10 catalogs, English and Spanish PASS",
+        "[syllable-resource] exec: distinct image, spoofed argv ignored, no resource section PASS",
+        "[syllable-resource] inherited image before exec, parent image unchanged after wait PASS"
+      ],
+      "serialSha256": "760842e39b88c47fe128f77fe6e28693470e04bf0d7d71b46708f098511f5f5f",
+      "bashExit": 0,
+      "banner": "OpenSBI v1.7",
+      "png": [
+        "[syllable-png] home.png 32x32 BGRA bytes=4096 crc=77d952d4 PASS",
+        "[syllable-png] up.png 32x32 BGRA bytes=4096 crc=1ec9ad97 PASS",
+        "[syllable-png] breaker.png 7x28 BGRA bytes=784 crc=2cb94264 PASS",
+        "[syllable-png] view.png 32x32 BGRA bytes=4096 crc=eccff2f3 PASS",
+        "[syllable-png] icon24x24.png 24x24 BGRA bytes=2304 crc=36a4962a PASS",
+        "[syllable-png] icon48x48.png 48x48 BGRA bytes=9216 crc=45c980c4 PASS",
+        "[syllable-png] reload.png 32x32 BGRA bytes=4096 crc=fb284c45 PASS",
+        "[syllable-png] back.png 32x32 BGRA bytes=4096 crc=8060784e PASS",
+        "[syllable-png] factory selection, progressive decode and incomplete-input rejection PASS"
+      ],
+      "frames": {
+        "idle": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+        "icons": "92a0364d1ffbb0c4af65a9d0f0216aa2a344b67ba9554771452cdcdf4d9b5de3",
+        "closed": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29"
+      },
+      "gallery": {
+        "markers": [
+          "[syllable-gallery] ownership, size, single clone and release checks PASS",
+          "[syllable-gallery] 1x1 shared, two views, last release reclaimed page PASS",
+          "[syllable-gallery] eight original shared bitmaps painted",
+          "[syllable-gallery] decoration close, bitmap cleanup and worker join PASS"
+        ],
+        "pids": {
+          "appserver": 6,
+          "syllable-gallery": 7
+        },
+        "objectCount": 8,
+        "sharedPages": 10,
+        "views": 16
+      },
+      "matchedClientPixels": 50688,
+      "firmware": "opensbi",
+      "smp": 2
+    },
+    {
+      "markers": [
+        "[syllable-resource] original File/Resources/Catalog: 8 PNG, 10 catalogs, English and Spanish PASS",
+        "[syllable-resource] exec: distinct image, spoofed argv ignored, no resource section PASS",
+        "[syllable-resource] inherited image before exec, parent image unchanged after wait PASS"
+      ],
+      "serialSha256": "80470a30c6b984137d0f3f44dde6f297e40ed5c5f085c4d51ed78bc3955b3142",
+      "bashExit": 0,
+      "banner": "OpenSBI v1.9-securesbi-v0.1.0-dev",
+      "png": [
+        "[syllable-png] home.png 32x32 BGRA bytes=4096 crc=77d952d4 PASS",
+        "[syllable-png] up.png 32x32 BGRA bytes=4096 crc=1ec9ad97 PASS",
+        "[syllable-png] breaker.png 7x28 BGRA bytes=784 crc=2cb94264 PASS",
+        "[syllable-png] view.png 32x32 BGRA bytes=4096 crc=eccff2f3 PASS",
+        "[syllable-png] icon24x24.png 24x24 BGRA bytes=2304 crc=36a4962a PASS",
+        "[syllable-png] icon48x48.png 48x48 BGRA bytes=9216 crc=45c980c4 PASS",
+        "[syllable-png] reload.png 32x32 BGRA bytes=4096 crc=fb284c45 PASS",
+        "[syllable-png] back.png 32x32 BGRA bytes=4096 crc=8060784e PASS",
+        "[syllable-png] factory selection, progressive decode and incomplete-input rejection PASS"
+      ],
+      "frames": {
+        "idle": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+        "icons": "92a0364d1ffbb0c4af65a9d0f0216aa2a344b67ba9554771452cdcdf4d9b5de3",
+        "closed": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29"
+      },
+      "gallery": {
+        "markers": [
+          "[syllable-gallery] ownership, size, single clone and release checks PASS",
+          "[syllable-gallery] 1x1 shared, two views, last release reclaimed page PASS",
+          "[syllable-gallery] eight original shared bitmaps painted",
+          "[syllable-gallery] decoration close, bitmap cleanup and worker join PASS"
+        ],
+        "pids": {
+          "appserver": 6,
+          "syllable-gallery": 7
+        },
+        "objectCount": 8,
+        "sharedPages": 10,
+        "views": 16
+      },
+      "matchedClientPixels": 50688,
+      "firmware": "securesbi",
+      "smp": 2,
+      "firmwareSha256": "1dfef056a1771c777c77379b627d2a725e7d5c2d69d386af27c7ae712a61ad33"
+    }
+  ],
+  "expectedSurfaceSha256": "053bb9922570bb84ff41e2c9b2e7fd37b3ad50ecdd8e173f4395240b228aa438",
+  "png": {
+    "units": {
+      "system/sys/appserver/libsyllable/translation/translator.cpp": {
+        "sourceSha256": "19de1e09bc87e6b8bf89b7b5e04947c0d7b8b57742bf4aef9ac4903ee8af76bb",
+        "compiledSha256": "71ea0fa4e62abf0d7551cfe0210b82a9a10f03cd1c629fd0d49ca5b5cab0147c",
+        "objectSha256": "1a685487fcd5f821b25e06ffee3c69c8ab4f02f09b9c08c505ec4b740570bc01"
+      },
+      "system/sys/appserver/libsyllable/util/circularbuffer.cpp": {
+        "sourceSha256": "cc8268ce35ff47388e226681ebf7cefbf550812d3fd9d3f4a3cf26bc5bf54db7",
+        "compiledSha256": "cc8268ce35ff47388e226681ebf7cefbf550812d3fd9d3f4a3cf26bc5bf54db7",
+        "objectSha256": "fee088fe35a62e0eedd43ef50394277bac139fc0815f1ea9800e45834f23f7e7"
+      },
+      "system/sys/translators/png/pngtrans.cpp": {
+        "sourceSha256": "fb2ed652905332b95dbf7f5baa00a661f5895bfad9b67186639322c370554484",
+        "compiledSha256": "341d9c8f44bc1d0f3dc162be791fb308099ff2084e64b20318a1ae5287a10e7a",
+        "objectSha256": "c95ca5a9d25c52bf8e8100c66ef3d946633420863a0940bf6928258216feea7f"
+      },
+      "system/sys/appserver/libsyllable/gui/image.cpp": {
+        "sourceSha256": "25093577f4a5043dd60738506cf990d2cc95462e32118833e949df0f969a7a39",
+        "compiledSha256": "e53e52b5aa64ca551af67aa941dba6f7b8159ca4f40df9cb67aac169d1f14535",
+        "objectSha256": "732826a8da1271f69d0a72b7d6050d5d6cdfb061475af3d2238d67d3355a4d90"
+      }
+    },
+    "dependencies": {
+      "zlib": {
+        "revision": "99623ef7097352da7993ba614161fd6a311e046e",
+        "archiveSha256": "afa754f85f68774dee0510da1c3685ca414bdabe42a46fca600b7d61f91f6879"
+      },
+      "libpng": {
+        "revision": "cd952f49f95bb27154ae77dbb103032d95f6e580",
+        "archiveSha256": "6278e76acfded4dbfa93d9e079ff158ef92e237a7a6d21c367540a1a19314b47"
+      }
+    },
+    "pixels": [
+      {
+        "name": "home.png",
+        "width": 32,
+        "height": 32,
+        "crc32": 2010731220,
+        "rawSha256": "c126df21eaaf4664762c88c8ac02a86b5c324ad17d8a6cc3cac7458c89249ef6"
+      },
+      {
+        "name": "up.png",
+        "width": 32,
+        "height": 32,
+        "crc32": 516533655,
+        "rawSha256": "293502d09d410048607e9661748dd86a1d459ee8a7a6b7cee6be64f22624a2a5"
+      },
+      {
+        "name": "breaker.png",
+        "width": 7,
+        "height": 28,
+        "crc32": 750338660,
+        "rawSha256": "6d61f24abbb22056a5178746b0929c4badc9d40357c3fce440bdf07f1569fa7b"
+      },
+      {
+        "name": "view.png",
+        "width": 32,
+        "height": 32,
+        "crc32": 3973051123,
+        "rawSha256": "b9a3533e0b3d408583b36b65803a98361bddb620809b379c1ea43dc9fd9d4d8f"
+      },
+      {
+        "name": "icon24x24.png",
+        "width": 24,
+        "height": 24,
+        "crc32": 916756010,
+        "rawSha256": "ce37a969704f2e37b3550ce1375b11105e7b5619cd2b2e13d44b1223733ead2a"
+      },
+      {
+        "name": "icon48x48.png",
+        "width": 48,
+        "height": 48,
+        "crc32": 1170833604,
+        "rawSha256": "5a4623223fb92623359cb29b9408e01da22c6112749c4c8927e54b3bba94adcc"
+      },
+      {
+        "name": "reload.png",
+        "width": 32,
+        "height": 32,
+        "crc32": 4213722181,
+        "rawSha256": "7282b0b01a0f04918a8d4273ef2b9ba5c9c15b8e6472c8e24a13720ae7853da4"
+      },
+      {
+        "name": "back.png",
+        "width": 32,
+        "height": 32,
+        "crc32": 2153805902,
+        "rawSha256": "4f255b749d3044fabb439d6ff62748fd7bc85bc28dcfa0b96acaadcd6c31c49c"
+      }
+    ],
+    "elfSha256": "8246ed0e17248bac0b580c825ec1f666123500d96bb8542cb2e9a8cf24cf21c5",
+    "galleryElfSha256": "89bff92d37d636c765b82e6c81bed90cd3e52593085df50f7075aca43b3c9bbf",
+    "librarySha256": "4ae1be419c435628008a28abff6eaf41074e7370f0d763283209d78c8d182294"
+  },
+  "unresolvedFileBrowser": [
+    "os::IconDirectoryView::GetDirIcon() const",
+    "os::IconDirectoryView::GetPath() const",
+    "os::IconDirectoryView::IconDirectoryView(os::Rect const&, os::String const&, unsigned int)",
+    "os::IconDirectoryView::JobsPending() const",
+    "os::IconDirectoryView::ReRead()",
+    "os::IconDirectoryView::SetDirChangeMsg(os::Message*)",
+    "os::IconDirectoryView::SetPath(os::String const&)",
+    "os::IconView::Clear()",
+    "os::IconView::GetView() const",
+    "os::IconView::SetView(os::IconView::view_type)",
+    "os::ImageButton::ImageButton(os::Rect, os::String const&, os::String const&, os::Message*, os::Image*, unsigned int, bool, bool, bool, unsigned int, unsigned int)",
+    "os::ImageButton::SetImage(os::StreamableIO*)",
+    "os::PopupMenu::PopupMenu(os::Rect const&, os::String const&, os::String const&, os::Menu*, os::Image*, unsigned int, unsigned int)"
+  ],
+  "aboutRegression": {
+    "case": "securesbi-smp2-imacsu-label-self-image",
+    "scanouts": {
+      "00-server-cursor.png": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+      "02-native-window.png": "ae44c80af3f11c1a33118a5de3b3b7fe6da470b69c8d0fbaac61c2e5e834afa5",
+      "03-window-closed.png": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+      "04-window-abandoned.png": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+      "05-widget-paint.png": "ae44c80af3f11c1a33118a5de3b3b7fe6da470b69c8d0fbaac61c2e5e834afa5",
+      "06-widget-click.png": "4b81c47f22d42bdc3e5815828c63d8b05ade688420ba60b96efb1ac9e75432eb",
+      "07-widget-closed.png": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+      "08-about-version.png": "d119246890e2e918c28db9c114198c135934dd38dc96532c0812d6d953b9e65f",
+      "09-about-cpu.png": "537e728f63cff7af40a7cfb74caea6e657c247e46a6a1b17141e5003fcabe5ea",
+      "10-about-restored.png": "94a7de30e30aaa5794cefe50cb6fb63688f891b38b2449a746b7c93f82caae06",
+      "11-about-closed.png": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+      "01-server-pointer.png": "386e107e4fa1196902e576a60f73a8c0c1bec979a79c69f912c54169f5dc0d48",
+      "01-syllable.png": "525629063bb26cbab4bd6b39d01b7d4eb8c75d50d8eb11b8c41df62174384d82",
+      "02-keyboard-focus.png": "6e0a8ad1d96c6880c44cec6ef657013b4d2f56ad1bc759c7993dba3ce557f4d7",
+      "03-mouse-drag.png": "74f0727e220fea4c2fda85c7a3ba3b5eb21d9c3c2fb4e883c16db8eef59c1886",
+      "04-input-verified.png": "f4231c518fc303794389b163d0d56426255663b01b85553bf0ee4aeebff85305",
+      "05-session-restart.png": "525629063bb26cbab4bd6b39d01b7d4eb8c75d50d8eb11b8c41df62174384d82"
+    },
+    "about": {
+      "client": 12,
+      "worker": 1073741890,
+      "epochs": [
+        0,
+        1,
+        2
+      ],
+      "inkWidths": [
+        [
+          130,
+          160,
+          282
+        ],
+        [
+          130,
+          160,
+          99
+        ],
+        [
+          130,
+          160,
+          282
+        ]
+      ],
+      "machine": "riscv32",
+      "decorationClose": true
+    },
+    "identicalBaselineFrames": 12
+  }
+}

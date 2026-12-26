@@ -91,7 +91,7 @@ def resource_archive(out, files, revision, root):
     return {name:hashlib.sha256(data).hexdigest() for name,data in entries.items()}
 
 
-def compile_frontier(out, original, files, revision, cxx, compile_unit, nm, gui_objects, client_libs, env, root):
+def compile_frontier(out, original, files, revision, cxx, compile_unit, nm, gui_objects, client_libs, env, root,png=False):
     for name in files:
         if name.startswith(PREFIX) and name.endswith((".h",".cpp",".cd","/Makefile")) and (
                 "/" not in name[len(PREFIX):] or name.endswith("/resources/FileBrowser.cd")):
@@ -191,6 +191,34 @@ def compile_frontier(out, original, files, revision, cxx, compile_unit, nm, gui_
         subprocess.run([objcopy,"--add-section",".aresources="+str(out/"FileBrowser.aresources"),
                         "--set-section-flags",".aresources=readonly,contents",probe,packed],check=True,env=env)
         record["resources"]={"entries":resource_hashes,"imageSha256":sha(packed),"archiveSha256":sha(out/"FileBrowser.aresources")}
+        if png:
+            from syllable_png import compile_png, pixel_oracles
+            providers,codecs,proof=compile_png(out,root,original,compile_unit,cxx)
+            subprocess.run([ar,"rcsD",archive,*providers],check=True,env=env)
+            libs[libs.index("-Wl,--end-group"):libs.index("-Wl,--end-group")]=[*map(str,codecs),"-lm"]
+            proof["pixels"]=pixel_oracles(root,out,revision,resource_hashes)
+            reader=out/"png-reader.elf"
+            rr=link(["-I"+str(out),root/"userland/syllable_png_reader.cpp"],reader)
+            (out/"png-reader-link.log").write_bytes(rr.stdout)
+            rr.check_returncode()
+            if subprocess.check_output([nm,"-u",reader]).strip(): raise RuntimeError("incomplete PNG link")
+            packed=out/"png-session.elf"
+            subprocess.run([objcopy,"--add-section",".aresources="+str(out/"FileBrowser.aresources"),
+                            "--set-section-flags",".aresources=readonly,contents",reader,packed],check=True,env=env)
+            proof["elfSha256"]=sha(packed)
+            gallery=out/"gallery.elf"
+            built=link(["-I"+str(out),root/"userland/syllable_png_gallery.cpp"],gallery)
+            (out/"gallery-link.log").write_bytes(built.stdout)
+            built.check_returncode()
+            if subprocess.check_output([nm,"-u",gallery]).strip(): raise RuntimeError("incomplete BitmapImage link")
+            packed=out/"gallery-session.elf"
+            subprocess.run([objcopy,"--add-section",".aresources="+str(out/"FileBrowser.aresources"),
+                            "--set-section-flags",".aresources=readonly,contents",gallery,packed],check=True,env=env)
+            proof["galleryElfSha256"]=sha(packed)
+            proof["librarySha256"]=sha(archive)
+            record["archive"].update(coreSha256=record["archive"]["sha256"],sha256=sha(archive),
+                                     members=[p.name for p in [*gui_objects,*providers]])
+            record["png"]=proof
         result=link(inputs,out/"FileBrowser.elf")
         (out/"filebrowser-link.txt").write_bytes(result.stdout)
         missing=undefined_symbols(result.stdout)

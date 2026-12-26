@@ -20,6 +20,34 @@ def auditor():
 
 
 class ServerCompilationGuards(unittest.TestCase):
+    def test_png_requires_each_complete_pixel_receipt_in_order(self):
+        spec = importlib.util.spec_from_file_location("png_gate",ROOT/"scripts/test-syllable-resources.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        pixels=[dict(name=f"{i}.png",width=i+1,height=2,crc32=i) for i in range(8)]
+        lines=[f"[syllable-png] {i}.png {i+1}x2 BGRA bytes={(i+1)*8} crc={i:08x} PASS" for i in range(8)]
+        lines.append("[syllable-png] factory selection, progressive decode and incomplete-input rejection PASS")
+        self.assertEqual(mod.png_receipts(lines,pixels),lines)
+        for bad in (lines[1:],lines[::-1],lines+lines[:1],[lines[0].replace("1x2","2x1"),*lines[1:]],
+                    [lines[0].replace("00000000","ffffffff"),*lines[1:]]):
+            with self.assertRaises(RuntimeError): mod.png_receipts(bad,pixels)
+
+    def test_gallery_requires_independent_processes_and_clean_shutdown(self):
+        spec = importlib.util.spec_from_file_location("gallery_gate",ROOT/"scripts/test-syllable-resources.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        lines=["execve path=/bin/appserver transactional commit pid=3 ok",
+               "execve path=/bin/syllable-gallery transactional commit pid=4 ok",
+               "[syllable-gallery] ownership, size, single clone and release checks PASS",
+               "[syllable-gallery] 1x1 shared, two views, last release reclaimed page PASS",
+               "[syllable-gallery] eight original shared bitmaps painted",
+               "[syllable-gallery] decoration close, bitmap cleanup and worker join PASS",
+               "[AppServer] joined app worker owner=4"]
+        self.assertEqual(mod.gallery_receipts(lines)["pids"],{"appserver":3,"syllable-gallery":4})
+        for bad in (lines[1:],lines[:-1],lines[:2]+lines[3:],lines+lines[-1:],lines+["forgot to delete"],
+                    [lines[0].replace("pid=3","pid=4"),*lines[1:]]):
+            with self.assertRaises(RuntimeError): mod.gallery_receipts(bad)
+
     def test_filebrowser_catalog_ids_and_link_diagnostics(self):
         spec = importlib.util.spec_from_file_location("filebrowser", ROOT / "scripts/syllable_filebrowser.py")
         mod = importlib.util.module_from_spec(spec)

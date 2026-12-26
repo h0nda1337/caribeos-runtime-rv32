@@ -275,3 +275,10 @@ The visible window profile executes the pinned Syllable server's window,
 layer, decorator and render implementations. The new native controller
 route and test client do not relicense that code. The QMP frames are
 generated guest evidence, not a redistribution of fonts or linked binaries.
+
+The optional FileBrowser PNG profile builds libpng 1.6.59 (PNG Reference
+Library License version 2; upstream LICENSE) and zlib 1.4 (zlib license;
+upstream LICENSE) from pinned upstream Git revisions. See scripts/syllable_png.py.
+Their source trees, archives, and the FileBrowser artwork are not vendored
+here. The Syllable translator and image library retain their original notices;
+the runtime BSD-2-Clause license does not apply to these dependencies or images.

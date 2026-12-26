@@ -1,0 +1,27 @@
+--- a/client-bitmap.cpp
++++ b/client-bitmap.cpp
+@@ -25,4 +25,5 @@
+ #include <gui/exceptions.h>
+ 
++#include "caribe_surface.h"
+ #include <atheos/areas.h>
+ 
+@@ -60,5 +61,10 @@
+ 	if( nFlags & SHARE_FRAMEBUFFER )
+ 	{
+-		m_hArea = clone_area( "bm_clone", ( void ** )&m_pRaster, AREA_FULL_ACCESS, AREA_NO_LOCK, hArea );
++		m_hArea = caribe_surface::map(Application::GetInstance()->GetAppPort(),hArea,nWidth*nHeight*4,(void**)&m_pRaster);
++		if(m_hArea<0) {
++			int error=errno;
++			Application::GetInstance()->DeleteBitmap(m_hHandle);
++			throw GeneralFailure("Failed to map shared bitmap",error);
++		}
+ 	}
+ 	else
+@@ -129,5 +135,5 @@
+ 	if( m_hArea != -1 )
+ 	{
+-		delete_area( m_hArea );
++		caribe_surface::release(m_hArea);
+ 	}
+ 	delete m_pcWindow;

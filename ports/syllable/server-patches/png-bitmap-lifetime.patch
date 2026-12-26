@@ -1,0 +1,24 @@
+--- a/bitmap.h
++++ b/bitmap.h
+@@ -43,4 +43,5 @@
+ 
+     area_id	    m_hArea;
++    bool            m_bCaribeSurface = false;
+     uint32	    m_nFlags;
+     bool	    m_bFreeRaster;	// true if the raster memory is allocated by the constructor
+--- a/bitmap.cpp
++++ b/bitmap.cpp
+@@ -28,4 +28,5 @@
+ #include "ddriver.h"
+ #include "server.h"
++#include "caribe_surface.h"
+ 
+ using namespace os;
+@@ -95,5 +96,6 @@
+ 	if( m_hArea >= 0 )
+ 	{
+-		delete_area( m_hArea );
++		if(m_bCaribeSurface) caribe_surface::release(m_hArea);
++		else delete_area( m_hArea );
+ 	}
+ }

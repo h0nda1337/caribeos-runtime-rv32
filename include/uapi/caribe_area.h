@@ -12,6 +12,11 @@
 #define CARIBE_AREA_DELETE 3U
 #define CARIBE_AREA_INFO 4U
 #define CARIBE_AREA_STATS 5U
+/* Surface CREATE/CLONE: id is the app channel on input, local view on output.
+ * CLONE also supplies the creator view in source and its rounded byte size. */
+#define CARIBE_SURFACE_ECALL 0x05000005U
+#define CARIBE_SURFACE_BASE 0x6e000000U
+#define CARIBE_SURFACE_MAX_BYTES (256U*256U*4U)
 #define CARIBE_AREA_MAX_OBJECTS 32U
 #define CARIBE_AREA_MAX_VIEWS 64U
 #define CARIBE_AREA_POOL_PAGES 1024U

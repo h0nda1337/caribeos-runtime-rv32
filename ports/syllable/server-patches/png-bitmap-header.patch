@@ -1,0 +1,9 @@
+--- a/sapplication.h
++++ b/sapplication.h
+@@ -51,5 +51,6 @@
+     CaribeControllerCall m_controller;
+     int m_nextFont = 1;
+     void ControllerDispatch(const CaribeControllerCall::Request &r);
+ public:
++    SrvBitmap* OwnedBitmap(int token) const;
+     static SrvApplication*	FindApp( proc_id hProc );

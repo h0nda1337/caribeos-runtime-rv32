@@ -20,6 +20,25 @@ PREFIX = "system/sys/appserver/appserver/server/"
 REV = "579e480a005321cc320e7e355e8dff398b689be8"
 
 
+def gui_flags(OUT,widget,label,png):
+    cxx = ROOT / "build/cxx-rv32-sysroot/usr/include/c++/15.1.0"
+    includes = [OUT, OUT / "include", ROOT / "ports/syllable/server-native", cxx, cxx / "riscv32-unknown-linux-musl", ROOT / "build/syllable-variant/include",
+                ROOT / "ports/syllable/native", ROOT / "build/syllable-looper/native/include", ROOT / "build/syllable-looper/include"]
+    includes += [ROOT / "build" / name / "include" for name in ("syllable-looper-runtime", "syllable-queue", "syllable-thread", "syllable-locker", "syllable-string", "syllable-native")]
+    includes += [ROOT / "build/freetype-rv32-sysroot/usr/include/freetype2", ROOT / "third_party/syllable/system/sys/include"]
+    flags = ["-O2", "-std=gnu++17", "-D_GNU_SOURCE", "-D__NO_SCREENSHOT_SUPPORT__=1", "-ffunction-sections", "-fdata-sections",
+             "-msmall-data-limit=0", "-Wall", "-Wextra", "-DCARIBE_SYLLABLE_MESSAGE_CORE", "-DCARIBE_SYLLABLE_MESSAGE_DELIVERY",
+             "-DCARIBE_SYLLABLE_MESSAGE_VARIANT", "-include", "third_party/syllable/system/sys/include/atheos/kdebug.h",
+             "-include", "string.h", "-include", "limits.h", "-include", "ports/syllable/native/atheos/types.h",
+             *["-I" + str(path) for path in includes]]
+    if widget:
+        flags.append("-DCARIBE_SYLLABLE_WIDGET")
+    if label:
+        flags.append("-DCARIBE_SYLLABLE_LABEL")
+    if png: flags.extend(["-DCARIBE_SYLLABLE_PNG","-Iinclude"])
+    return flags
+
+
 def client_helpers():
     spec = importlib.util.spec_from_file_location("server_client_source_guards", ROOT / "scripts/audit-syllable-client-compile.py")
     value = importlib.util.module_from_spec(spec)
@@ -166,8 +185,11 @@ def main():
     parser.add_argument("--label-session", action="store_true", help="Run the stock StringView in the About application")
     parser.add_argument("--filebrowser-frontier", action="store_true", help="Compile the four original FileBrowser units, no installation or boot claim")
     parser.add_argument("--filebrowser-resources", action="store_true", help="Build the resource reader, independent of the FileBrowser executable link")
+    parser.add_argument("--filebrowser-png", action="store_true", help="Build the native Syllable PNG translator and reader")
     args = parser.parse_args()
-    resources_only=args.filebrowser_resources
+    png=args.filebrowser_png
+    resources_only=args.filebrowser_resources or png
+    del args.filebrowser_png
     del args.filebrowser_resources
     args.filebrowser_frontier |= resources_only
     if args.filebrowser_frontier and any(v for k,v in vars(args).items() if k!="filebrowser_frontier"):
@@ -192,7 +214,7 @@ def main():
     if args.label_session:
         OUT = ROOT / "build/syllable-server-label"
     if args.filebrowser_frontier:
-        OUT = ROOT / "build/syllable-filebrowser-frontier"
+        OUT = ROOT / ("build/syllable-png-frontier" if png else "build/syllable-filebrowser-frontier")
     if args.check_display and args.retain_evidence:
         parser.error("display evidence is retained separately from the historical compilation audits")
     helpers = client_helpers()
@@ -209,6 +231,9 @@ def main():
     if args.filebrowser_frontier:
         from syllable_filebrowser import PREFIX as fb_prefix, LIB, PROVIDERS, compile_frontier
         label_sources.extend([fb_prefix, *(LIB+p for p in PROVIDERS)])
+        if png:
+            from syllable_png import SOURCES
+            label_sources.extend(SOURCES.values())
     raw = subprocess.check_output(["git", "-C", str(REPO), "ls-tree", "-rz", REV, "system/sys/include", PREFIX, client_bitmap, *entry_support, *app_sources, *win_sources, *label_sources, font_src, keyboard_src])
     objects = {}
     for entry in raw.split(b"\0"):
@@ -250,6 +275,7 @@ def main():
             session_patch("header", "type")
         if args.window_session:
             session_patch("app-header", "win")
+            if png: session_patch("bitmap-header","png")
             session_patch("header", "win")
         driver = original(keyboard_src, OUT / "upstream-kbd.c")
         license_end = driver.index(b"*/") + 2
@@ -274,20 +300,7 @@ def main():
     env["CARIBE_MUSL_SYSROOT"] = str(ROOT / "build/musl-heap-rv32-sysroot")
     env["TEMP"] = env["TMP"] = env["TMPDIR"] = str(workspace / "tmp")
     env["PATH"] = os.pathsep.join([str(workspace / "msys64/ucrt64/bin"), str(workspace / "msys64/usr/bin"), env.get("PATH", "")])
-    cxx = ROOT / "build/cxx-rv32-sysroot/usr/include/c++/15.1.0"
-    includes = [OUT, OUT / "include", ROOT / "ports/syllable/server-native", cxx, cxx / "riscv32-unknown-linux-musl", ROOT / "build/syllable-variant/include",
-                ROOT / "ports/syllable/native", ROOT / "build/syllable-looper/native/include", ROOT / "build/syllable-looper/include"]
-    includes += [ROOT / "build" / name / "include" for name in ("syllable-looper-runtime", "syllable-queue", "syllable-thread", "syllable-locker", "syllable-string", "syllable-native")]
-    includes += [ROOT / "build/freetype-rv32-sysroot/usr/include/freetype2", ROOT / "third_party/syllable/system/sys/include"]
-    flags = ["-O2", "-std=gnu++17", "-D_GNU_SOURCE", "-D__NO_SCREENSHOT_SUPPORT__=1", "-ffunction-sections", "-fdata-sections",
-             "-msmall-data-limit=0", "-Wall", "-Wextra", "-DCARIBE_SYLLABLE_MESSAGE_CORE", "-DCARIBE_SYLLABLE_MESSAGE_DELIVERY",
-             "-DCARIBE_SYLLABLE_MESSAGE_VARIANT", "-include", "third_party/syllable/system/sys/include/atheos/kdebug.h",
-             "-include", "string.h", "-include", "limits.h", "-include", "ports/syllable/native/atheos/types.h",
-             *["-I" + str(path) for path in includes]]
-    if args.widget_session:
-        flags.append("-DCARIBE_SYLLABLE_WIDGET")
-    if args.label_session:
-        flags.append("-DCARIBE_SYLLABLE_LABEL")
+    flags=gui_flags(OUT,args.widget_session,args.label_session,png)
     def compile_unit(command):
         for attempt in range(16):
             result = subprocess.run(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -305,11 +318,14 @@ def main():
                 break
         return result
 
-    filebrowser_status=1
+    filebrowser_status=None
     rows = []
+    if png:
+        bitmap_pristine=original(PREFIX+"bitmap.cpp",OUT/"bitmap.cpp")
+        session_patch("bitmap-lifetime","png")
     for unit in units:
         source = OUT / (unit + ".cpp")
-        data = original(PREFIX + unit + ".cpp", source)
+        data = bitmap_pristine if png and unit=="bitmap" else original(PREFIX + unit + ".cpp", source)
         if args.label_session and unit=="toplayer":
             session_patch("cursor","label")
         patch = None
@@ -333,6 +349,7 @@ def main():
             session_patch("server" if unit == "server" else "dispatch", "type")
         if args.window_session and unit in ("server", "sapplication", "swindow"):
             session_patch({"server":"open", "sapplication":"app", "swindow":"construction"}[unit], "win")
+            if png and unit=="sapplication": session_patch("bitmap-server","png")
         target = OUT / (unit + ".o")
         command = [str(workspace / "msys64/usr/bin/bash.exe"), "scripts/riscv32-musl-cxx.sh", *flags, "-c", str(source), "-o", str(target)]
         if args.link_server and unit == "server":
@@ -370,6 +387,7 @@ def main():
         record["licenseReviewRequired"].append("ddriver.cpp: original Kurt Skauen, Arno Klenke and SDL notices retained; not BSD")
         if args.check_display and all(r["exitCode"] == 0 for r in rows if r["unit"] not in ("server", "vesadrv")):
             original(client_bitmap, OUT / "client-bitmap.cpp")
+            if png: session_patch("bitmap-area","png")
             driver_dir = ROOT / "ports/syllable/server-native"
             local = [driver_dir / "caribe_display.cpp", driver_dir / "dbprintf.cpp", ROOT / "userland/syllable_display_probe.cpp"]
             cxx_cmd = [str(workspace / "msys64/usr/bin/bash.exe"), "scripts/riscv32-musl-cxx.sh", *flags, "-Iinclude"]
@@ -536,6 +554,7 @@ def main():
                                             raise RuntimeError("unverified widget client input: " + unit)
                                         shutil.copyfile(base, src)
                                     session_patch(unit,"widget")
+                                    if png and unit=="application": session_patch("bitmap-client","png")
                                     if unit=="window" and args.label_session:
                                         session_patch("align","label")
                                     obj = OUT / ("widget-" + unit + ".o")
@@ -563,7 +582,7 @@ def main():
                                         widget_libs,env,nm)
                                     if args.filebrowser_frontier:
                                         filebrowser_status=compile_frontier(OUT/"filebrowser",original,objects,REV,cxx_cmd,
-                                            compile_unit,nm,[OUT/"stringview.o",*gui_objects],client_libs,env,ROOT)
+                                            compile_unit,nm,[OUT/"stringview.o",*gui_objects],client_libs,env,ROOT,png=png)
                 record["result"] = "NATIVE_LINKED_NOT_RUN" if record["linked"] else "NATIVE_LINK_FAILED"
                 entry = next(r for r in rows if r["unit"] == "server")
                 summary = {"upstreamRevision": REV, "result": record["result"], "runtimeVerified": False,
@@ -606,8 +625,12 @@ def main():
                                "scope": "linked scalar raster test executable; not the server executable"}
     (OUT / "audit.json").write_text(json.dumps(record, indent=2) + "\n")
     if args.filebrowser_frontier:
+        if filebrowser_status is None: return 1
         if resources_only:
             proof=json.loads((OUT/"filebrowser/frontier.json").read_text())
+            if png and any(proof.get("png",{}).get(key)!=hashlib.sha256((OUT/"filebrowser"/name).read_bytes()).hexdigest()
+                           for key,name in (("elfSha256","png-session.elf"),("galleryElfSha256","gallery-session.elf"))):
+                return 1
             return 0 if "resources" in proof and proof["resources"]["imageSha256"]==hashlib.sha256(
                 (OUT/"filebrowser/resource-session.elf").read_bytes()).hexdigest() else 1
         return filebrowser_status

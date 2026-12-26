@@ -1,0 +1,158 @@
+--- a/image.cpp
++++ b/image.cpp
+@@ -4,4 +4,6 @@
+ #include <gui/image.h>
+ #include <assert.h>
++#include <memory>
++#include <cerrno>
+ 
+ #define CLAMP255( x )	( x > 255 ? 255 : x )
+@@ -315,101 +317,51 @@
+ status_t BitmapImage::Load( StreamableIO * pcSource, const String & cType )
+ {
+-	Translator *trans = NULL;
+-	TranslatorFactory *factory = TranslatorFactory::GetDefaultFactory();
+-
+-	assert( pcSource );
+-
+-	//factory->LoadAll();
+-
+-	try
+-	{
+-		uint8 buffer[8192];
+-		uint frameSize = 0;
+-		int x = 0;
+-		int y = 0;
+-
+-		BitmapFrameHeader frameHeader;
+-
+-		for( ;; )
+-		{
+-			int bytesRead = pcSource->Read( buffer, sizeof( buffer ) );
+-
+-			if( bytesRead == 0 )
+-				break;
+-
+-			if( trans == NULL )
+-			{
+-				int error = factory->FindTranslator( "", TRANSLATOR_TYPE_IMAGE, buffer, bytesRead, &trans );
+-
+-				if( error < 0 )
+-					return false;
+-			}
+-
+-			trans->AddData( buffer, bytesRead, bytesRead != sizeof( buffer ) );
+-
+-			while( true )
+-			{
+-				if( m->m_pcBitmap == NULL )
+-				{
+-					BitmapHeader BmHeader;
+-
+-					if( trans->Read( &BmHeader, sizeof( BmHeader ) ) != sizeof( BmHeader ) )
+-						break;
+-					m->m_nBitmapFlags |= Bitmap::SHARE_FRAMEBUFFER;
+-					m->SetBitmap( new Bitmap( BmHeader.bh_bounds.Width() + 1, BmHeader.bh_bounds.Height(  ) + 1, CS_RGB32, m->m_nBitmapFlags ) );
+-					if( !m->m_pcBitmap )
+-						break;
+-				}
+-
+-				if( frameSize == 0 )
+-				{
+-					if( trans->Read( &frameHeader, sizeof( frameHeader ) ) != sizeof( frameHeader ) )
+-						break;
+-					x = frameHeader.bf_frame.left * 4;
+-					y = frameHeader.bf_frame.top;
+-					frameSize = frameHeader.bf_data_size;
+-				}
+-
+-				uint8 frameBuffer[8192];
+-
+-				bytesRead = trans->Read( frameBuffer, std::min( frameSize, sizeof( frameBuffer ) ) );
+-				if( bytesRead <= 0 )
+-					break;
+-
+-				frameSize -= bytesRead;
+-				uint8 *DstRaster = m->m_pcBitmap->LockRaster();
+-				int SrcOffset = 0;
+-
+-				for( ; y <= frameHeader.bf_frame.bottom && bytesRead > 0; )
+-				{
+-					int len = std::min( bytesRead, frameHeader.bf_bytes_per_row - x );
+-
+-					memcpy( DstRaster + y * m->m_pcBitmap->GetBytesPerRow() + x, frameBuffer + SrcOffset, len );
+-					if( x + len == frameHeader.bf_bytes_per_row )
+-					{
+-						x = 0;
+-						y++;
+-					}
+-					else
+-					{
+-						x += len;
+-					}
+-					bytesRead -= len;
+-					SrcOffset += len;
+-				}
+-			}
+-		}
+-		if( trans )
+-			delete trans;
+-		if( m->m_pcBitmap )
+-			return 0;
+-		else
+-			return -1;
+-	}
+-	catch( ... )
+-	{
+-		return -1;
+-	}
+-	return -1;
++	if(!pcSource) return -EINVAL;
++	try {
++		// This profile registers one static reader producing a complete BGRA frame.
++		uint8 buf[1024];
++		size_t count=0;
++		while(count<8) {
++			ssize_t n=pcSource->Read(buf+count,8-count);
++			if(n<=0 || size_t(n)>8-count) return -EINVAL;
++			count+=n;
++		}
++		Translator *raw=nullptr;
++		auto *factory=TranslatorFactory::GetDefaultFactory();
++		if(factory->FindTranslator(cType,TRANSLATOR_TYPE_IMAGE,buf,count,&raw) || !raw) return -EINVAL;
++		std::unique_ptr<Translator> trans(raw);
++		if(trans->AddData(buf,count,false)) return -EINVAL;
++		for(;;) {
++			ssize_t n=pcSource->Read(buf,sizeof(buf));
++			if(n<0 || n>ssize_t(sizeof(buf))) return -EIO;
++			if(!n) break;
++			count+=size_t(n);
++			if(count>2*1024*1024 || trans->AddData(buf,n,false)) return -EINVAL;
++		}
++		if(trans->AddData(nullptr,0,true)) return -EINVAL;
++		BitmapHeader hdr{};
++		BitmapFrameHeader frame{};
++		if(trans->Read(&hdr,sizeof(hdr))!=sizeof(hdr) || trans->Read(&frame,sizeof(frame))!=sizeof(frame) ||
++		   hdr.bh_header_size!=sizeof(hdr) || hdr.bh_flags || hdr.bh_frame_count!=1 || hdr.bh_color_space!=CS_RGB32 ||
++		   hdr.bh_bounds.left!=0 || hdr.bh_bounds.top!=0 || hdr.bh_bounds.right<0 || hdr.bh_bounds.right>=256 ||
++		   hdr.bh_bounds.bottom<0 || hdr.bh_bounds.bottom>=256 || frame.bf_header_size!=sizeof(frame) ||
++		   frame.bf_color_space!=CS_RGB32 || frame.bf_frame!=hdr.bh_bounds) return -EINVAL;
++		int w=hdr.bh_bounds.right+1,h=hdr.bh_bounds.bottom+1;
++		if(hdr.bh_bytes_per_row!=w*4 || frame.bf_bytes_per_row!=w*4 || frame.bf_data_size!=uint32(w*h*4))
++			return -EINVAL;
++		uint32 flags=m->m_nBitmapFlags | Bitmap::SHARE_FRAMEBUFFER;
++		std::unique_ptr<Bitmap> pending(new Bitmap(w,h,CS_RGB32,flags));
++		uint8 *raster=pending->LockRaster();
++		if(!raster) return -EIO;
++		bool ok=true;
++		for(int y=0;y<h && ok;y++)
++			ok=trans->Read(raster+y*pending->GetBytesPerRow(),w*4)==w*4;
++		pending->UnlockRaster();
++		if(!ok || trans->Read(buf,1)!=0) return -EIO;
++		m->SetBitmap(pending.release());
++		m->m_nBitmapFlags=flags;
++		return 0;
++	} catch(const std::bad_alloc &) { return -ENOMEM; }
++	  catch(...) { return -EIO; }
+ }
+ 
