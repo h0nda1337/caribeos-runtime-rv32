@@ -46,6 +46,23 @@ def catalog_ids(data):
     return {name:row[0] for name,row in catalog_items(data).items()}
 
 
+def catalog_header(ids):
+    # catcomp's two public interfaces: numeric ID_MSG_* and a deferred os::LString lookup.
+    header=["#pragma once","#include <util/catalog.h>","#ifndef CATALOG_NO_IDS",
+            *(f"#define ID_{n} {i}" for n,i in ids.items()),"#endif","#ifndef CATALOG_NO_LSTRINGS",
+            *(f"#define {n} os::LString({i})" for n,i in ids.items()),"#endif"]
+    return "\n".join(header)+"\n"
+
+
+def resource_bytes(entries):
+    body=bytearray()
+    for name,data in entries.items():
+        key=name.encode("ascii"); mime=b"application/octet-stream"
+        if not key or len(key)>255 or b"\0" in key: raise ValueError("invalid resource name")
+        body+=struct.pack("<iB",len(data),len(key))+key+bytes([len(mime)])+mime+data
+    return struct.pack("<IIqI",0x3020c49b,1,20+len(body),len(entries))+body
+
+
 def encode_catalog(source, ids):
     items=catalog_items(source)
     if {k:v[0] for k,v in items.items()}!=ids:
@@ -77,11 +94,7 @@ def resource_archive(out, files, revision, root):
     for prefix in ["",*(n+"/" for n in locales)]:
         source=blob("resources/"+prefix+"FileBrowser.cd")
         entries[prefix+"FileBrowser.catalog"]=encode_catalog(source,ids)
-    body=bytearray()
-    for name,data in entries.items():
-        key=name.encode("ascii"); mime=b"application/octet-stream"
-        body+=struct.pack("<iB",len(data),len(key))+key+bytes([len(mime)])+mime+data
-    archive=struct.pack("<IIqI",0x3020c49b,1,20+len(body),len(entries))+body
+    archive=resource_bytes(entries)
     (out/"FileBrowser.aresources").write_bytes(archive)
     rows=[]
     for name,data in entries.items():
@@ -101,11 +114,7 @@ def compile_frontier(out, original, files, revision, cxx, compile_unit, nm, gui_
     if objs!=["main.o","application.o","mainwindow.o","toolbar.o"]:
         raise RuntimeError("review changed upstream FileBrowser inventory")
     ids=catalog_ids((out/"resources/FileBrowser.cd").read_bytes())
-    # catcomp's two public interfaces: numeric ID_MSG_* and a deferred os::LString lookup.
-    header=["#pragma once","#include <util/catalog.h>","#ifndef CATALOG_NO_IDS",
-            *(f"#define ID_{n} {i}" for n,i in ids.items()),"#endif","#ifndef CATALOG_NO_LSTRINGS",
-            *(f"#define {n} os::LString({i})" for n,i in ids.items()),"#endif"]
-    (out/"resources/FileBrowser.h").write_text("\n".join(header)+"\n",encoding="ascii")
+    (out/"resources/FileBrowser.h").write_text(catalog_header(ids),encoding="ascii")
     rows=[]
     sha=lambda f: hashlib.sha256(f.read_bytes()).hexdigest()
     for name in objs:

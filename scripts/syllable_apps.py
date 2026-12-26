@@ -83,7 +83,8 @@ class Build:
         data=subprocess.check_output([*GIT,"cat-file","blob",REV+":"+name])
         if hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()!=self.blobs[name]:
             raise ValueError("changed source "+name)
-        data=data.replace(b"\r\n",b"\n")
+        if not name.endswith(".png"):
+            data=data.replace(b"\r\n",b"\n")
         path.parent.mkdir(parents=True,exist_ok=True)
         path.write_bytes(data)
         self.record["sources"][name]=sha(path)
@@ -120,9 +121,9 @@ class Build:
             shutil.copyfile(BASE/unit,OUT/unit)
         self.patch("metrics")
 
-    def server(self):
-        # Reuse exactly the audited server objects, replacing only the window
-        # protocol adapter. Keep experimental sessions out of the PNG profile.
+    def server(self,folder=OUT,overrides=None):
+        # Reuse audited objects except the explicitly rebuilt protocol units.
+        overrides=overrides or {"sapplication.o":OUT/"sapplication.cpp"}
         inputs=json.loads((BASE/"entry-summary.json").read_text())["link"]["inputs"]
         objects=[]
         archives=[]
@@ -134,18 +135,18 @@ class Build:
                 raise ValueError("non-build input")
             check(path,item["sha256"])
             if path==original:
-                obj=OUT/"caribe_window_service.o"
+                obj=folder/"caribe_window_service.o"
                 self.run(["-DCARIBE_SYLLABLE_APPS","-c",service],obj).check_returncode()
                 objects.append(obj)
-            elif path==BASE/"sapplication.o":
-                obj=self.unit(OUT/"sapplication.cpp")
-                if not obj: raise ValueError("font service compilation failed")
+            elif path.parent==BASE and path.name in overrides:
+                obj=self.unit(overrides[path.name])
+                if not obj: raise ValueError("service compilation failed: "+path.name)
                 objects.append(obj)
             elif path.suffix==".o": objects.append(path)
             elif path.suffix==".a": archives.append(path)
             else: raise ValueError("unexpected input")
-        if objects.count(OUT/"caribe_window_service.o")!=1: raise ValueError("wrong service inventory")
-        server=OUT/"appserver.elf"
+        if objects.count(folder/"caribe_window_service.o")!=1: raise ValueError("wrong service inventory")
+        server=folder/"appserver.elf"
         self.run([*objects,"-Wl,--gc-sections","-Wl,--start-group",*archives,
                   "-Lbuild/cxx-rv32-sysroot/usr/lib/rv32imac/ilp32","-lstdc++","-Wl,--end-group"],server).check_returncode()
         self.record["server"]={"elfSha256":sha(server),"adapterSha256":sha(service),

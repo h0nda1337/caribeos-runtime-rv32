@@ -12,7 +12,7 @@
 
 using namespace os;
 
-bool os_priv::DirKeeper::Dispatch(Message *request,const Messenger &target) {
+bool os_priv::DirKeeper::Dispatch(Message *request,const Messenger &target,const char *app) {
     const uint32 code=request->GetCode();
     if(code!=Read && code!=Presented) return false;
     int32 generation=0, count=0, error=0;
@@ -22,8 +22,8 @@ bool os_priv::DirKeeper::Dispatch(Message *request,const Messenger &target) {
         return true;
     if(code==Presented) {
         if(!request->FindInt32("count",&count) && !request->FindInt32("error",&error)) {
-            printf("[FileBrowser] layout generation=%d path=%s icons=%d error=%d\n",
-                   generation,path,count,error);
+            printf("[%s] layout generation=%d path=%s icons=%d error=%d\n",
+                   app,generation,path,count,error);
             fflush(stdout);
         }
         return true;
@@ -54,8 +54,8 @@ bool os_priv::DirKeeper::Dispatch(Message *request,const Messenger &target) {
             if(lstat(full.c_str(),&st)) { error=errno; break; }
             if(page.AddString("name",name) || page.AddInt32("mode",st.st_mode) ||
                page.AddInt64("size",st.st_size)) { error=ENOMEM; break; }
-            printf("[FileBrowser] entry generation=%d type=%c name=%s\n",
-                   generation,S_ISDIR(st.st_mode)?'d':S_ISLNK(st.st_mode)?'l':'f',name);
+            printf("[%s] entry generation=%d type=%c name=%s\n",
+                   app,generation,S_ISDIR(st.st_mode)?'d':S_ISLNK(st.st_mode)?'l':'f',name);
             ++length;
         }
         if(error || !length) break;

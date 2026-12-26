@@ -21,17 +21,8 @@ INITRD=BUILD/"initrd-browser.img"
 REPORT=BUILD/"syllable-browser-gates"
 ORACLE=ROOT/"docs/evidence/syllable-browser-20261226/scanouts.json"
 
-class Browser(Display):
-    def click(self,x,y,count=1):
-        self.pointer(x,y)
-        for down in (True,False)*count:
-            self.qmp.call("input-send-event",events=[{"type":"btn","data":{"down":down,"button":"left"}}])
-            time.sleep(.085)
-        self.pointer(0,0)
-
-
 def boot(disk,smp,bios,dest,live=False):
-    display=Browser(dest)
+    display=Display(dest)
     visits=[]
     oracle=json.loads(ORACLE.read_text())
     with guest(disk,smp,bios,dest,display,visible=live) as (uart,wait,serial):

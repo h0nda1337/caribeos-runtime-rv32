@@ -1,0 +1,47 @@
+--- a/server.cpp
++++ b/server.cpp
+@@ -847,5 +847,5 @@
+ 		{
+ 			// Until each legacy handler has a validated wire contract, expose only these typed calls.
+-			if( (nCode != DR_CREATE_APP && nCode != DR_GET_MOUSE_CFG && nCode != DR_GET_DEFAULT_FONT && nCode != AR_OPEN_WINDOW) ||
++			if( (nCode != DR_CREATE_APP && nCode != DR_GET_MOUSE_CFG && nCode != DR_GET_DEFAULT_FONT && nCode != AR_OPEN_WINDOW && nCode != DR_GET_DESKTOP_MAX_WINFRAME) ||
+ 			    !caribe_peer_reply_matches( pBuffer, received, peer ) ) continue;
+ 			switch ( nCode )
+@@ -882,4 +882,12 @@
+ 						if( cReq.Unflatten( pBuffer, received ) < 0 || uint32( cReq.GetCode() ) != nCode ) break;
+ 
++						if(nCode==DR_GET_DESKTOP_MAX_WINFRAME) {
++							int32 desktop;
++							if(!SrvApplication::FindApp(peer.pid) || cReq.FindInt32("desktop",&desktop) ||
++							   (desktop!=0 && desktop!=os::Desktop::ACTIVE_DESKTOP)) {
++								Message denied; denied.AddInt32("error",EINVAL);
++								cReq.SendReply(&denied,(Handler*)nullptr,200000); break;
++							}
++						}
+ 						if( nCode == AR_OPEN_WINDOW ) { SrvApplication::OpenNativeWindow(cReq, peer); break; }
+ 						if( nCode == DR_CREATE_APP ) {
+--- a/sapplication.cpp
++++ b/sapplication.cpp
+@@ -956,5 +956,5 @@
+ 				if( nDesktop == get_active_desktop() || nDesktop == os::Desktop::ACTIVE_DESKTOP )
+ 				{
+-					cReply.AddInt32( "screen_area", g_pcScreenBitmap->m_hArea );
++					cReply.AddInt32( "screen_area", -1 );
+ 				}
+ 				cReply.AddInt32( "error", 0 );
+@@ -1690,5 +1690,5 @@
+ 		}
+ 		if( peer.pid != m_hOwner ) continue;
+-		if( code == AR_CREATE_BITMAP || code == AR_DELETE_BITMAP || code == AR_CREATE_FONT || code == AR_DELETE_FONT || code == AR_SET_FONT_FAMILY_AND_STYLE ||
++		if( code == AR_LOCK_DESKTOP || code == AR_CREATE_BITMAP || code == AR_DELETE_BITMAP || code == AR_CREATE_FONT || code == AR_DELETE_FONT || code == AR_SET_FONT_FAMILY_AND_STYLE ||
+ 		    code == AR_SET_FONT_PROPERTIES || code == AR_GET_STRING_WIDTHS || code == AR_GET_TEXT_EXTENTS ) {
+ 			m_controller.submit({code, bytes, len, peer});
+@@ -1771,4 +1771,8 @@
+ 	if( req.Unflatten(static_cast<const uint8*>(r.bytes), r.size) || uint32(req.GetCode()) != r.code ) return;
+ 	int error = 0;
++	if(r.code==AR_LOCK_DESKTOP) {
++		int32 desktop;
++		if(req.FindInt32("desktop",&desktop) || (desktop!=0 && desktop!=os::Desktop::ACTIVE_DESKTOP)) error=EINVAL;
++	}
+ 	if( r.code == AR_SET_FONT_PROPERTIES || r.code == AR_SET_FONT_FAMILY_AND_STYLE ) {
+ 		int32 id = 0;

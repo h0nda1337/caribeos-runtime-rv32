@@ -312,16 +312,26 @@ void SrvApplication::OpenNativeWindow(Message &req, const CaribePeer &peer) {
     void *cookie = nullptr;
     int32 events, flags, desktops;
     int err = EINVAL;
+    auto geometry_ok=[&]() {
+#ifdef CARIBE_SYLLABLE_DESKTOP
+        if(flags==(WND_NO_BORDER|WND_BACKMOST|WND_SINGLEBUFFER) && uint32(desktops)==ALL_DESKTOPS &&
+           frame==Rect(0,0,799,599) && app->GetName()=="application/syllable-Desktop") {
+            for(auto *other=s_pcFirstApp;other;other=other->m_pcNext)
+                for(auto *win:other->m_cWindows) if(win->GetFlags() & WND_BACKMOST) return false;
+            return true;
+        }
+#endif
+        return flags==WND_SINGLEBUFFER && desktops==CURRENT_DESKTOP && bounded(frame,8,32,791,591) &&
+               frame.Width()>=96 && frame.Width()<=512 && frame.Height()>=48 && frame.Height()<=384;
+    };
     if (!app || peer.events <= 0 || peer.events == peer.reply ||
         req.FindInt32("event_port",&events) || events != peer.events) err = EPERM;
     else if (app->m_cWindows.size() >= 4) err = ENOSPC;
     else if (!req.FindString("title",&title) && *title && strlen(title) <= 63 &&
              caribe_width::utf8(reinterpret_cast<const uint8_t*>(title),strlen(title)) &&
              !req.FindPointer("user_obj",&cookie) && cookie &&
-             !req.FindInt32("flags",&flags) && flags == WND_SINGLEBUFFER &&
-             !req.FindInt32("desktop_mask",&desktops) && desktops == CURRENT_DESKTOP &&
-             !req.FindRect("frame",&frame) && bounded(frame,8,32,791,591) &&
-             frame.Width() >= 96 && frame.Width() <= 512 && frame.Height() >= 48 && frame.Height() <= 384) {
+             !req.FindInt32("flags",&flags) && !req.FindInt32("desktop_mask",&desktops) &&
+             !req.FindRect("frame",&frame) && geometry_ok()) {
         Port cmd{caribe_peer_channel(get_app_server_port(),peer.pid,events)};
         if (cmd.id <= 0) err = errno;
         else {

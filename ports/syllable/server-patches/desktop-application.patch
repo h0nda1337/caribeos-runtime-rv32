@@ -1,0 +1,245 @@
+--- a/desktop/desktop.h
++++ b/desktop/desktop.h
+@@ -37,4 +37,5 @@
+ 	Desktop();
+ 	~Desktop();
++	os::Messenger DirectoryTarget() const { return os::Messenger(m_pcView); }
+ 	void HandleMessage( os::Message* );
+ 	bool OkToQuit();
+--- a/desktop/desktop.cpp
++++ b/desktop/desktop.cpp
+@@ -31,7 +31,10 @@
+ #include "messages.h"
+ #include "resources/desktop.h"
++#include "caribe_session.h"
++#include <stdexcept>
+ 
+ #undef NEW_FILESYSTEM
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ static void create_desktop_icon( os::String cAim, os::String cName, os::String cIcon )
+ {
+@@ -48,13 +51,24 @@
+ 	}
+ }
++#else
++static os::Rect desktop_frame()
++{
++	const auto resolution=os::Desktop().GetResolution();
++	if(resolution.x<1 || resolution.y<1) throw std::runtime_error("Desktop: no screen");
++	return os::Rect(0,0,resolution.x-1,resolution.y-1);
++}
++#endif
+ 
+-Desktop::Desktop() : os::Window( os::Rect(), "desktop", MSG_DESKTOP_TITLE, os::WND_NO_BORDER | os::WND_BACKMOST, os::ALL_DESKTOPS )
++Desktop::Desktop() : os::Window( desktop_frame(), "desktop", MSG_DESKTOP_TITLE, os::WND_NO_BORDER | os::WND_BACKMOST | os::WND_SINGLEBUFFER, os::ALL_DESKTOPS )
+ {
+ 	const char *pzHome = getenv( "HOME" );
++	if(!pzHome || *pzHome!='/') throw std::runtime_error("Desktop: missing HOME");
+ 	os::Path cPath = os::Path( pzHome );
+ 	cPath.Append( "Desktop" );
+ 	
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	os::Desktop cDesktop;
+ 	SetFrame( os::Rect( os::Point( 0, 0 ), os::Point( cDesktop.GetResolution() ) ) );
++#endif
+ 	
+ 	/* Create icon view */
+@@ -76,4 +90,5 @@
+ 	m_bFontShadows = true;
+ 	
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	/* Load settings */
+ 	os::Settings* pcSettings = new os::Settings();
+@@ -141,4 +156,5 @@
+ 	write_attr( nFile, "DesktopLink::Trash", O_TRUNC, ATTR_TYPE_STRING, MSG_DESKTOP_SYMLINKS_TRASH.c_str(), 0, strlen( MSG_DESKTOP_SYMLINKS_TRASH.c_str() ) );
+ 	close( nFile );
++#endif
+ 
+ 	LoadBackground();
+@@ -152,4 +168,5 @@
+ 		m_pcView->SetTextShadowColor( os::Color32_s( 80, 80, 80 ) );
+ 	
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	/* Register calls  */
+ 	try
+@@ -180,4 +197,5 @@
+ 	
+ 	LaunchFiles();
++#endif
+ 	
+ 	
+@@ -186,4 +204,5 @@
+ Desktop::~Desktop()
+ {
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	try
+ 	{
+@@ -199,4 +218,5 @@
+ 	{
+ 	}
++#endif
+ }
+ 
+@@ -211,4 +231,5 @@
+ 			{
+ 				/* Launch filemanager */
++#ifndef CARIBE_SYLLABLE_READONLY
+ 				if( fork() == 0 )
+ 				{
+@@ -216,4 +237,7 @@
+ 					execlp( "/system/programs/FileBrowser", "/system/programs/FileBrowser", zPath.c_str(), NULL );
+ 				}
++#else
++				caribe_session::open(zPath.c_str());
++#endif
+ 			}
+ 			break;
+@@ -248,7 +272,6 @@
+ void Desktop::ScreenModeChanged( const os::IPoint& cRes, os::color_space eSpace )
+ {
+-	os::Desktop cDesktop;
+-	SetFrame( os::Rect( os::Point( 0, 0 ), os::Point( cDesktop.GetResolution() ) ) );
+-	m_pcView->SetFrame( os::Rect( os::Point( 0, 0 ), os::Point( cDesktop.GetResolution() ) ) );
++	SetFrame( desktop_frame() );
++	m_pcView->SetFrame( GetBounds() );
+ 	LoadBackground();
+ }
+@@ -256,9 +279,8 @@
+ void Desktop::DesktopActivated( int nDesktop, bool bActive )
+ {
+-	os::Desktop cDesktop;
+-	SetFrame( os::Rect( os::Point( 0, 0 ), os::Point( cDesktop.GetResolution() ) ) );
+-	m_pcView->SetFrame( os::Rect( os::Point( 0, 0 ), os::Point( cDesktop.GetResolution() ) ) );
++	if(bActive && desktop_frame()!=GetFrame()) ScreenModeChanged(os::Desktop().GetResolution(),os::CS_RGB32);
+ }
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ void Desktop::LaunchFiles()
+ {
+@@ -296,4 +318,5 @@
+ 
+ 
++#endif
+ void Desktop::SetBackground( os::String zBackground )
+ {
+@@ -301,5 +324,7 @@
+ 	
+ 	LoadBackground();
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	SaveSettings();
++#endif
+ }
+ 
+@@ -307,9 +332,13 @@
+ {
+ 	m_bSingleClick = bSingleClick;
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	os::Message cMsg;
+ 	cMsg.AddBool( "single_click", bSingleClick );
+ 	m_pcSetSingleClickEv->PostEvent( &cMsg );
++#endif
+ 	m_pcView->SetSingleClick( bSingleClick );
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	SaveSettings();
++#endif
+ }
+ 
+@@ -323,7 +352,10 @@
+ 		m_pcView->SetTextShadowColor( os::Color32_s( 255, 255, 255 ) );
+ 	
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	SaveSettings();
++#endif
+ }
+ 		
++#ifndef CARIBE_SYLLABLE_READONLY
+ void Desktop::SaveSettings()
+ {
+@@ -336,4 +368,5 @@
+ }
+ 
++#endif
+ void Desktop::LoadBackground()
+ {
+--- a/desktop/application.cpp
++++ b/desktop/application.cpp
+@@ -23,24 +23,30 @@
+ #include "messages.h"
+ #include <iostream>
++#include "caribe_directory.h"
++#include "caribe_session.h"
++#include <translation/translator.h>
++#include <stdexcept>
+ 
+ App::App() : os::Application( "application/syllable-Desktop" )
+ {
+-	SetCatalog("desktop.catalog");
++	if(!SetCatalog("desktop.catalog")) throw std::runtime_error("Desktop: missing catalog");
++	os::TranslatorFactory::GetDefaultFactory()->LoadAll();
+ 
+ 	m_pcDesktop = new Desktop();
++	m_cDirectory=m_pcDesktop->DirectoryTarget();
+ 	m_pcDesktop->Show();
+ 	m_pcDesktop->MakeFocus();
+ 	
+-	/* Make our port public */
+-	SetPublic( true );
++	caribe_session::ready(GetMsgPort());
+ }
+ 
+ bool App::OkToQuit()
+ {
+-	return( false );
++	return true;
+ }
+ 
+ void App::HandleMessage( os::Message* pcMessage )
+ {
++	if(os_priv::DirKeeper::Dispatch(pcMessage,m_cDirectory,"Desktop")) return;
+ 	//dbprintf( "Got message!\n" );
+ 	switch( pcMessage->GetCode() )
+@@ -92,4 +98,5 @@
+ 			break;
+ 		}
++#ifndef CARIBE_SYLLABLE_READONLY
+ 		case M_SET_BACKGROUND:
+ 		{
+@@ -101,4 +108,5 @@
+ 		}
+ 
++#endif
+ 		case M_REFRESH:
+ 		{
+--- a/desktop/application.h
++++ b/desktop/application.h
+@@ -24,4 +24,5 @@
+ #include <util/application.h>
+ #include <gui/window.h>
++#include <util/messenger.h>
+ 
+ class Desktop;
+@@ -34,4 +35,5 @@
+ 	virtual void HandleMessage( os::Message* pcMessage );
+ private:
++	os::Messenger m_cDirectory;
+ 	Desktop* m_pcDesktop;
+ };
+--- a/desktop/main.cpp
++++ b/desktop/main.cpp
+@@ -20,4 +20,7 @@
+ 
+ #include "application.h"
++#include "thread_runtime.h"
++#include "looper_runtime.h"
++#include <cstdio>
+ 
+ int main( int argc, char *argv[] )
+@@ -25,4 +28,7 @@
+ 	App* pcApp = new App();
+ 	pcApp->Run();
++	caribe_looper_flush_debug();
++	if(os::Application::GetInstance() || caribe_syllable_threads_shutdown()) return 2;
++	puts("[Desktop] window worker joined PASS");
+ 	return( 0 );
+ }

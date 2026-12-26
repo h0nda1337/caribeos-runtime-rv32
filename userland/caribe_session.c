@@ -4,19 +4,26 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 extern char **environ;
 struct session {
     const char *name, *program, *status;
 };
-static const struct session sessions[] = {
+static struct session sessions[] = {
     {"syllable", "/bin/syllable-component", "AppServer decorator component only"},
     {"wayland", NULL, "blocked: AF_UNIX/SCM_RIGHTS/shared VM/epoll"},
     {"x11", NULL, "blocked: Wayland compositor and Xwayland port"}};
 int main(int argc, char **argv) {
     char selected[48] = "syllable", line[80];
+    struct stat st;
     unsigned int i;
     setvbuf(stdout, NULL, _IONBF, 0);
+    /* Small control images intentionally contain only the decorator demo. */
+    if (!stat("/bin/SyllableSession", &st) && S_ISREG(st.st_mode)) {
+        sessions[0].program = "/bin/SyllableSession";
+        sessions[0].status = "native AppServer + Desktop + FileBrowser";
+    }
     if (argc == 2 && !strcmp(argv[1], "--list")) {
         for (i = 0; i < sizeof(sessions) / sizeof(sessions[0]); i++)
             printf("%s: %s\n", sessions[i].name, sessions[i].status);
