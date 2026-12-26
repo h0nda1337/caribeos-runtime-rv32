@@ -80,6 +80,7 @@ class PanelReceipts(unittest.TestCase):
         result={"shells":[dict(pid=8,keys=12,signal=1)],
                 "editors":[dict(path="/usr/lib/caribe.note",bytes=65)]}
         trace="""[XNU-CaribeOS] Mach calendar UTC seconds=1709210710
+[AppServer] WR_RENDER blits=70 presents=1
 [linux-clone] real task/thread child pid=9 parent=8 affinity=cpu0
 [linux-process] fork child pid=9 entered U-mode cpu=0
 [linux-exec] execve path=/bin/date transactional commit pid=9 generation=1 ok PASS
@@ -94,7 +95,11 @@ class PanelReceipts(unittest.TestCase):
 [DockClock] detached ticks=40 changes=10 switches=3
 """
         self.assertEqual(verify_clock(trace,result)["datePid"],9)
+        self.assertEqual(verify_clock(trace,result)["firstBatchBlits"],70)
+        with self.assertRaises(RuntimeError):
+            verify_clock(trace+"AppServer: native scanout failed (errno 5)\n",result)
         for old,new in (("parent=8","parent=2"),("ticks=40","ticks=1"),("changes=10","changes=1"),
+                        ("blits=70","blits=1"),("presents=1","presents=2"),
                         ("switches=3","switches=4"),("detached","missing"),("UTC=1709210713","UTC=0"),
                         ("window worker joined PASS","early action")):
             with self.subTest(old=old),self.assertRaises(RuntimeError):

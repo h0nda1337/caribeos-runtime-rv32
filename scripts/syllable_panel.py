@@ -11,7 +11,8 @@ from syllable_studio import ORACLE as STUDIO_ORACLE, verify_session
 
 ORACLE=STUDIO_ORACLE.with_name("panel-scanouts.json")
 BASE="2024-02-29T12:45:10"
-DYNAMIC={"tick","tock","again","note"}
+SAMPLES=tuple("transition%d"%n for n in range(8))
+DYNAMIC={"tick","tock","again","note",*SAMPLES}
 
 
 def clock_change(first,second,*,seconds=False):
@@ -39,7 +40,11 @@ def exercise(display,expect,capture,serial):
     display.pointer(0,0)
     time.sleep(2)
     first=capture("tick",dynamic=True)
-    time.sleep(1)
+    for name in SAMPLES:
+        time.sleep(.125)
+        frame=capture(name,dynamic=True)
+        if ImageChops.difference(first,frame).getbbox():
+            clock_change(first,frame,seconds=True)
     second=capture("tock",dynamic=True)
     clock_change(first,second,seconds=True)
     toggle()
@@ -86,13 +91,17 @@ def verify_clock(trace,result):
     one(rf"\[linux-clone\] real task/thread child pid={pid} parent={parent} affinity=cpu0")
     one(rf"\[linux-process\] fork child pid={pid} entered U-mode cpu=0")
     one(rf"\[linux-process\] pid={pid} state=ZOMBIE .*")
+    blits=int(one(r"\[AppServer\] WR_RENDER blits=(\d+) presents=1"))
+    if blits<8 or "native scanout failed" in trace:
+        raise RuntimeError("missing batched render or failed scanout")
     mach=int(one(r"\[XNU-CaribeOS\] Mach calendar UTC seconds=(\d+)"))
     start=int(one(r"\[DockClock\] attached UTC=(\d+)"))
     ticks,changes,switches=map(int,one(r"\[DockClock\] detached ticks=(\d+) changes=(\d+) switches=(\d+)"))
     if (not 1709210709<=mach<=start<1709210770 or switches!=3 or
             ticks<8 or not switches+3<=changes<=ticks+switches+1):
         raise RuntimeError("wrong clock source or timer lifecycle")
-    return dict(attachedUtc=start,ticks=ticks,changes=changes,switches=switches,datePid=int(pid))
+    return dict(attachedUtc=start,ticks=ticks,changes=changes,switches=switches,datePid=int(pid),
+                firstBatchBlits=blits)
 
 
 def session(disk,dest,smp,bios,live=False):

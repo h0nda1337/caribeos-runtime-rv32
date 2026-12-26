@@ -32,8 +32,12 @@ The other fixed-scanout profiles keep the status view off.
 * `./testproject.ps1 -Mode panel-check` rebuilds and exercises the
   integrated desktop across OpenSBI UP/SMP and SecureSBI SMP. Only these
   graphical tests set a fixed guest RTC. Five full images must match
-  twice; four moving frames must agree with their peers outside the
-  clock. The session checks PTY focus, timer teardown and page accounting.
+  twice; eight intermediate samples between two different time readings
+  must match the first outside the digits. AppServer copies damaged
+  rectangles as before but presents once per accepted WR_RENDER packet,
+  so drawing the clock background cannot expose its intermediate strips.
+  This does not make separate packets atomic. The session checks batching,
+  PTY focus, timer teardown and page accounting.
   Screenshots and receipts: `build/syllable-panel-gates`.
 
 XNU takes a single read-only sample of the

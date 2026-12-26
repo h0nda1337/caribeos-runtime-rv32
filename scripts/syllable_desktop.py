@@ -201,8 +201,11 @@ class SessionBuild(Build):
             adapters.append(self.compile(DESK/source.name))
             key="taskAdapter" if name=="caribe_tasks" else "clipboardAdapter"
             self.record[key]={p.name:sha(p) for p in (source,source.with_suffix(".h"))}
-        self.server(DESK,{name+".o":DESK/(name+".cpp") for name in ("sapplication",*units)},
-                    adapters)
+        display=ROOT/"ports/syllable/server-native/caribe_display.cpp"
+        overrides={name+".o":DESK/(name+".cpp") for name in ("sapplication",*units)}
+        overrides["caribe_display.o"]=display
+        self.record["displayAdapter"]={p.name:sha(p) for p in (display,display.with_suffix(".h"))}
+        self.server(DESK,overrides,adapters)
         self.record.setdefault("images",{})["appserver.elf"]=sha(DESK/"appserver.elf")
 
     def supervisor(self):

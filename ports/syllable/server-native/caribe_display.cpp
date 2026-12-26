@@ -8,11 +8,37 @@
 #include <uapi/caribe_area.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <cstdio>
 #include <memory>
 #include <sys/ioctl.h>
 #include <unistd.h>
 
 using namespace os;
+
+#ifdef CARIBE_SYLLABLE_DESKTOP
+// Only the AppServer controller can submit display ioctls. Nested dispatch
+// joins the same frame; drawing outside WR_RENDER remains synchronous.
+namespace {
+unsigned render_depth, pending_blits;
+int pending_fd;
+bool reported_batch;
+}
+
+CaribeRenderBatch::CaribeRenderBatch() { ++render_depth; }
+
+CaribeRenderBatch::~CaribeRenderBatch() {
+    if (--render_depth || !pending_blits) return;
+    const unsigned blits = pending_blits;
+    pending_blits = 0;
+    if (ioctl(pending_fd, CARIBE_GFX_PRESENT, 0) < 0)
+        dbprintf("AppServer: native scanout failed (errno %d)\n", errno);
+    else if (blits >= 8 && !reported_batch) {
+        reported_batch = true;
+        printf("[AppServer] WR_RENDER blits=%u presents=1\n", blits);
+        fflush(stdout);
+    }
+}
+#endif
 
 namespace {
 screen_mode fixed_mode(int w, int h, int pitch, color_space cs) {
@@ -100,7 +126,18 @@ public:
         caribe_gfx_blit b = {CARIBE_GFX_ABI, uint32(damage.left), uint32(damage.top),
             uint32(damage.Width()+1), uint32(damage.Height()+1), uint32(mode.m_nBytesPerLine),
             uint32(reinterpret_cast<uintptr_t>(start)), 0};
-        if (ioctl(fd, CARIBE_GFX_BLIT, &b) < 0 || ioctl(fd, CARIBE_GFX_PRESENT, 0) < 0)
+        if (ioctl(fd, CARIBE_GFX_BLIT, &b) < 0) {
+            dbprintf("AppServer: native scanout failed (errno %d)\n", errno);
+            return;
+        }
+#ifdef CARIBE_SYLLABLE_DESKTOP
+        if (render_depth) {
+            pending_fd = fd;
+            ++pending_blits;
+            return;
+        }
+#endif
+        if (ioctl(fd, CARIBE_GFX_PRESENT, 0) < 0)
             dbprintf("AppServer: native scanout failed (errno %d)\n", errno);
     }
 };

@@ -11,6 +11,7 @@
 #endif
 #include "caribe_font_wire.h"
 #ifdef CARIBE_SYLLABLE_DESKTOP
+#include "caribe_display.h"
 #include "caribe_tasks.h"
 #endif
 #ifdef CARIBE_SYLLABLE_LABEL
@@ -460,8 +461,12 @@ void SrvApplication::PollNativeWindows(bool shutdown) {
 #endif
 #endif
             else if (code == WR_RENDER) {
-                if (render_ok(*win,packet,len,peer)) win->DispatchMessage(&packet,code);
-                else if (peer.reply > 0) {
+                if (render_ok(*win,packet,len,peer)) {
+#ifdef CARIBE_SYLLABLE_DESKTOP
+                    CaribeRenderBatch frame;
+#endif
+                    win->DispatchMessage(&packet,code);
+                } else if (peer.reply > 0) {
                     int32 error = -EINVAL;
                     send_msg_x(peer.reply,0,&error,sizeof(error),200000);
                 }
