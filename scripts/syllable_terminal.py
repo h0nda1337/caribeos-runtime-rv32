@@ -44,13 +44,28 @@ def verify_shells(trace,pids,live=False):
                            exit=int(end[1]),signal=int(end[2]),decoration=bool(closed)))
     if not live:
         if ([(s["exit"],s["signal"],s["decoration"],s["keys"]) for s in shells]!=
-                [(0,0,False,91),(-1,1,True,55),(-1,1,False,10)]):
+                [(0,0,False,91),(-1,1,True,55),(-1,1,False,144)]):
             raise RuntimeError("wrong input, exit, hangup or decoration")
         once(rf"\[session\] stop Terminal pid={controllers[-1]} via M_QUIT")
-        commands=matches(r"\[linux-exec\] execve path=/bin/caribectl transactional commit pid=(\d+) generation=1 .* PASS")
-        if len(commands)!=1: raise RuntimeError("missing external command")
-        child(int(commands[0]),shells[-1]["pid"],"caribectl")
-        if any(marker in trace for marker in ("5.3.5(1)-release","echo $BASH_VERSION","[stage1-caribectl] done","CaribeOS:~$")):
+        commands=matches(r"\[linux-exec\] execve path=/bin/(tty|uname|ls|cat|wc|head|sleep|clear|caribectl)"
+                         r" transactional commit pid=(\d+) generation=1 .* PASS")
+        names=[name for name,_ in commands]
+        if (names[:5]!=["tty","uname","ls","ls","cat"] or sorted(names[5:7])!=["cat","wc"] or
+                names[7:]!=["head","sleep","clear","caribectl"]):
+            raise RuntimeError("wrong tools, pipeline or execution order")
+        seen=set(pids.values())|{s["pid"] for s in shells}
+        for name,pid in commands:
+            if int(pid) in seen: raise RuntimeError("reused command PID")
+            seen.add(int(pid))
+            child(int(pid),shells[-1]["pid"],name)
+            once(rf"\[linux-process\] pid={pid} state=ZOMBIE .*")
+        sleeper=commands[8][1]
+        once(r"\[linux\] exit signal=2")
+        if not re.search(rf"^\[linux-exec\] execve path=/bin/sleep transactional commit pid={sleeper} .* PASS\r?\n"
+                         rf"\[linux\] exit signal=2\r?\n\[linux-process\] pid={sleeper} state=ZOMBIE ",trace,re.M):
+            raise RuntimeError("SIGINT did not terminate sleep")
+        if any(marker in trace for marker in ("5.3.5(1)-release","echo $BASH_VERSION","[stage1-caribectl] done",
+                                              "CaribeOS:~$","/dev/pts/0","NAME=CaribeOS","cat caribe.note")):
             raise RuntimeError("terminal traffic leaked to serial")
     return shells
 
@@ -83,7 +98,7 @@ def check_scanouts(frames,expected):
     if {k:v["rgb"] for k,v in frames.items()}!=expected:
         raise RuntimeError("unexpected terminal scanout")
     for first,second in (("shell","restored"),("empty","empty2"),("initial","start2"),
-                         ("initial","start3"),("menu","menu2")):
+                         ("initial","start3"),("menu","menu2"),("initial","cleared")):
         if frames[first]["rgb"]!=frames[second]["rgb"]:
             raise RuntimeError("not restored: "+first)
 
@@ -111,6 +126,26 @@ class Keyboard:
             name=self.shifted.get(c,self.plain.get(c,c.lower()))
             self.tap(name,"shift" if c.isupper() or c in self.shifted else None)
         if submit: self.tap("ret")
+
+
+def exercise_tools(keys,expect,capture,serial):
+    for command,frame in (("tty","tty"),("uname -m","machine"),("ls -F /usr","usr"),
+                          ("cd /usr/lib","cwd"),("ls","library"),("cat caribe.note","note"),
+                          ("cat caribe.note | wc -l","pipeline"),("head -n 1 /etc/os-release","system")):
+        keys.line(command)
+        capture(frame)
+    mark=len(serial)
+    keys.line("sleep 15")
+    expect(rb"^\[linux-exec\] execve path=/bin/sleep transactional commit",mark)
+    time.sleep(.5)
+    keys.tap("c","ctrl")
+    expect(rb"^\[linux\] exit signal=2",mark)
+    time.sleep(.7)
+    keys.line("echo $?")
+    capture("sigint")
+    keys.line("cd; clear")
+    capture("cleared")
+
 
 
 def exercise(display,expect,capture,serial):
@@ -168,6 +203,7 @@ def exercise(display,expect,capture,serial):
     capture("empty2")
     select(77,rb"^\[Terminal\] PTY master child=\d+ sid=pgid=child","menu2")
     capture("start3")
+    exercise_tools(keys,expect,capture,serial)
     select(47,rb"^\[FileBrowser\] layout generation=1 path=/usr icons=2 error=0")
     capture("mix0")
     select(122,rb"^\[syllable-label\] paint=\d+ epoch=0")

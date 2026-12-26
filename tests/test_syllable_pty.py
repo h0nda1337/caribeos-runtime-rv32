@@ -13,7 +13,8 @@ with patch.object(sys,"path",[str(SCRIPTS),*sys.path]):
 
 check=gate["check_probe"]
 OFF=gate["OFF"]+"\r\n"
-OK="\r\n".join([gate["DISCIPLINE"],
+OK="\r\n".join(["[pty] getdents ptmx pts relative slave inode PASS",gate["DISCIPLINE"],
+                "[pty] ttyname typeahead NOW DRAIN FLUSH raw boundary EOF ring=2048 PASS",
                 "[pty] poll VTIME and interbyte VMIN deadlines PASS",
                 "[pty] SIGWINCH pselect blocking-read foreground signal=2 PASS",
                 "[pty] SIGWINCH pselect blocking-read foreground signal=1 PASS",
@@ -38,6 +39,6 @@ class PtyReceipts(unittest.TestCase):
         for a,b in (("pid=6 generation","pid=9 generation"),("pid=6","pid=2"),("status=7","status=0"),
                     ("generation=1","generation=2"),("arithmetic=42","arithmetic=41"),
                     ("signal=2","signal=1"),("signal=1","signal=2"),("VTIME","missing"),
-                    ("UART-isolated","missing"),("reopened","failure")):
+                    ("typeahead","missing"),("inode","missing"),("UART-isolated","missing"),("reopened","failure")):
             with self.subTest(marker=a), self.assertRaises(RuntimeError):
                 check(OK.replace(a,b),True)

@@ -13,8 +13,9 @@ the second reuses those local builds and opens a QEMU display.
 
 A private HFS+ copy boots through the firmware and CaribeBootX ELF. The
 session manager selects Syllable from the read-only initrd. Type in the
-focused Terminal. Try `echo $BASH_VERSION`, `pwd`, `cd /usr/lib`, `echo *`
-or `caribectl`. Up recalls the last command; Ctrl+C cancels a line. The
+focused Terminal. Try `echo $BASH_VERSION`, `tty`, `ls -F /usr`,
+`cd /usr/lib`, `cat caribe.note | wc -l` or `caribectl`. Up recalls the
+last command; Ctrl+C cancels a line or interrupts `sleep 15`. The
 leftmost titlebar button closes the terminal. The first button on the
 right minimizes it; click its task icon to restore. Use the top-left
 Syllable menu to reopen Terminal, start FileBrowser or About, or Quit the
@@ -42,15 +43,33 @@ desktop. The shell runs inside the guest, not in the host console.
   limits, not a hardcoded desktop budget. Other Dock profiles keep their
   original limits. Use `-Mode limits-check` for both configurations.
 
+## Command tools
+
+The terminal image includes ten small CaribeOS applets built from
+[`caribe_tools.c`](../userland/caribe_tools.c) against RV32 musl:
+`ls -alF1`, `uname -asnrvm`, `cat`, `head -n`, `wc -lwc`, `tty`, `id`,
+`sleep` (integer seconds), `printenv` and `clear`. Each name starts the
+same static executable as a separate guest process. These are not GNU
+coreutils. Bash supplies editing, expansion, pipes, jobs and builtins.
+The Linux ABI presents `Linux caribeos riscv32` to `uname -snm`; the actual
+kernel is XNU-CaribeOS. The terminal does not proxy host commands.
+
+`-Mode tools-check` runs [30 cases twice per boot](evidence/syllable-dock-20261226/tools-verification.json)
+under serial Bash across three enabled boots and an ordinary SMP2 boot.
+It also checks directory-relative access, invalid descriptors, the console
+identity, and page and process accounting directly from an RV32 program.
+The XNU free list and private process backing are separate counters.
+
 ## Verification
 
 The [matrix](evidence/syllable-dock-20261226/terminal-verification.json)
 covers OpenSBI UP, OpenSBI SMP2 and SecureSBI SMP2. Each boot uses QMP
-virtio input and compares [19 full RGB scanouts](evidence/syllable-dock-20261226/terminal-scanouts.json),
-including editing, history, ANSI attributes, minimize/restore, and concurrent
-FileBrowser, About and Terminal. Three different Bash children must exit
+virtio input and compares [29 full RGB scanouts](evidence/syllable-dock-20261226/terminal-scanouts.json),
+including editing, history, ANSI attributes, minimize/restore, the PTY name,
+directory traversal, a two-process pipe, a Ctrl+C status of 130, return to
+a clean prompt, and concurrent FileBrowser, About and Terminal. Three different Bash children must exit
 normally, hang up on a window close and hang up on logout, respectively.
-The runner checks owner PIDs, CPU affinity, the external command, Dock task
+The runner checks owner PIDs, CPU affinity, all 11 external execs, Dock task
 transitions, menu joins, lost messages, resource return and final PID 1
 reaping. See `build/syllable-terminal-gates/<case>/` for local logs and PNGs.
 A local one-boot check is `python scripts/test-syllable-desktop.py --terminal --smp 2`.

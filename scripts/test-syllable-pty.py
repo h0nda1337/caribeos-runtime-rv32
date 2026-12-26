@@ -21,7 +21,8 @@ def check_probe(text,enabled):
         return None
     if len(execs)!=1 or int(execs[0])<=2: raise RuntimeError("no independent Bash exec")
     pid=int(execs[0])
-    expected=[DISCIPLINE,
+    expected=["[pty] getdents ptmx pts relative slave inode PASS",DISCIPLINE,
+              "[pty] ttyname typeahead NOW DRAIN FLUSH raw boundary EOF ring=2048 PASS",
               "[pty] poll VTIME and interbyte VMIN deadlines PASS",
               "[pty] SIGWINCH pselect blocking-read foreground signal=2 PASS",
               "[pty] SIGWINCH pselect blocking-read foreground signal=1 PASS",

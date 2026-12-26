@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 #define _GNU_SOURCE
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -24,6 +25,42 @@ static void check(int ok, const char *stage)
         fprintf(stderr,"[pty] FAIL %s errno=%d\n",stage,errno);
         exit(1);
     }
+}
+
+static void devices(int enabled)
+{
+    int master=0,pts=0,child=0;
+    struct dirent *e;
+    struct stat st;
+    DIR *dir=opendir("/dev");
+    check(dir!=NULL,"list dev");
+    while ((e=readdir(dir))) {
+        if (strcmp(e->d_name,"ptmx") && strcmp(e->d_name,"pts")) continue;
+        check(fstatat(dirfd(dir),e->d_name,&st,0)==0 && st.st_ino==e->d_ino,"device inode");
+        if (!strcmp(e->d_name,"ptmx")) {
+            check(e->d_type==DT_CHR && S_ISCHR(st.st_mode),"ptmx character");
+            master++;
+        } else {
+            check(e->d_type==DT_DIR && S_ISDIR(st.st_mode),"pts directory");
+            pts++;
+        }
+    }
+    check(closedir(dir)==0 && master==enabled && pts==enabled,"opt-in directory entries");
+    dir=opendir("/dev/pts");
+    if (!enabled) {
+        check(!dir && errno==ENOENT,"no pts directory");
+        return;
+    }
+    check(dir!=NULL,"open pts");
+    while ((e=readdir(dir))) {
+        if (!strcmp(e->d_name,".") || !strcmp(e->d_name,"..")) continue;
+        check(!strcmp(e->d_name,"0") && e->d_type==DT_CHR &&
+              !fstatat(dirfd(dir),"../pts/./0",&st,0) && S_ISCHR(st.st_mode) &&
+              st.st_ino==e->d_ino,"relative slave metadata");
+        child++;
+    }
+    check(!closedir(dir) && child==1,"one slave device");
+    puts("[pty] getdents ptmx pts relative slave inode PASS");
 }
 
 static int pair(int *slave)
@@ -124,6 +161,45 @@ static void discipline(void)
     check(poll(&p,1,0)==1 && (p.revents&POLLHUP),"master HUP");
     check(!close(m),"master close");
     puts("[pty] discipline canonical/EOF raw echo vector-IO backpressure=8192 UART-isolated last-close PASS");
+}
+
+static void typeahead(void)
+{
+    int s,m=pair(&s),n;
+    struct termios cooked,raw;
+    char b[64];
+    check(!ttyname_r(s,b,sizeof(b)) && !strcmp(b,"/dev/pts/0"),"slave ttyname");
+    check(!tcgetattr(s,&cooked) && !fcntl(s,F_SETFL,O_NONBLOCK),"typeahead setup");
+    cooked.c_lflag&=~ECHO;
+    raw=cooked;
+    cfmakeraw(&raw);
+    for(int mode=0;mode<2;++mode) {
+        check(!tcsetattr(s,TCSANOW,&cooked) && write(m,"abc\nxy",6)==6 &&
+              !ioctl(s,FIONREAD,&n) && n==4,"partial cooked input");
+        check(!tcsetattr(s,mode?TCSADRAIN:TCSANOW,&raw) && !ioctl(s,FIONREAD,&n) && n==6 &&
+              write(m,"z",1)==1 && read(s,b,sizeof(b))==7 && !memcmp(b,"abc\nxyz",7),
+              "cooked to raw preserves pending bytes");
+        check(write(m,"raw",3)==3 && !tcsetattr(s,TCSANOW,&cooked) && write(m,"next\n",5)==5 &&
+              read(s,b,sizeof(b))==3 && !memcmp(b,"raw",3) &&
+              read(s,b,sizeof(b))==5 && !memcmp(b,"next\n",5),"raw and next line stay separate");
+        check(write(m,"done\npartial",12)==12 && !tcsetattr(s,TCSAFLUSH,&raw) &&
+              read(s,b,sizeof(b))==-1 && errno==EAGAIN,"explicit flush clears both queues");
+        check(!tcsetattr(s,TCSANOW,&cooked) && write(m,"\004",1)==1 && !tcsetattr(s,TCSANOW,&raw) &&
+              write(m,"q",1)==1 && read(s,b,sizeof(b))==1 && b[0]=='q',"EOF cannot pin raw input");
+    }
+    char ring[2048];
+    for(unsigned i=0;i<sizeof(ring);++i) ring[i]=(char)(i%127);
+    ring[sizeof(ring)-1]='x';
+    check(write(m,ring,2047)==2047 && !tcsetattr(s,TCSANOW,&cooked) &&
+          write(m,"x",1)==1 && write(m,"y",1)<0 && errno==EAGAIN,
+          "canonical tail at full ring");
+    check(!tcsetattr(s,TCSANOW,&raw) && !ioctl(s,FIONREAD,&n) && n==2048,
+          "full ring exposes exact accepted prefix");
+    for(unsigned pos=0;pos<sizeof(ring);pos+=sizeof(b))
+        check(read(s,b,sizeof(b))==(ssize_t)sizeof(b) && !memcmp(b,ring+pos,sizeof(b)),
+              "full ring typeahead unchanged");
+    check(!close(s) && !close(m),"typeahead close");
+    puts("[pty] ttyname typeahead NOW DRAIN FLUSH raw boundary EOF ring=2048 PASS");
 }
 
 static void await_text(int m,const char *marker)
@@ -235,6 +311,7 @@ int main(int argc,char **argv)
 {
     setbuf(stdout,NULL);
     if (argc==2 && !strcmp(argv[1],"--off")) {
+        devices(0);
         check(open("/dev/ptmx",O_RDONLY)==-1 && errno==ENOENT &&
               open("/dev/pts/0",O_RDONLY)==-1 && errno==ENOENT &&
               open("/dev/ptmx",O_RDWR|O_NOCTTY)==-1 && errno==EACCES &&
@@ -243,7 +320,9 @@ int main(int argc,char **argv)
         puts("[pty] disabled ENOENT console preserved PASS");
         return 0;
     }
+    devices(1);
     discipline();
+    typeahead();
     timeouts();
     foreground(SIGINT);
     foreground(SIGHUP);

@@ -37,6 +37,8 @@ run `.\testproject.ps1 -Mode terminal -Smp 2` with the matching development
 kernel. Type into the QEMU window. Use `exit` to close the shell, the Dock
 menu to reopen it and Quit to end the desktop. `-Mode terminal-check`
 rebuilds the graphical providers and exercises the desktop on three boots.
+Try `tty`, `ls -F /usr` and `cat /usr/lib/caribe.note | wc -l` in the
+window. `-Mode tools-check` tests the same tools with the serial Bash.
 
 Run `.\testproject.ps1 -Mode pty-check` for the [XNU pseudoterminal gates](docs/SYLLABLE_PTY.md).
 These launch an independent interactive GNU Bash in a separate controlling

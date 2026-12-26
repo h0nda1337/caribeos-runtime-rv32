@@ -20,14 +20,18 @@ def transcripts():
         lines.extend([f"[linux-clone] real task/thread child pid={pid} parent={parent} affinity=cpu0",
                       f"[linux-process] fork child pid={pid} entered U-mode cpu=0",
                       f"[linux-exec] execve path=/bin/{command} transactional commit pid={pid} generation=1 type=EXEC PASS"])
-    for owner,keys,closed in [(7,91,0),(9,55,1),(11,10,0)]:
+    for owner,keys,closed in [(7,91,0),(9,55,1),(11,144,0)]:
         pid=owner+1
         launch(pid,owner,"bash")
         lines.extend([f"[Terminal] controller={owner} worker={0x40000000+pid} shell={pid}",
                       "[Terminal] TermView columns=64 rows=20",
                       f"[Terminal] PTY master child={pid} sid=pgid=child"])
         if owner==11:
-            launch(15,pid,"caribectl")
+            for cmd_pid,name in enumerate(("tty","uname","ls","ls","cat","wc","cat",
+                                           "head","sleep","clear","caribectl"),start=13):
+                launch(cmd_pid,pid,name)
+                if name=="sleep": lines.append("[linux] exit signal=2")
+                lines.append(f"[linux-process] pid={cmd_pid} state=ZOMBIE closed-fds=3")
             lines.append("[session] stop Terminal pid=11 via M_QUIT")
         lines.extend([f"[Terminal] reaped Bash pid={pid} exit={0 if owner==7 else -1} signal={int(owner!=7)}",
                       f"[Terminal] window worker joined paints=5 keys={keys} closed={closed} PASS"])
@@ -66,10 +70,25 @@ class TerminalTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             verify_shells(data+"\n5.3.5(1)-release\n",pids)
 
+    def test_real_foreground_children(self):
+        data,pids=transcripts()
+        for old,new in [("/bin/tty ","/bin/ls "),("/bin/wc ","/bin/cat "),
+                        ("child pid=19 entered U-mode cpu=0","child pid=19 entered U-mode cpu=1"),
+                        ("pid=23 parent=12","pid=23 parent=11"),("exit signal=2","exit signal=9"),
+                        ("pid=21 state=ZOMBIE","pid=19 state=ZOMBIE"),("keys=144","keys=145")]:
+            with self.subTest(new=new),self.assertRaises(RuntimeError):
+                verify_shells(data.replace(old,new,1),pids)
+        for leak in ("/dev/pts/0","NAME=CaribeOS","cat caribe.note"):
+            with self.subTest(leak=leak),self.assertRaises(RuntimeError):
+                verify_shells(data+"\n"+leak+"\n",pids)
+
     def test_rgb(self):
         expected=json.loads(ORACLE.read_text())["sha256"]
         frames={name:{"rgb":value} for name,value in expected.items()}
         check_scanouts(frames,expected)
+        with self.assertRaises(RuntimeError):
+            bad=dict(expected,cleared=expected["sigint"])
+            check_scanouts({name:{"rgb":value} for name,value in bad.items()},bad)
         frames["start3"]["rgb"]=expected["minimized"]
         with self.assertRaises(RuntimeError): check_scanouts(frames,expected)
         with self.assertRaises(RuntimeError): check_scanouts(frames,dict(expected,start3=expected["minimized"]))

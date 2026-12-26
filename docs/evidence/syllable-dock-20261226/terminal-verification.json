@@ -11,15 +11,15 @@
         "Terminal": 7,
         "Terminal:9": 9,
         "Terminal:11": 11,
-        "FileBrowser": 13,
-        "About": 14
+        "FileBrowser": 23,
+        "About": 24
       },
       "firmware": "OpenSBI v1.7",
       "smp": 1,
       "menus": 5,
       "sampledHigh": {
         "ports": 30,
-        "messages": 14,
+        "messages": 20,
         "sync": 110,
         "objects": 26,
         "views": 52
@@ -38,7 +38,7 @@
         87,
         92
       ],
-      "serialSha256": "6d38ece8eb52a3a49ea85730c8a80678017fb5d2f87bebb5950fc942cc0fa689",
+      "serialSha256": "c4390bacec49a67310da1ff9aff5695dcd8dc3d2897fd97367d9b50701b320a7",
       "frames": {
         "initial": {
           "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
@@ -93,6 +93,255 @@
           "rgb": "f9b274091c72869af85ef8b1fdd20dba2ff371cfce7d5e4a4e5792d99ab414f8"
         },
         "start3": {
+          "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
+          "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
+        },
+        "tty": {
+          "png": "591fe6d521a69b6ebab35b52055ccc6c7c5a8f919b774d82b9f4b1c5bc1dfb4a",
+          "rgb": "db5e541154b09c58c0f18bd25bfbf9640b11962af722d17f0b1762b8fb59f9bf"
+        },
+        "machine": {
+          "png": "5e3e2957e274408caebbceb14994d183e0b70c1a0d633d13854e1c195f630843",
+          "rgb": "1d5f611b0bc25bfdd0252de60cabf4914802cecd6dadfd1d55756fc6bc255a8a"
+        },
+        "usr": {
+          "png": "c06c8e7329f32461887ca937d6bfc150467224cd05a576de1c6d6b76a2d7631d",
+          "rgb": "0ea3d3b46417f017725b2467698ba237f6b4856a60302c0793774b0ca2d158cc"
+        },
+        "cwd": {
+          "png": "8d1d96f084456efcf1778d372e32972f891f6added95bc6eb9016432d3e432a2",
+          "rgb": "e8d39ddce039e6ded1fa508ed20cb4b262b3ab4689a274f9330c2dbfd4722405"
+        },
+        "library": {
+          "png": "2625837d78954aa9a8135d78d01627e6ed0428d875dc93efdfe1f50499adf9fd",
+          "rgb": "90a1a927861c35f659658f29dea83e505efd26adb74534a02f4f4feb288ac79a"
+        },
+        "note": {
+          "png": "f83d42c711741ae9ee4bd807702e0e79916bdad7dbdd2f92f71ee2a13f585f64",
+          "rgb": "cafbbe4dd7d89e74188794cc49c084b1f7a7e20dde3b3a15b9f0d7b86e196b4f"
+        },
+        "pipeline": {
+          "png": "acceb2c974bb00822cfad1d29333500aa8217d233b58be2f8604249737355742",
+          "rgb": "d9f249c67343f737390f86b8ea17520bf526b69e4d9d7ea2d9221e5d7bf10af5"
+        },
+        "system": {
+          "png": "f2e5d213a30e31fb20240a76dd49cf4be2d6eb4dd596ea0b3a38d5595e25d40c",
+          "rgb": "b60026ead5b0c92b80d12fa899bdee146ff64fb6f81cfeddb6d31d39b6c42abc"
+        },
+        "sigint": {
+          "png": "cb73a1eff865985a98ddef59128351deff54cbe1bd60ab34ad1b119261d73ebf",
+          "rgb": "14756ecbdf83fa508438a188e9dad7f5891e71fec9a49ea745beffa215c800eb"
+        },
+        "cleared": {
+          "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
+          "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
+        },
+        "mix0": {
+          "png": "57965188fc09817fd1482f32c682a2ab91c7bbe24da4de3bf377d8f52dceadb7",
+          "rgb": "83e7f562954770ca2690664c78fc4fe74d376d972ea0b7190e6945b07344dd09"
+        },
+        "mix1": {
+          "png": "e191f7264de1ed5757856b7412dcb5c133756c3fc84bfee0b4e05326820746cd",
+          "rgb": "834c976229aab507ded8fe05340b1989ab2f30a8299cce4291acf1858102c32e"
+        },
+        "mixed": {
+          "png": "2f94cae084d9a27348cedb5a5af103f988bb9bb0862fc854bc2526b7c20e39e7",
+          "rgb": "b9807f1fc0f1c0366fb9a0e0ecc46c1cb43d808262d85dfe685c30ad7ca43a5d"
+        },
+        "quit": {
+          "png": "e77a003c83b714b6af83d511308089c2fba1368b59b3e45f2b98592c3fffa36a",
+          "rgb": "64d8973d92418cd87c4f98d945028080fdd85442450f3118808fe387a32d342e"
+        },
+        "closed": {
+          "png": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
+          "rgb": "d9e543dbcfbc6b4cc6ae17e531b902d78409508054f73935c4f552fa86370073"
+        }
+      },
+      "shells": [
+        {
+          "pid": 8,
+          "owner": 7,
+          "worker": 1073741862,
+          "keys": 91,
+          "paints": 44,
+          "exit": 0,
+          "signal": 0,
+          "decoration": false
+        },
+        {
+          "pid": 10,
+          "owner": 9,
+          "worker": 1073741894,
+          "keys": 55,
+          "paints": 27,
+          "exit": -1,
+          "signal": 1,
+          "decoration": true
+        },
+        {
+          "pid": 12,
+          "owner": 11,
+          "worker": 1073741926,
+          "keys": 144,
+          "paints": 98,
+          "exit": -1,
+          "signal": 1,
+          "decoration": false
+        }
+      ],
+      "baseline": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2,
+        "image_frames": 256,
+        "image_free": 3712,
+        "image_loans": 0,
+        "image_loans_peak": 0
+      },
+      "final": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2,
+        "image_frames": 256,
+        "image_free": 3712,
+        "image_loans": 0,
+        "image_loans_peak": 463
+      }
+    },
+    {
+      "case": "opensbi-smp2",
+      "pids": {
+        "SyllableSession": 3,
+        "AppServer": 4,
+        "Dock": 5,
+        "Desktop": 6,
+        "Terminal": 7,
+        "Terminal:9": 9,
+        "Terminal:11": 11,
+        "FileBrowser": 23,
+        "About": 24
+      },
+      "firmware": "OpenSBI v1.7",
+      "smp": 2,
+      "menus": 5,
+      "sampledHigh": {
+        "ports": 30,
+        "messages": 21,
+        "sync": 110,
+        "objects": 26,
+        "views": 52
+      },
+      "capacity": {
+        "ports": 56,
+        "messages": 64,
+        "sync": 192,
+        "objects": 56,
+        "views": 112
+      },
+      "taskTargets": [
+        338,
+        402,
+        530,
+        87,
+        92
+      ],
+      "serialSha256": "3508cab810700dd8c289ea79836d3553097f51b7a45ab37a0c2369522b3ef9f9",
+      "frames": {
+        "initial": {
+          "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
+          "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
+        },
+        "editing": {
+          "png": "f0c398ece3092e7d3bc0d6d56f6dc4e4efa1fb66f3186db8787683daedef40b3",
+          "rgb": "a8f633af7b5b78c88d3e25db5810b596c31d09f396679201cd7e6033f6a80d07"
+        },
+        "cancel": {
+          "png": "f3be15ad8ab70ff695f9303858ea6f5ffcf2507ead1c87ff1ac025cf73a75e32",
+          "rgb": "78424e14f72800dab4732604e2dad5632256ecf8862fd9c065067048d65d024b"
+        },
+        "shell": {
+          "png": "dfb4799f7cd6037e6e80d67d8d2ebd4b7f298c845e07f5dcc77dd6aa144148f9",
+          "rgb": "7e041bf462fec264d376522dc6e77868278891ffb3e6e839459a3f21b7edfda8"
+        },
+        "minimized": {
+          "png": "e657bfca06de542752d0294ef7825e0439bf3aa64a7f4aa0604a3283b32c672c",
+          "rgb": "7a34e4476d414de03e78e419b0783fd6961ae2ec2a1235cdd334a46451a622aa"
+        },
+        "restored": {
+          "png": "dfb4799f7cd6037e6e80d67d8d2ebd4b7f298c845e07f5dcc77dd6aa144148f9",
+          "rgb": "7e041bf462fec264d376522dc6e77868278891ffb3e6e839459a3f21b7edfda8"
+        },
+        "empty": {
+          "png": "79bbf9f11c9726c60ef9f651f71b032e883e7a492ab26f5dce7af300aa53433e",
+          "rgb": "2652caef1362648901f818602146cfe5a7b0f7b70e1f9443f7946198a2322803"
+        },
+        "menu": {
+          "png": "5b4ec14cf2332b50b2b8999f15d90ea9351f41f751f6d97135d8182105347811",
+          "rgb": "f9b274091c72869af85ef8b1fdd20dba2ff371cfce7d5e4a4e5792d99ab414f8"
+        },
+        "start2": {
+          "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
+          "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
+        },
+        "home": {
+          "png": "fe5b05746a076669de84adc52c4ac8cf6b745b32489faf356eec2ce177c2469b",
+          "rgb": "81a566b617bc6a997b628333584a5f0e740a1256000e4798125cbe013f414679"
+        },
+        "ansi": {
+          "png": "dcdc254f296b0a4903b818c833894d93eb442cacb613eeeda81cb5c57974d6aa",
+          "rgb": "98d507db081c9b3979e147be4d4755edd9307330ea17e25acb7f02f5030816a6"
+        },
+        "empty2": {
+          "png": "79bbf9f11c9726c60ef9f651f71b032e883e7a492ab26f5dce7af300aa53433e",
+          "rgb": "2652caef1362648901f818602146cfe5a7b0f7b70e1f9443f7946198a2322803"
+        },
+        "menu2": {
+          "png": "5b4ec14cf2332b50b2b8999f15d90ea9351f41f751f6d97135d8182105347811",
+          "rgb": "f9b274091c72869af85ef8b1fdd20dba2ff371cfce7d5e4a4e5792d99ab414f8"
+        },
+        "start3": {
+          "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
+          "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
+        },
+        "tty": {
+          "png": "591fe6d521a69b6ebab35b52055ccc6c7c5a8f919b774d82b9f4b1c5bc1dfb4a",
+          "rgb": "db5e541154b09c58c0f18bd25bfbf9640b11962af722d17f0b1762b8fb59f9bf"
+        },
+        "machine": {
+          "png": "5e3e2957e274408caebbceb14994d183e0b70c1a0d633d13854e1c195f630843",
+          "rgb": "1d5f611b0bc25bfdd0252de60cabf4914802cecd6dadfd1d55756fc6bc255a8a"
+        },
+        "usr": {
+          "png": "c06c8e7329f32461887ca937d6bfc150467224cd05a576de1c6d6b76a2d7631d",
+          "rgb": "0ea3d3b46417f017725b2467698ba237f6b4856a60302c0793774b0ca2d158cc"
+        },
+        "cwd": {
+          "png": "8d1d96f084456efcf1778d372e32972f891f6added95bc6eb9016432d3e432a2",
+          "rgb": "e8d39ddce039e6ded1fa508ed20cb4b262b3ab4689a274f9330c2dbfd4722405"
+        },
+        "library": {
+          "png": "2625837d78954aa9a8135d78d01627e6ed0428d875dc93efdfe1f50499adf9fd",
+          "rgb": "90a1a927861c35f659658f29dea83e505efd26adb74534a02f4f4feb288ac79a"
+        },
+        "note": {
+          "png": "f83d42c711741ae9ee4bd807702e0e79916bdad7dbdd2f92f71ee2a13f585f64",
+          "rgb": "cafbbe4dd7d89e74188794cc49c084b1f7a7e20dde3b3a15b9f0d7b86e196b4f"
+        },
+        "pipeline": {
+          "png": "acceb2c974bb00822cfad1d29333500aa8217d233b58be2f8604249737355742",
+          "rgb": "d9f249c67343f737390f86b8ea17520bf526b69e4d9d7ea2d9221e5d7bf10af5"
+        },
+        "system": {
+          "png": "f2e5d213a30e31fb20240a76dd49cf4be2d6eb4dd596ea0b3a38d5595e25d40c",
+          "rgb": "b60026ead5b0c92b80d12fa899bdee146ff64fb6f81cfeddb6d31d39b6c42abc"
+        },
+        "sigint": {
+          "png": "cb73a1eff865985a98ddef59128351deff54cbe1bd60ab34ad1b119261d73ebf",
+          "rgb": "14756ecbdf83fa508438a188e9dad7f5891e71fec9a49ea745beffa215c800eb"
+        },
+        "cleared": {
           "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
           "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
         },
@@ -133,7 +382,7 @@
           "owner": 9,
           "worker": 1073741894,
           "keys": 55,
-          "paints": 31,
+          "paints": 28,
           "exit": -1,
           "signal": 1,
           "decoration": true
@@ -142,177 +391,8 @@
           "pid": 12,
           "owner": 11,
           "worker": 1073741926,
-          "keys": 10,
-          "paints": 16,
-          "exit": -1,
-          "signal": 1,
-          "decoration": false
-        }
-      ],
-      "baseline": {
-        "user_pages": 48,
-        "exec_arenas": 2,
-        "zombies": 0,
-        "process_live": 2,
-        "image_frames": 256,
-        "image_free": 3712,
-        "image_loans": 0,
-        "image_loans_peak": 0
-      },
-      "final": {
-        "user_pages": 48,
-        "exec_arenas": 2,
-        "zombies": 0,
-        "process_live": 2,
-        "image_frames": 256,
-        "image_free": 3712,
-        "image_loans": 0,
-        "image_loans_peak": 462
-      }
-    },
-    {
-      "case": "opensbi-smp2",
-      "pids": {
-        "SyllableSession": 3,
-        "AppServer": 4,
-        "Dock": 5,
-        "Desktop": 6,
-        "Terminal": 7,
-        "Terminal:9": 9,
-        "Terminal:11": 11,
-        "FileBrowser": 13,
-        "About": 14
-      },
-      "firmware": "OpenSBI v1.7",
-      "smp": 2,
-      "menus": 5,
-      "sampledHigh": {
-        "ports": 30,
-        "messages": 19,
-        "sync": 110,
-        "objects": 26,
-        "views": 52
-      },
-      "capacity": {
-        "ports": 56,
-        "messages": 64,
-        "sync": 192,
-        "objects": 56,
-        "views": 112
-      },
-      "taskTargets": [
-        274,
-        338,
-        466,
-        87,
-        92
-      ],
-      "serialSha256": "a3cee1bf09edcc97cb82aaccfb4e1ac37ec4303864eec02fcba2826c00bbcb66",
-      "frames": {
-        "initial": {
-          "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
-          "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
-        },
-        "editing": {
-          "png": "f0c398ece3092e7d3bc0d6d56f6dc4e4efa1fb66f3186db8787683daedef40b3",
-          "rgb": "a8f633af7b5b78c88d3e25db5810b596c31d09f396679201cd7e6033f6a80d07"
-        },
-        "cancel": {
-          "png": "f3be15ad8ab70ff695f9303858ea6f5ffcf2507ead1c87ff1ac025cf73a75e32",
-          "rgb": "78424e14f72800dab4732604e2dad5632256ecf8862fd9c065067048d65d024b"
-        },
-        "shell": {
-          "png": "dfb4799f7cd6037e6e80d67d8d2ebd4b7f298c845e07f5dcc77dd6aa144148f9",
-          "rgb": "7e041bf462fec264d376522dc6e77868278891ffb3e6e839459a3f21b7edfda8"
-        },
-        "minimized": {
-          "png": "e657bfca06de542752d0294ef7825e0439bf3aa64a7f4aa0604a3283b32c672c",
-          "rgb": "7a34e4476d414de03e78e419b0783fd6961ae2ec2a1235cdd334a46451a622aa"
-        },
-        "restored": {
-          "png": "dfb4799f7cd6037e6e80d67d8d2ebd4b7f298c845e07f5dcc77dd6aa144148f9",
-          "rgb": "7e041bf462fec264d376522dc6e77868278891ffb3e6e839459a3f21b7edfda8"
-        },
-        "empty": {
-          "png": "79bbf9f11c9726c60ef9f651f71b032e883e7a492ab26f5dce7af300aa53433e",
-          "rgb": "2652caef1362648901f818602146cfe5a7b0f7b70e1f9443f7946198a2322803"
-        },
-        "menu": {
-          "png": "5b4ec14cf2332b50b2b8999f15d90ea9351f41f751f6d97135d8182105347811",
-          "rgb": "f9b274091c72869af85ef8b1fdd20dba2ff371cfce7d5e4a4e5792d99ab414f8"
-        },
-        "start2": {
-          "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
-          "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
-        },
-        "home": {
-          "png": "fe5b05746a076669de84adc52c4ac8cf6b745b32489faf356eec2ce177c2469b",
-          "rgb": "81a566b617bc6a997b628333584a5f0e740a1256000e4798125cbe013f414679"
-        },
-        "ansi": {
-          "png": "dcdc254f296b0a4903b818c833894d93eb442cacb613eeeda81cb5c57974d6aa",
-          "rgb": "98d507db081c9b3979e147be4d4755edd9307330ea17e25acb7f02f5030816a6"
-        },
-        "empty2": {
-          "png": "79bbf9f11c9726c60ef9f651f71b032e883e7a492ab26f5dce7af300aa53433e",
-          "rgb": "2652caef1362648901f818602146cfe5a7b0f7b70e1f9443f7946198a2322803"
-        },
-        "menu2": {
-          "png": "5b4ec14cf2332b50b2b8999f15d90ea9351f41f751f6d97135d8182105347811",
-          "rgb": "f9b274091c72869af85ef8b1fdd20dba2ff371cfce7d5e4a4e5792d99ab414f8"
-        },
-        "start3": {
-          "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
-          "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
-        },
-        "mix0": {
-          "png": "57965188fc09817fd1482f32c682a2ab91c7bbe24da4de3bf377d8f52dceadb7",
-          "rgb": "83e7f562954770ca2690664c78fc4fe74d376d972ea0b7190e6945b07344dd09"
-        },
-        "mix1": {
-          "png": "e191f7264de1ed5757856b7412dcb5c133756c3fc84bfee0b4e05326820746cd",
-          "rgb": "834c976229aab507ded8fe05340b1989ab2f30a8299cce4291acf1858102c32e"
-        },
-        "mixed": {
-          "png": "2f94cae084d9a27348cedb5a5af103f988bb9bb0862fc854bc2526b7c20e39e7",
-          "rgb": "b9807f1fc0f1c0366fb9a0e0ecc46c1cb43d808262d85dfe685c30ad7ca43a5d"
-        },
-        "quit": {
-          "png": "e77a003c83b714b6af83d511308089c2fba1368b59b3e45f2b98592c3fffa36a",
-          "rgb": "64d8973d92418cd87c4f98d945028080fdd85442450f3118808fe387a32d342e"
-        },
-        "closed": {
-          "png": "877ac6fa590a8e3601b271e7d27bcc7184e6f87188a92589564019a18d707b29",
-          "rgb": "d9e543dbcfbc6b4cc6ae17e531b902d78409508054f73935c4f552fa86370073"
-        }
-      },
-      "shells": [
-        {
-          "pid": 8,
-          "owner": 7,
-          "worker": 1073741862,
-          "keys": 91,
-          "paints": 91,
-          "exit": 0,
-          "signal": 0,
-          "decoration": false
-        },
-        {
-          "pid": 10,
-          "owner": 9,
-          "worker": 1073741894,
-          "keys": 55,
-          "paints": 25,
-          "exit": -1,
-          "signal": 1,
-          "decoration": true
-        },
-        {
-          "pid": 12,
-          "owner": 11,
-          "worker": 1073741926,
-          "keys": 10,
-          "paints": 10,
+          "keys": 144,
+          "paints": 99,
           "exit": -1,
           "signal": 1,
           "decoration": false
@@ -349,15 +429,15 @@
         "Terminal": 7,
         "Terminal:9": 9,
         "Terminal:11": 11,
-        "FileBrowser": 13,
-        "About": 14
+        "FileBrowser": 23,
+        "About": 24
       },
       "firmware": "OpenSBI v1.9-securesbi-v0.1.0-dev",
       "smp": 2,
       "menus": 5,
       "sampledHigh": {
         "ports": 30,
-        "messages": 23,
+        "messages": 14,
         "sync": 110,
         "objects": 26,
         "views": 52
@@ -371,12 +451,12 @@
       },
       "taskTargets": [
         274,
-        402,
-        530,
+        338,
+        466,
         87,
         92
       ],
-      "serialSha256": "dc575a8fa2d75753aba5cb4def5773e51e723db9ec32e6fd270867f399ca0941",
+      "serialSha256": "e6dbe4fcded9d4bf5103875ecc456a224d2318b9bcbefab1a7523404d1bac7ab",
       "frames": {
         "initial": {
           "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
@@ -434,6 +514,46 @@
           "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
           "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
         },
+        "tty": {
+          "png": "591fe6d521a69b6ebab35b52055ccc6c7c5a8f919b774d82b9f4b1c5bc1dfb4a",
+          "rgb": "db5e541154b09c58c0f18bd25bfbf9640b11962af722d17f0b1762b8fb59f9bf"
+        },
+        "machine": {
+          "png": "5e3e2957e274408caebbceb14994d183e0b70c1a0d633d13854e1c195f630843",
+          "rgb": "1d5f611b0bc25bfdd0252de60cabf4914802cecd6dadfd1d55756fc6bc255a8a"
+        },
+        "usr": {
+          "png": "c06c8e7329f32461887ca937d6bfc150467224cd05a576de1c6d6b76a2d7631d",
+          "rgb": "0ea3d3b46417f017725b2467698ba237f6b4856a60302c0793774b0ca2d158cc"
+        },
+        "cwd": {
+          "png": "8d1d96f084456efcf1778d372e32972f891f6added95bc6eb9016432d3e432a2",
+          "rgb": "e8d39ddce039e6ded1fa508ed20cb4b262b3ab4689a274f9330c2dbfd4722405"
+        },
+        "library": {
+          "png": "2625837d78954aa9a8135d78d01627e6ed0428d875dc93efdfe1f50499adf9fd",
+          "rgb": "90a1a927861c35f659658f29dea83e505efd26adb74534a02f4f4feb288ac79a"
+        },
+        "note": {
+          "png": "f83d42c711741ae9ee4bd807702e0e79916bdad7dbdd2f92f71ee2a13f585f64",
+          "rgb": "cafbbe4dd7d89e74188794cc49c084b1f7a7e20dde3b3a15b9f0d7b86e196b4f"
+        },
+        "pipeline": {
+          "png": "acceb2c974bb00822cfad1d29333500aa8217d233b58be2f8604249737355742",
+          "rgb": "d9f249c67343f737390f86b8ea17520bf526b69e4d9d7ea2d9221e5d7bf10af5"
+        },
+        "system": {
+          "png": "f2e5d213a30e31fb20240a76dd49cf4be2d6eb4dd596ea0b3a38d5595e25d40c",
+          "rgb": "b60026ead5b0c92b80d12fa899bdee146ff64fb6f81cfeddb6d31d39b6c42abc"
+        },
+        "sigint": {
+          "png": "cb73a1eff865985a98ddef59128351deff54cbe1bd60ab34ad1b119261d73ebf",
+          "rgb": "14756ecbdf83fa508438a188e9dad7f5891e71fec9a49ea745beffa215c800eb"
+        },
+        "cleared": {
+          "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
+          "rgb": "3d40c23c1bd3ca03cb39e23fa586f786c47b75c4f2309b391a473ce6fac0b7e7"
+        },
         "mix0": {
           "png": "57965188fc09817fd1482f32c682a2ab91c7bbe24da4de3bf377d8f52dceadb7",
           "rgb": "83e7f562954770ca2690664c78fc4fe74d376d972ea0b7190e6945b07344dd09"
@@ -461,7 +581,7 @@
           "owner": 7,
           "worker": 1073741862,
           "keys": 91,
-          "paints": 37,
+          "paints": 39,
           "exit": 0,
           "signal": 0,
           "decoration": false
@@ -471,7 +591,7 @@
           "owner": 9,
           "worker": 1073741894,
           "keys": 55,
-          "paints": 27,
+          "paints": 30,
           "exit": -1,
           "signal": 1,
           "decoration": true
@@ -480,8 +600,8 @@
           "pid": 12,
           "owner": 11,
           "worker": 1073741926,
-          "keys": 10,
-          "paints": 9,
+          "keys": 144,
+          "paints": 154,
           "exit": -1,
           "signal": 1,
           "decoration": false
@@ -511,9 +631,9 @@
   ],
   "live": false,
   "secureFirmware": "1dfef056a1771c777c77379b627d2a725e7d5c2d69d386af27c7ae712a61ad33",
-  "kernel": "4a3a1c69dd5f677e051029825c18ae179aeaa4ab52e255bef9df30c206cb3c9f",
+  "kernel": "4a69e52f8bf52f0ddaadaf5e71a7d4406cc70fe20f6944942cd7958a3ea728f5",
   "boot": "778363ae468019030c9f94280cdb5c8254e38cfea6b1392b6cba31099082278e",
-  "initrd": "ea2f01872b70e6c397b9d40ee978e80ba51f014c5ea74729af997db20d43eafa",
+  "initrd": "6bfa64a7b48ea8b6cf0ad040ce17f761f9ae1b37ea96bc58b5ed81ba48981a28",
   "build": {
     "revision": "579e480a005321cc320e7e355e8dff398b689be8",
     "librarySha256": "b4774efae3a3854d16cb01deeb12221bd8c0d2337b90a64081665065c4c447fd",

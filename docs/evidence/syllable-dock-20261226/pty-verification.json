@@ -5,7 +5,7 @@
       "case": "opensbi-smp2-off",
       "firmware": "OpenSBI v1.7",
       "shellPids": [],
-      "serialSha256": "f34566c9e74233fb71a6de77b81d98d6212d4d8e5411da819489a5ce0b24d073"
+      "serialSha256": "6276e18faea040a0e15994ea995577ddb3dbc158f301ce905c46501707975cd2"
     },
     {
       "case": "opensbi-smp1",
@@ -20,7 +20,7 @@
         30,
         34
       ],
-      "serialSha256": "c8f954dda0a25642bb216446166b717ebcdb33a05a58a8137287a4334a5309da"
+      "serialSha256": "d92bbfacdea53cfad1575f9a6245678eb4532c151c74980ae20c6dc2e353e714"
     },
     {
       "case": "opensbi-smp2",
@@ -35,7 +35,7 @@
         30,
         34
       ],
-      "serialSha256": "6fba98e2f9b13e8394aaf185083ea16ad79f4ec5752be9415b5e326abf2990c3"
+      "serialSha256": "e5c5de57fa31eb09efafbb5c6d8676aa1269458269a92a493fcc812164317efe"
     },
     {
       "case": "securesbi-smp2",
@@ -50,13 +50,13 @@
         30,
         34
       ],
-      "serialSha256": "f34e417fa932f653f7037de496f8135c18428659cac68314253e77c67053fbc6"
+      "serialSha256": "173904f454d824bd90b9e94a8b89aa869d98aed1d4f06d63bb0b3765a465f386"
     }
   ],
   "rounds": 8,
-  "kernel": "ed941368c208f635a42109cec14c197a63f91f7ee96a4690ee4d27b6d580627e",
+  "kernel": "4a69e52f8bf52f0ddaadaf5e71a7d4406cc70fe20f6944942cd7958a3ea728f5",
   "boot": "778363ae468019030c9f94280cdb5c8254e38cfea6b1392b6cba31099082278e",
-  "initrd": "4092a6a4fcd0b79d007089209d00c76e7c88155a2dfcfdca2c100087c3d4a1d0",
-  "disk": "41fc3c22cd0bb9c2f3b1427dd76a1f3e0392c11a62f2df05c4b44a5f82f74838",
+  "initrd": "ed048d8ca3c8cee85319860dcdad9add73405628fa9eb99156dda59284efeb3f",
+  "disk": "3e9debbb79c665704f67c8100e8a48c7dfb49cc7994c6b2ec474c6c8a63b0e2b",
   "secureFirmware": "1dfef056a1771c777c77379b627d2a725e7d5c2d69d386af27c7ae712a61ad33"
 }

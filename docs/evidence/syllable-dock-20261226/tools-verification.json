@@ -1,0 +1,291 @@
+{
+  "result": "PASS",
+  "runs": [
+    {
+      "case": "opensbi-smp2-off",
+      "firmware": "OpenSBI v1.7",
+      "cycles": [
+        {
+          "processes": 37,
+          "commands": 30,
+          "memory": [
+            {
+              "freePages": 52736,
+              "privatePages": 48
+            },
+            {
+              "freePages": 52736,
+              "privatePages": 80
+            },
+            {
+              "freePages": 52736,
+              "privatePages": 48
+            }
+          ],
+          "final": {
+            "user_pages": 51,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        },
+        {
+          "processes": 37,
+          "commands": 30,
+          "memory": [
+            {
+              "freePages": 52736,
+              "privatePages": 51
+            },
+            {
+              "freePages": 52736,
+              "privatePages": 83
+            },
+            {
+              "freePages": 52736,
+              "privatePages": 51
+            }
+          ],
+          "final": {
+            "user_pages": 51,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        }
+      ],
+      "baseline": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2
+      },
+      "serialSha256": "4238db457d6d67603807e5146db98754f7ebc8e9e3fc638cba9726802a4b27dd"
+    },
+    {
+      "case": "opensbi-smp1",
+      "firmware": "OpenSBI v1.7",
+      "cycles": [
+        {
+          "processes": 37,
+          "commands": 30,
+          "memory": [
+            {
+              "freePages": 52736,
+              "privatePages": 48
+            },
+            {
+              "freePages": 52736,
+              "privatePages": 80
+            },
+            {
+              "freePages": 52736,
+              "privatePages": 48
+            }
+          ],
+          "final": {
+            "user_pages": 51,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2,
+            "image_frames": 256,
+            "image_free": 3712,
+            "image_loans": 0,
+            "image_loans_peak": 0
+          }
+        },
+        {
+          "processes": 37,
+          "commands": 30,
+          "memory": [
+            {
+              "freePages": 52736,
+              "privatePages": 51
+            },
+            {
+              "freePages": 52736,
+              "privatePages": 83
+            },
+            {
+              "freePages": 52736,
+              "privatePages": 51
+            }
+          ],
+          "final": {
+            "user_pages": 51,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2,
+            "image_frames": 256,
+            "image_free": 3712,
+            "image_loans": 0,
+            "image_loans_peak": 0
+          }
+        }
+      ],
+      "baseline": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2,
+        "image_frames": 256,
+        "image_free": 3712,
+        "image_loans": 0,
+        "image_loans_peak": 0
+      },
+      "serialSha256": "c3034d5fca561b1e6661728050cf6920700aa1c773990e5199408cff7d484c94"
+    },
+    {
+      "case": "opensbi-smp2",
+      "firmware": "OpenSBI v1.7",
+      "cycles": [
+        {
+          "processes": 37,
+          "commands": 30,
+          "memory": [
+            {
+              "freePages": 52736,
+              "privatePages": 48
+            },
+            {
+              "freePages": 52736,
+              "privatePages": 80
+            },
+            {
+              "freePages": 52736,
+              "privatePages": 48
+            }
+          ],
+          "final": {
+            "user_pages": 51,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2,
+            "image_frames": 256,
+            "image_free": 3712,
+            "image_loans": 0,
+            "image_loans_peak": 0
+          }
+        },
+        {
+          "processes": 37,
+          "commands": 30,
+          "memory": [
+            {
+              "freePages": 52736,
+              "privatePages": 51
+            },
+            {
+              "freePages": 52736,
+              "privatePages": 83
+            },
+            {
+              "freePages": 52736,
+              "privatePages": 51
+            }
+          ],
+          "final": {
+            "user_pages": 51,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2,
+            "image_frames": 256,
+            "image_free": 3712,
+            "image_loans": 0,
+            "image_loans_peak": 0
+          }
+        }
+      ],
+      "baseline": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2,
+        "image_frames": 256,
+        "image_free": 3712,
+        "image_loans": 0,
+        "image_loans_peak": 0
+      },
+      "serialSha256": "8b5ab3688eb5407d8c4a97f1b6d44ef1ac001e559332f8e6917b880c2668bf75"
+    },
+    {
+      "case": "securesbi-smp2",
+      "firmware": "OpenSBI v1.9-securesbi-v0.1.0-dev",
+      "cycles": [
+        {
+          "processes": 37,
+          "commands": 30,
+          "memory": [
+            {
+              "freePages": 52735,
+              "privatePages": 48
+            },
+            {
+              "freePages": 52735,
+              "privatePages": 80
+            },
+            {
+              "freePages": 52735,
+              "privatePages": 48
+            }
+          ],
+          "final": {
+            "user_pages": 51,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2,
+            "image_frames": 256,
+            "image_free": 3712,
+            "image_loans": 0,
+            "image_loans_peak": 0
+          }
+        },
+        {
+          "processes": 37,
+          "commands": 30,
+          "memory": [
+            {
+              "freePages": 52735,
+              "privatePages": 51
+            },
+            {
+              "freePages": 52735,
+              "privatePages": 83
+            },
+            {
+              "freePages": 52735,
+              "privatePages": 51
+            }
+          ],
+          "final": {
+            "user_pages": 51,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2,
+            "image_frames": 256,
+            "image_free": 3712,
+            "image_loans": 0,
+            "image_loans_peak": 0
+          }
+        }
+      ],
+      "baseline": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2,
+        "image_frames": 256,
+        "image_free": 3712,
+        "image_loans": 0,
+        "image_loans_peak": 0
+      },
+      "serialSha256": "13b590ba37f10d583e99b1a5977ef74c18c0abf10112f793884c81b62b6a0719"
+    }
+  ],
+  "rounds": 2,
+  "kernel": "4a69e52f8bf52f0ddaadaf5e71a7d4406cc70fe20f6944942cd7958a3ea728f5",
+  "boot": "778363ae468019030c9f94280cdb5c8254e38cfea6b1392b6cba31099082278e",
+  "initrd": "97236201da9cbdfc7234c514cd27049399e72342c7426a84b4d0b4e58355b920",
+  "disk": "7b617ec5b5e40fb0018631d68243bf5fbd1554bef4d4832ca7ddb7c6b2788597",
+  "secureFirmware": "1dfef056a1771c777c77379b627d2a725e7d5c2d69d386af27c7ae712a61ad33"
+}
