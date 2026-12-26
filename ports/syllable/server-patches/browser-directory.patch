@@ -1,0 +1,296 @@
+--- a/gui/icondirview.cpp
++++ b/gui/icondirview.cpp
+@@ -85,4 +85,10 @@
+ using namespace os;
+ 
++#ifdef CARIBE_SYLLABLE_READONLY
++#include "caribe_directory.h"
++#include "caribe_icons.h"
++using namespace os_priv;
++#endif
++#ifndef CARIBE_SYLLABLE_READONLY
+ namespace os_priv
+ {
+@@ -591,7 +597,10 @@
+ //----------------------------------------------------------------------------
+ 
++#endif
+ DirectoryIconData::~DirectoryIconData()
+ {
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	delete m_pcMonitor;
++#endif
+ }
+ 
+@@ -599,4 +608,5 @@
+ {
+ public:
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	os::BitmapImage* GetDriveIcon( os::String zPath, fs_info* psInfo, bool bSmall ) const;
+ 	
+@@ -610,4 +620,7 @@
+ 	int ProcessFileOps( os::Message* pcData, os::Path& cDestDir, file_op eAction, os::View* pcTarget );
+ 	
++#else
++	caribe_directory::Snapshot snapshot;
++#endif
+ 	Message*	        m_pcDirChangeMsg;
+ 	Path	        	m_cPath;
+@@ -625,4 +638,5 @@
+ };
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ os::BitmapImage* IconDirectoryView::Private::GetDriveIcon( os::String zPath, fs_info* psInfo, bool bSmall ) const
+ {
+@@ -749,8 +763,10 @@
+  * \author	Arno Klenke (arno_klenke@yahoo.de)
+  *****************************************************************************/
++#endif
+ IconDirectoryView::IconDirectoryView( const Rect & cFrame, const String& cPath, uint32 nResizeMask ):IconView( cFrame, "_icon_view", nResizeMask )
+ {
+ 	m = new IconDirectoryView::Private();
+ 	
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	m->m_pcCatalog = Application::GetInstance()->GetApplicationLocale()->GetLocalizedSystemCatalog( "libsyllable.catalog" );
+ 	if( !m->m_pcCatalog ) {
+@@ -758,4 +774,5 @@
+ 	}
+ 	
++#endif
+ 	m->m_cPath = cPath;
+ 	m->m_pcDirChangeMsg = NULL;
+@@ -766,4 +783,5 @@
+ 	m->m_pcManager = NULL;
+ 	
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	try
+ 	{
+@@ -784,4 +802,5 @@
+ 	}
+ 	
++#endif
+ 	m->m_nJobsPending = 0;
+ }
+@@ -796,4 +815,5 @@
+ IconDirectoryView::~IconDirectoryView()
+ {
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	delete( m->m_pcDirMenu );
+ 	delete( m->m_pcFileMenu );
+@@ -805,4 +825,7 @@
+ 	if( m->m_pcCatalog )
+ 		m->m_pcCatalog->Release();
++#else
++	delete m->m_pcDirChangeMsg;
++#endif
+ 	delete( m );
+ }
+@@ -811,6 +834,8 @@
+ {
+ 	
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	m->m_pcDirKeeper = new DirKeeper( Messenger( this ), m->m_cPath.GetPath() );
+ 	m->m_pcDirKeeper->Run();
++#endif
+ 	IconView::AttachedToWindow();
+ }
+@@ -818,6 +843,8 @@
+ void IconDirectoryView::DetachedFromWindow()
+ {
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	m->m_pcDirKeeper->PostMessage( os::M_QUIT );
+ 	m->m_pcDirKeeper = NULL;
++#endif
+ 	IconView::DetachedFromWindow();
+ }
+@@ -848,4 +875,5 @@
+ 	switch ( pzString[0] )
+ 	{
++#ifndef CARIBE_SYLLABLE_READONLY
+ 		case VK_DELETE:
+ 		{
+@@ -854,4 +882,5 @@
+ 			break;
+ 		}
++#endif
+ 		case VK_BACKSPACE:
+ 			if( m->m_bLocked )
+@@ -902,4 +931,5 @@
+ 	//std::cout<<"REREAD"<<std::endl;
+ 	
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	if( m->m_pcDirKeeper )
+ 	{
+@@ -956,4 +986,14 @@
+ 		m->m_pcDirKeeper->Unlock();
+ 	}
++#else
++	auto &snap=m->snapshot;
++	snap.generation=snap.generation==INT_MAX ? 1 : snap.generation+1;
++	snap.pending.clear();
++	Message req(DirKeeper::Read);
++	auto *app=Application::GetInstance();
++	m->m_nJobsPending=1;
++	if(req.AddInt32("generation",snap.generation) || req.AddString("path",GetPath()) ||
++	   app->PostMessage(&req,app)) m->m_nJobsPending=0;
++#endif
+ 
+ }
+@@ -982,5 +1022,7 @@
+ {
+ 	m->m_cPath.SetTo( cPath.c_str() );
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	DirChanged( m->m_cPath.GetPath() );
++#endif
+ }
+ 
+@@ -994,4 +1036,5 @@
+ os::Image* IconDirectoryView::GetDirIcon() const
+ {
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	/* Look if the path is a mountpoint */
+ 	os::Volumes cVolumes;
+@@ -1012,4 +1055,8 @@
+ 	{		
+ 	} else {
++#else
++	os::Image *pcIcon;
++	{
++#endif
+ 		os::BitmapImage* pcBitmap = new os::BitmapImage();
+ 		
+@@ -1053,4 +1100,5 @@
+ 	{
+ 		/* Check if it is a executable */
++#ifndef CARIBE_SYLLABLE_READONLY
+ 		if( m->m_pcManager && m->m_bAutoLaunch )
+ 		{
+@@ -1069,4 +1117,5 @@
+ 			}
+ 		}
++#endif
+ 		
+ 		
+@@ -1079,4 +1128,5 @@
+ 	os::Path cPath = m->m_cPath;
+ 	cPath.Append( pcData->m_zPath.c_str() );
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	os::FSNode cNode( cPath.GetPath(), O_RDONLY | O_NONBLOCK | O_NOTRAVERSE );
+ 	
+@@ -1090,4 +1140,8 @@
+ 		strcpy( zNewPath, cPath.GetPath().c_str() );
+ 	}
++#else
++	if(cPath.GetPath().size()>=sizeof(zNewPath)) return;
++	strcpy(zNewPath,cPath.GetPath().c_str());
++#endif
+ 	
+ 	if( m->m_bLocked )
+@@ -1168,4 +1222,5 @@
+ //----------------------------------------------------------------------------
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ void IconDirectoryView::DragSelection( os::Point cStartPoint )
+ {
+@@ -1368,8 +1423,13 @@
+ //----------------------------------------------------------------------------
+ 
++#else
++void IconDirectoryView::DragSelection(Point start) { IconView::DragSelection(start); }
++void IconDirectoryView::OpenContextMenu(Point pos,bool over) { IconView::OpenContextMenu(pos,over); }
++#endif
+ void IconDirectoryView::HandleMessage( Message * pcMessage )
+ {
+ 	switch ( pcMessage->GetCode() )
+ 	{
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	case M_ADD_ENTRY:
+ 		{
+@@ -1449,4 +1509,47 @@
+ 					else
+ 						sprintf( zSize, "%i Kb", ( int )( psStat->st_size / 1000 + 1 ) );
++#else
++	case M_ADD_ENTRY:
++	{
++		auto &snap=m->snapshot;
++		int32 generation=0, count=0, offset=0;
++		if(!m->m_nJobsPending || pcMessage->FindInt32("generation",&generation) ||
++		   generation!=snap.generation || pcMessage->FindInt32("offset",&offset) ||
++		   offset!=int32(snap.pending.size()) || pcMessage->FindInt32("count",&count) ||
++		   count<1 || count>DirKeeper::PageSize || offset+count>DirKeeper::MaxEntries) break;
++		for(int i=0;i<count;++i) {
++			caribe_directory::Entry item;
++			int32 mode; int64 bytes;
++			if(pcMessage->FindString("name",&item.name,i) || item.name.empty() ||
++			   item.name.size()>255 || strchr(item.name.c_str(),'/') ||
++			   pcMessage->FindInt32("mode",&mode,i) || pcMessage->FindInt64("size",&bytes,i)) break;
++			item.info.st_mode=mode;
++			item.info.st_size=bytes;
++			snap.pending.push_back(item);
++		}
++		break;
++	}
++	case M_LAYOUT:
++	{
++		auto &snap=m->snapshot;
++		int32 generation=0,count=0,error=0;
++		if(!m->m_nJobsPending || pcMessage->FindInt32("generation",&generation) ||
++		   generation!=snap.generation) break;
++		m->m_nJobsPending=0;
++		if(pcMessage->FindInt32("count",&count) || pcMessage->FindInt32("error",&error) ||
++		   count!=int32(snap.pending.size())) error=EPROTO;
++		Clear();
++		try {
++			if(!error) for(auto &item:snap.pending) {
++					const char *pzName=item.name.c_str(), *pzPath=pzName;
++					const struct stat *psStat=&item.info;
++					bool bBrokenLink=S_ISLNK(psStat->st_mode);
++					bool directory=S_ISDIR(psStat->st_mode);
++					os::NodeMonitor *pcMonitor=nullptr;
++					os::Image *pcImage=directory ? snap.image(true,g_aFolderImage) : snap.image(false,g_aFileImage);
++					os::String zType(directory ? "Directory" : bBrokenLink ? "Link" : "File");
++					char zSize[40]={};
++					if(!directory) snprintf(zSize,sizeof(zSize),"%lld B",(long long)psStat->st_size);
++#endif
+ 					DirectoryIconData* pcData = new DirectoryIconData;
+ 					pcData->m_zPath = pzPath;
+@@ -1463,4 +1566,5 @@
+ 					AddIconString( nIcon, zType );		
+ 				}
++#ifndef CARIBE_SYLLABLE_READONLY
+ 				catch( std::exception & )
+ 				{
+@@ -1919,4 +2023,18 @@
+ 	case M_JOB_END_REREAD:
+ 		m->m_nJobsPending--;
++#else
++		} catch(...) { error=EIO; Clear(); }
++		snap.pending.clear();
++		Layout();
++		Message result(DirKeeper::Presented);
++		result.AddInt32("generation",generation);
++		result.AddString("path",GetPath());
++		result.AddInt32("count",GetIconCount());
++		result.AddInt32("error",error);
++		auto *app=Application::GetInstance();
++		app->PostMessage(&result,app);
++		break;
++	}
++#endif
+ 	case M_REREAD:
+ 		ReRead();
+@@ -1933,4 +2051,5 @@
+ //----------------------------------------------------------------------------
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ void IconDirectoryView::MouseUp( const Point & cPosition, uint32 nButtons, Message * pcData )
+ {
+@@ -2125,4 +2244,8 @@
+ }
+ 
++#else
++void IconDirectoryView::MouseUp(const Point &p,uint32 b,Message *) { IconView::MouseUp(p,b,nullptr); }
++void IconDirectoryView::MouseMove(const Point &p,int code,uint32 b,Message *) { IconView::MouseMove(p,code,b,nullptr); }
++#endif
+ void IconDirectoryView::__IDV_reserved1__() {}
+ void IconDirectoryView::__IDV_reserved2__() {}

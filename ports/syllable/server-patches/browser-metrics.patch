@@ -1,0 +1,146 @@
+--- a/font.cpp
++++ b/font.cpp
+@@ -413,66 +413,31 @@
+ void Font::GetTextExtents( const char **apzStringArray, const int *anLengthArray, int nStringCount, Point *acExtentArray, uint32 nFlags, int nTargetWidth ) const
+ {
+-	int i;
+-
+-	// The first string size, and one byte of the first string is already included
+-	int nBufSize = sizeof( AR_GetTextExtents_s ) - sizeof( int ) - 1;
+-
+-	for( i = 0; i < nStringCount; ++i )
+-	{
+-		nBufSize += anLengthArray[i] + sizeof( int );
+-	}
+-
+-	AR_GetTextExtents_s *psReq;
+-
+-	char *pBuffer = new char[nBufSize+50];
+-
+-	psReq = ( AR_GetTextExtents_s * ) pBuffer;
+-
+-	psReq->hReply = m_hReplyPort;
+-	psReq->hFontToken = m_hFontHandle;
+-	psReq->nStringCount = nStringCount;
+-	psReq->nFlags = nFlags;
+-	psReq->nTargetWidth = nTargetWidth;
+-
+-	int *pnLen = &psReq->sFirstHeader.nLength;
+-
+-	for( i = 0; i < nStringCount; ++i )
+-	{
+-		int nLen = anLengthArray[i];
+-
+-		*pnLen = nLen;
+-		pnLen++;
+-
+-		memcpy( pnLen, apzStringArray[i], nLen );
+-		pnLen = ( int * )( ( ( uint8 * )pnLen ) + nLen );
+-	}
+-
+-	if( send_msg( Application::GetInstance()->GetAppPort(  ), AR_GET_TEXT_EXTENTS, psReq, nBufSize ) == 0 )
+-	{
+-		AR_GetTextExtentsReply_s *psReply = ( AR_GetTextExtentsReply_s * ) pBuffer;
+-
+-		if( get_msg( m_hReplyPort, NULL, psReply, nBufSize ) == 0 )
+-		{
+-			if( 0 == psReply->nError )
+-			{
+-				for( i = 0; i < nStringCount; ++i )
+-				{
+-					acExtentArray[i] = Point(psReply->acExtent[i].x, psReply->acExtent[i].y);
+-				}
+-			}
+-		}
+-		else
+-		{
+-			dbprintf( "Error: Font::GetStringExtents() failed to get reply from %d (%p) (%p)\n", m_hReplyPort, &m_hReplyPort, this );
+-		}
+-	}
+-	else
+-	{
+-		dbprintf( "Error: Font::GetStringExtents() failed to send AR_GET_STRING_EXTENTS to server\n" );
+-	}
+-	
+-
+-	delete[]pBuffer;
+-
++	if( nStringCount < 1 || nStringCount > caribe_width::limit || !acExtentArray ) { errno=EINVAL; return; }
++	for( int i=0; i<nStringCount; ++i ) acExtentArray[i] = Point(0,0);
++	if( !apzStringArray || !anLengthArray ) { errno=EINVAL; return; }
++	uint8 wire[caribe_width::max_bytes];
++	static_assert(offsetof(AR_GetTextExtents_s, sFirstHeader) == 5*sizeof(int32));
++	size_t used = 5*sizeof(int32);
++	for( int i=0; i<nStringCount; ++i ) {
++		int32 n = anLengthArray[i];
++		if( !apzStringArray[i] || n < 0 || sizeof(wire)-used < sizeof(n) ||
++		    size_t(n) > sizeof(wire)-used-sizeof(n) ) { errno=EINVAL; return; }
++		memcpy(wire+used, &n, sizeof(n)); used+=sizeof(n);
++		memcpy(wire+used, apzStringArray[i], n); used+=n;
++	}
++	auto app = Application::GetInstance();
++	port_info server{};
++	if( get_port_info(app->GetServerPort(), &server) ) return;
++	NativeReply reply(app->GetAppPort());
++	if( reply.id <= 0 ) return;
++	int32 header[] = {reply.id, m_hFontHandle, nStringCount, int32(nFlags), nTargetWidth};
++	memcpy(wire, header, sizeof(header));
++	if( caribe_peer_send(app->GetAppPort(), AR_GET_TEXT_EXTENTS, wire, used, 2000000, 0, reply.id) ) return;
++	int32 result[1+2*caribe_width::limit]; uint32 code; size_t size; CaribePeer peer;
++	if( caribe_peer_receive(reply.id, &code, result, sizeof(result), 2000000, &size, &peer) ) return;
++	if( code || peer.pid != server.pi_owner || size < sizeof(int32) ) { errno=EPROTO; return; }
++	if( result[0] != 0 ) { errno = result[0] == -ENOENT ? ENOENT : EINVAL; return; }
++	if( size != (1+2*nStringCount)*sizeof(int32) ) { errno=EPROTO; return; }
++	for( int i=0; i<nStringCount; ++i ) acExtentArray[i] = Point(result[1+2*i],result[2+2*i]);
+ }
+ 
+--- a/sapplication.cpp
++++ b/sapplication.cpp
+@@ -1691,5 +1691,5 @@
+ 		if( peer.pid != m_hOwner ) continue;
+ 		if( code == AR_CREATE_BITMAP || code == AR_DELETE_BITMAP || code == AR_CREATE_FONT || code == AR_DELETE_FONT || code == AR_SET_FONT_FAMILY_AND_STYLE ||
+-		    code == AR_SET_FONT_PROPERTIES || code == AR_GET_STRING_WIDTHS ) {
++		    code == AR_SET_FONT_PROPERTIES || code == AR_GET_STRING_WIDTHS || code == AR_GET_TEXT_EXTENTS ) {
+ 			m_controller.submit({code, bytes, len, peer});
+ 			continue;
+@@ -1745,18 +1745,26 @@
+ 		send_msg_x(r.peer.reply,0,&status,sizeof(status),200000); return;
+ 	}
+-	if( r.code == AR_GET_STRING_WIDTHS ) {
+-		int32 result[1 + caribe_width::limit] = {-EINVAL};
+-		int32 font = 0, count = 0;
+-		caribe_width::Slice slices[caribe_width::limit];
+-		if( caribe_width::parse(r.bytes, r.size, r.peer.reply, font, count, slices) ) {
+-			auto it = m_cFonts.find(font);
+-			auto face = it == m_cFonts.end() ? nullptr : it->second->GetInstance();
+-			result[0] = face ? 0 : -ENOENT;
+-			if( face ) for( int i=0; i<count; ++i )
+-				result[i+1] = face->GetStringWidth(slices[i].text, slices[i].size);
+-		}
+-		send_msg_x(r.peer.reply, 0, result, sizeof(int32)*(1+(result[0] ? 0 : count)), 200000);
+-		return;
+-	}
++	if(r.code==AR_GET_STRING_WIDTHS || r.code==AR_GET_TEXT_EXTENTS) {
++		const bool measure=r.code==AR_GET_TEXT_EXTENTS;
++		int32 result[1+2*caribe_width::limit]={-EINVAL};
++		int32 font=0,count=0;
++		caribe_width::Slice slices[caribe_width::limit];
++		caribe_width::Extent extent{};
++		if(caribe_width::parse(r.bytes,r.size,r.peer.reply,font,count,slices,measure ? &extent : nullptr)) {
++			auto it=m_cFonts.find(font);
++			auto face=it==m_cFonts.end() ? nullptr : it->second->GetInstance();
++			result[0]=face ? 0 : -ENOENT;
++			if(face) for(int i=0;i<count;++i) {
++				if(measure) {
++					IPoint size=face->GetTextExtent(slices[i].text,slices[i].size,extent.flags,extent.width);
++					result[1+2*i]=size.x;
++					result[2+2*i]=size.y;
++				} else result[i+1]=face->GetStringWidth(slices[i].text,slices[i].size);
++			}
++		}
++		int words=result[0] ? 1 : 1+count*(measure ? 2 : 1);
++		send_msg_x(r.peer.reply,0,result,sizeof(int32)*words,200000);
++		return;
++	}
+ 	if( !caribe_peer_reply_matches(r.bytes, r.size, r.peer) ) return;
+ 	Message req;

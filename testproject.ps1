@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 
 param(
-  [ValidateSet("png", "resources", "label", "about", "widget", "window", "type", "app", "peer", "session", "display", "raster", "graphics", "graphics-live", "up", "smp", "process-gate-1", "process-gate-2", "process-gate-2-smp", "process-gate-3", "process-gate-3-smp", "process-gate-4", "process-gate-4-smp", "process-gate-5", "process-gate-5-smp", "process-gate-6", "process-gate-6-smp", "process-gate-7", "process-gate-7-smp", "process-gate-7-only", "process-gate-7-only-smp", "process-gate-8", "process-gate-8-smp", "process-gate-8-only", "process-gate-8-only-smp", "process-gate-9", "process-gate-9-smp", "process-gate-9-only", "process-gate-9-only-smp", "process-gate-10-only", "process-gate-10-only-smp", "process-gate-11", "process-gate-11-smp", "process-gate-12", "process-gate-12-smp", "process-gate-13", "process-gate-13-smp", "process-gate-14", "process-gate-15", "process-gate-15-smp", "process-gates", "interactive", "console", "process-stress", "process-stability", "gate-a", "gate-b", "gate-c", "gate-d", "gate-e", "gate-f", "gates", "both", "all")]
+  [ValidateSet("browser", "browser-check", "png", "resources", "label", "about", "widget", "window", "type", "app", "peer", "session", "display", "raster", "graphics", "graphics-live", "up", "smp", "process-gate-1", "process-gate-2", "process-gate-2-smp", "process-gate-3", "process-gate-3-smp", "process-gate-4", "process-gate-4-smp", "process-gate-5", "process-gate-5-smp", "process-gate-6", "process-gate-6-smp", "process-gate-7", "process-gate-7-smp", "process-gate-7-only", "process-gate-7-only-smp", "process-gate-8", "process-gate-8-smp", "process-gate-8-only", "process-gate-8-only-smp", "process-gate-9", "process-gate-9-smp", "process-gate-9-only", "process-gate-9-only-smp", "process-gate-10-only", "process-gate-10-only-smp", "process-gate-11", "process-gate-11-smp", "process-gate-12", "process-gate-12-smp", "process-gate-13", "process-gate-13-smp", "process-gate-14", "process-gate-15", "process-gate-15-smp", "process-gates", "interactive", "console", "process-stress", "process-stability", "gate-a", "gate-b", "gate-c", "gate-d", "gate-e", "gate-f", "gates", "both", "all")]
   [string]$Mode = "up",
   [int]$Seconds = 45,
   [ValidateRange(1, 2)]
@@ -47,6 +47,18 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+if ($Mode -in @('browser','browser-check')) {
+  if (@($PSBoundParameters.Keys | Where-Object { $_ -notin @('Mode','Smp') }) -or
+      ($Mode -eq 'browser-check' -and $PSBoundParameters.ContainsKey('Smp'))) {
+    throw 'Only browser accepts -Smp. browser-check tests all three configurations.'
+  }
+  $python = Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe'
+  if (-not (Test-Path -LiteralPath $python)) { $python = (Get-Command python).Source }
+  $options = @('--live','--smp',"$Smp")
+  if ($Mode -eq 'browser-check') { $options = @('--matrix','--rebuild') }
+  & $python (Join-Path $PSScriptRoot 'scripts/test-syllable-browser.py') @options
+  exit $LASTEXITCODE
+}
 if ($Mode -in @('resources','png')) {
   if (@($PSBoundParameters.Keys | Where-Object { $_ -ne 'Mode' }).Count) {
     throw 'The resource profile runs its own three-boot matrix.'

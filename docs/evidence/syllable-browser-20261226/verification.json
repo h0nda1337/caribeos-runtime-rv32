@@ -1,0 +1,348 @@
+{
+  "result": "PASS",
+  "runs": [
+    {
+      "case": "opensbi-smp1",
+      "serialSha256": "634fe7d431ec892b4409c6160d5f35b2cd6a8758bdb82c5b47a54ea83a45f589",
+      "visits": [
+        {
+          "name": "usr",
+          "path": "/usr",
+          "entries": [
+            "d:bin",
+            "d:lib"
+          ],
+          "screen": "d4e487c5fb7683358dca9612687153bb89f061842a36de53482a4051072bda4a",
+          "clientSha256": "41f7f36120f8bdb2fc33e3a70890ce143becb56cdb7b7bb09399e76d2c89b45a"
+        },
+        {
+          "name": "lib",
+          "path": "/usr/lib",
+          "entries": [
+            "f:bash-smoke.sh",
+            "f:caribe.note",
+            "f:process-fd-fixture"
+          ],
+          "screen": "c6620f884663f846636850e28e50b5b643217677685d55941f68fc1eb42179f0",
+          "clientSha256": "b11670efc63a8b2b4d4951d112bd91c3e07e4caf03042948189975c433b9d1fb"
+        },
+        {
+          "name": "reload",
+          "path": "/usr/lib",
+          "entries": [
+            "f:bash-smoke.sh",
+            "f:caribe.note",
+            "f:process-fd-fixture"
+          ],
+          "screen": "c6620f884663f846636850e28e50b5b643217677685d55941f68fc1eb42179f0",
+          "clientSha256": "b11670efc63a8b2b4d4951d112bd91c3e07e4caf03042948189975c433b9d1fb"
+        },
+        {
+          "name": "back",
+          "path": "/usr",
+          "entries": [
+            "d:bin",
+            "d:lib"
+          ],
+          "screen": "d4e487c5fb7683358dca9612687153bb89f061842a36de53482a4051072bda4a",
+          "clientSha256": "41f7f36120f8bdb2fc33e3a70890ce143becb56cdb7b7bb09399e76d2c89b45a"
+        },
+        {
+          "name": "bin",
+          "path": "/usr/bin",
+          "entries": [
+            "f:dynamic-script"
+          ],
+          "screen": "3bbb9a8ef6bbeff7e4d43f74466992e21349d31f06d45ca7e83f0d42e5b3ef31",
+          "clientSha256": "b70d4632c5df9b9abce3b9499c9526627a302947e1bcf421b1504fe7b8b2da99"
+        },
+        {
+          "name": "up",
+          "path": "/usr",
+          "entries": [
+            "d:bin",
+            "d:lib"
+          ],
+          "screen": "642d43c8cea0ee218df0afec81b6ac71b540a98fd1d70df692bd0a5062d056bd",
+          "clientSha256": "1e9fa784992be373f48bbea0397fba8ca2eb9fa7387977ce383b466a7c588622"
+        }
+      ],
+      "banner": "OpenSBI v1.7",
+      "pids": {
+        "appserver": 3,
+        "FileBrowser": 4
+      },
+      "bashExit": 0,
+      "serverExit": 0,
+      "browserExit": 0
+    },
+    {
+      "case": "opensbi-smp2",
+      "serialSha256": "5047ed1010abd952eca89a50d7d11c9eacf2976d5d60513bb8ecfb0f91892065",
+      "visits": [
+        {
+          "name": "usr",
+          "path": "/usr",
+          "entries": [
+            "d:bin",
+            "d:lib"
+          ],
+          "screen": "d4e487c5fb7683358dca9612687153bb89f061842a36de53482a4051072bda4a",
+          "clientSha256": "41f7f36120f8bdb2fc33e3a70890ce143becb56cdb7b7bb09399e76d2c89b45a"
+        },
+        {
+          "name": "lib",
+          "path": "/usr/lib",
+          "entries": [
+            "f:bash-smoke.sh",
+            "f:caribe.note",
+            "f:process-fd-fixture"
+          ],
+          "screen": "c6620f884663f846636850e28e50b5b643217677685d55941f68fc1eb42179f0",
+          "clientSha256": "b11670efc63a8b2b4d4951d112bd91c3e07e4caf03042948189975c433b9d1fb"
+        },
+        {
+          "name": "reload",
+          "path": "/usr/lib",
+          "entries": [
+            "f:bash-smoke.sh",
+            "f:caribe.note",
+            "f:process-fd-fixture"
+          ],
+          "screen": "c6620f884663f846636850e28e50b5b643217677685d55941f68fc1eb42179f0",
+          "clientSha256": "b11670efc63a8b2b4d4951d112bd91c3e07e4caf03042948189975c433b9d1fb"
+        },
+        {
+          "name": "back",
+          "path": "/usr",
+          "entries": [
+            "d:bin",
+            "d:lib"
+          ],
+          "screen": "d4e487c5fb7683358dca9612687153bb89f061842a36de53482a4051072bda4a",
+          "clientSha256": "41f7f36120f8bdb2fc33e3a70890ce143becb56cdb7b7bb09399e76d2c89b45a"
+        },
+        {
+          "name": "bin",
+          "path": "/usr/bin",
+          "entries": [
+            "f:dynamic-script"
+          ],
+          "screen": "3bbb9a8ef6bbeff7e4d43f74466992e21349d31f06d45ca7e83f0d42e5b3ef31",
+          "clientSha256": "b70d4632c5df9b9abce3b9499c9526627a302947e1bcf421b1504fe7b8b2da99"
+        },
+        {
+          "name": "up",
+          "path": "/usr",
+          "entries": [
+            "d:bin",
+            "d:lib"
+          ],
+          "screen": "642d43c8cea0ee218df0afec81b6ac71b540a98fd1d70df692bd0a5062d056bd",
+          "clientSha256": "1e9fa784992be373f48bbea0397fba8ca2eb9fa7387977ce383b466a7c588622"
+        }
+      ],
+      "banner": "OpenSBI v1.7",
+      "pids": {
+        "appserver": 3,
+        "FileBrowser": 4
+      },
+      "bashExit": 0,
+      "serverExit": 0,
+      "browserExit": 0
+    },
+    {
+      "case": "securesbi-smp2",
+      "serialSha256": "05f8d73b7017a940148f3a521aa36925fcd5cc00d7b79313a4b6e15d9508d177",
+      "visits": [
+        {
+          "name": "usr",
+          "path": "/usr",
+          "entries": [
+            "d:bin",
+            "d:lib"
+          ],
+          "screen": "d4e487c5fb7683358dca9612687153bb89f061842a36de53482a4051072bda4a",
+          "clientSha256": "41f7f36120f8bdb2fc33e3a70890ce143becb56cdb7b7bb09399e76d2c89b45a"
+        },
+        {
+          "name": "lib",
+          "path": "/usr/lib",
+          "entries": [
+            "f:bash-smoke.sh",
+            "f:caribe.note",
+            "f:process-fd-fixture"
+          ],
+          "screen": "c6620f884663f846636850e28e50b5b643217677685d55941f68fc1eb42179f0",
+          "clientSha256": "b11670efc63a8b2b4d4951d112bd91c3e07e4caf03042948189975c433b9d1fb"
+        },
+        {
+          "name": "reload",
+          "path": "/usr/lib",
+          "entries": [
+            "f:bash-smoke.sh",
+            "f:caribe.note",
+            "f:process-fd-fixture"
+          ],
+          "screen": "c6620f884663f846636850e28e50b5b643217677685d55941f68fc1eb42179f0",
+          "clientSha256": "b11670efc63a8b2b4d4951d112bd91c3e07e4caf03042948189975c433b9d1fb"
+        },
+        {
+          "name": "back",
+          "path": "/usr",
+          "entries": [
+            "d:bin",
+            "d:lib"
+          ],
+          "screen": "d4e487c5fb7683358dca9612687153bb89f061842a36de53482a4051072bda4a",
+          "clientSha256": "41f7f36120f8bdb2fc33e3a70890ce143becb56cdb7b7bb09399e76d2c89b45a"
+        },
+        {
+          "name": "bin",
+          "path": "/usr/bin",
+          "entries": [
+            "f:dynamic-script"
+          ],
+          "screen": "3bbb9a8ef6bbeff7e4d43f74466992e21349d31f06d45ca7e83f0d42e5b3ef31",
+          "clientSha256": "b70d4632c5df9b9abce3b9499c9526627a302947e1bcf421b1504fe7b8b2da99"
+        },
+        {
+          "name": "up",
+          "path": "/usr",
+          "entries": [
+            "d:bin",
+            "d:lib"
+          ],
+          "screen": "642d43c8cea0ee218df0afec81b6ac71b540a98fd1d70df692bd0a5062d056bd",
+          "clientSha256": "1e9fa784992be373f48bbea0397fba8ca2eb9fa7387977ce383b466a7c588622"
+        }
+      ],
+      "banner": "OpenSBI v1.9-securesbi-v0.1.0-dev",
+      "pids": {
+        "appserver": 3,
+        "FileBrowser": 4
+      },
+      "bashExit": 0,
+      "serverExit": 0,
+      "browserExit": 0
+    }
+  ],
+  "kernel": "f3f242607021ce89cb0e0d5b8dffbc27080eec3114273594ef96e3b2f42610c3",
+  "boot": "b8d7cca7bc52c172947bee825f235f0438959db4a53bb2dc30021e2ccf0908ea",
+  "live": false,
+  "secureFirmware": "1dfef056a1771c777c77379b627d2a725e7d5c2d69d386af27c7ae712a61ad33",
+  "initrd": "aff990783ea18c2c20775d77101e1e95807779826964acbb339df5ddcecab24b",
+  "build": {
+    "revision": "579e480a005321cc320e7e355e8dff398b689be8",
+    "librarySha256": "4ae1be419c435628008a28abff6eaf41074e7370f0d763283209d78c8d182294",
+    "sources": {
+      "system/sys/include/storage/nodemonitor.h": "97dcb111dce1abff322f40af0c56bf260c1f1134260b3fe0967198d62bc8e31e",
+      "system/sys/include/storage/operations.h": "2b2c2c33de8fe95a0bca2a0e23e0aba203e24308b1c72698c817cb06b1338a48",
+      "system/sys/include/storage/registrar.h": "b08d7a42110a25b2952d575c0588baa62ec54c0cb8284cc1b2322670854cec9b",
+      "system/sys/include/storage/volumes.h": "eb10ef5b82b9b08893aee883af0f845c29fbc1d638c860bb2a85a6956c7bbb39",
+      "system/sys/appserver/libsyllable/gui/button.cpp": "d0a7290c5372adabda93e06e0be0646ecace75ee0ab9b90384974dca05fb05ab",
+      "system/sys/appserver/libsyllable/gui/imagebutton.cpp": "d406256240c0b8f13c0dc02ddecb4508d7278579e5e3aeb54d4df728902851d6",
+      "system/sys/appserver/libsyllable/gui/popupmenu.cpp": "84fde618d61171c6f967768488741a7a00758359b5cfd92cfcf6f9cf05db14ec",
+      "system/sys/appserver/libsyllable/gui/iconview.cpp": "6b3046a3e574aef53eb213f041f4b54b59c5f2267e09553375946c2840fa862d",
+      "system/sys/appserver/libsyllable/gui/icondirview.cpp": "da62617cf3b674d94ce30982c5933510ad2e2f551cbc91dce40bc78198f033dc",
+      "system/sys/appserver/libsyllable/storage/memfile.cpp": "f7411e6bd6a3e9cde9bb67ef38f1b844a39c3747efda7013286219cddfc3b7a6",
+      "system/sys/appserver/libsyllable/gui/pixmaps/cd.h": "262cb02b977650529394b0582f7df6d89aca094af98a39d3893f8d22444c6e34",
+      "system/sys/appserver/libsyllable/gui/pixmaps/disk.h": "9a7448dba8e746cfd7e7a37278621455f768f375117cb9c6f401a93c4b1eb987",
+      "system/sys/appserver/libsyllable/gui/pixmaps/file.h": "021cd06669ceb76c4a1c36954fb4a257c279e1e5765311fa506d7cdd0972eda9",
+      "system/sys/appserver/libsyllable/gui/pixmaps/floppy.h": "64a05d2fde067bc1f707cee31133e3f3334976c54ca4b2474f09b8fb73774414",
+      "system/sys/appserver/libsyllable/gui/pixmaps/folder.h": "0f203cec8be68b50473a0645f30570d28fb98f3c4bed589946a7654ed1de4ed4",
+      "system/sys/appserver/libsyllable/gui/pixmaps/arrow.hex": "500614e76e1364ff14bf24d21958633c86f2e1eef8579efef334fa4e2f09b1ec",
+      "system/sys/appserver/libsyllable/catalogs/libsyllable.cd": "26c59dcde649bd41b528985cfcb8ff34a0cdc98b84c6e6860877d7aa03fef836",
+      "system/apps/desktop/file_browser/main.cpp": "ab4e05c23ca3993af0236f4726ffcba22e3714a67cf143f017de78874063af3f",
+      "system/apps/desktop/file_browser/application.cpp": "2f2ba654275131223e8ad82ac8b7e7f21605d45bf5d622e252acf963b437c959",
+      "system/apps/desktop/file_browser/mainwindow.cpp": "dfbd6fa0f94bbcf43794b30ceca67e7358b4e9164660988f8791cd81920508a5",
+      "system/apps/desktop/file_browser/toolbar.cpp": "62a57072afef51f2ef9879b8797228ab139a72b226f40a5598489ff75686b8dc",
+      "system/apps/desktop/file_browser/application.h": "5cd0fe945574bae62a6b7d9ab56e2c134e299527a14f19e6fd80ccf87516afdd",
+      "system/apps/desktop/file_browser/mainwindow.h": "b7e9937e0e5925a0375a9ab019b838003599100e0e8805191578d6bf0d3a1cca",
+      "system/apps/desktop/file_browser/toolbar.h": "198d36a3062846caf493b4c721505b8aa0318c893be648d60d5a3994aede1962",
+      "system/apps/desktop/file_browser/messages.h": "ec7ea2989b6c9d3a76817c876f0b4511546b872cfceea5108969ffcada2f24d7",
+      "system/apps/desktop/file_browser/resources/FileBrowser.cd": "ab088f3e852b5e4ca1f7fca69e524f9a365a5707036cbfbaff33135c6b9c815c"
+    },
+    "patches": {
+      "browser-iconview.patch": "0df454893ad292f4052d72a4e1269e842876dfb265a0f3e115cf5734feab799b",
+      "browser-directory.patch": "8ed14830ed3708836ee47ba879922c133005bb0bc2121dce8a0c4957e30bba00",
+      "browser-application.patch": "cca5a252255434af5f6ca36541de92c527048ba3bae36a3d5cbafe9f1ea72a7a",
+      "browser-metrics.patch": "f51e43efad224df84f3e4cf20088a8a5463079a1b688ef5856d520b59ce042a0"
+    },
+    "units": {
+      "font.cpp": {
+        "sourceSha256": "5265c9ba8f913aa9b26bf4c504daae86894c5bd905f97a78bd2a6d485e787721",
+        "exitCode": 0,
+        "objectSha256": "0f5f69fc0283991299b44a25c8c51b0ec8f5d3b091f92b2d2b1eccc9fd49bbb0"
+      },
+      "gui/button.cpp": {
+        "sourceSha256": "d0a7290c5372adabda93e06e0be0646ecace75ee0ab9b90384974dca05fb05ab",
+        "exitCode": 0,
+        "objectSha256": "2a31d2064f85a9166940fe713b129290e804f30142fdcc93cefbbc64b80fa8be"
+      },
+      "gui/imagebutton.cpp": {
+        "sourceSha256": "d406256240c0b8f13c0dc02ddecb4508d7278579e5e3aeb54d4df728902851d6",
+        "exitCode": 0,
+        "objectSha256": "b40ba40eda800029fcf68d7fa6b069042b2f82d0c948309e1697a67c4c423351"
+      },
+      "gui/popupmenu.cpp": {
+        "sourceSha256": "84fde618d61171c6f967768488741a7a00758359b5cfd92cfcf6f9cf05db14ec",
+        "exitCode": 0,
+        "objectSha256": "b103c0aa41045b054c5df739db19d18c5c730ecd9a6da00aba056591cb30cafe"
+      },
+      "gui/iconview.cpp": {
+        "sourceSha256": "b4046cdfd17949f38e3e5613d1eb3d69b23c3d234ab2916dc4caeafa9ebb7a8c",
+        "exitCode": 0,
+        "objectSha256": "e52e5ba13387e0d2b30777738952042d9a183f1162c4953c097cd4210742cee5"
+      },
+      "gui/icondirview.cpp": {
+        "sourceSha256": "3562da7e070e8038f7b2c4ed970e89047203a20144552fc0111ceea6286461d9",
+        "exitCode": 0,
+        "objectSha256": "c286e2a9f57393a836ff7311a76cf59c018d7b2332cd8afb582b238becdc0ece"
+      },
+      "storage/memfile.cpp": {
+        "sourceSha256": "f7411e6bd6a3e9cde9bb67ef38f1b844a39c3747efda7013286219cddfc3b7a6",
+        "exitCode": 0,
+        "objectSha256": "1194c513758d4fe104d007e46f0e6666d744272e919ba9f28c5f0163cffe6cce"
+      },
+      "native/caribe_directory.cpp": {
+        "sourceSha256": "55e2756b0f81ed9bbccdbd272f4f6bca8820b133e2b77eee3f4c1853ab95c49c",
+        "exitCode": 0,
+        "objectSha256": "e12a956ca64ea9be3e363797c655bca058e57d999c2ccc09e60bde7d2ad87650"
+      },
+      "filebrowser/main.cpp": {
+        "sourceSha256": "a12afba2db894abb800edd211d85f446f1e2a0309ff9f826ac368c33e82793e8",
+        "exitCode": 0,
+        "objectSha256": "bf96d9ed6f074b0408231bf1ab8ad089895970bbe1e341e26542e89b3b4fb579"
+      },
+      "filebrowser/application.cpp": {
+        "sourceSha256": "2b14f43c2ecab18bbc559bc2d8686063d7edeba1e8618e4eaa4ba1d368157284",
+        "exitCode": 0,
+        "objectSha256": "ac06b66cc9ed7b55f8ff038a3d2c16eae91d0d4c6584fecfd30ae1a14abc8d4c"
+      },
+      "filebrowser/mainwindow.cpp": {
+        "sourceSha256": "425f463d5ad67a65db9ec701feb894939e8565cc7ef7465360b5a1a135208ce0",
+        "exitCode": 0,
+        "objectSha256": "8ad1ea02fcc2a44acf4e6b1e3f5b4d79958d5aad0d7a9df2da1e55c98ff22692"
+      },
+      "filebrowser/toolbar.cpp": {
+        "sourceSha256": "62a57072afef51f2ef9879b8797228ab139a72b226f40a5598489ff75686b8dc",
+        "exitCode": 0,
+        "objectSha256": "12915b09b2da6b4e3642b12e9b2cc08e7818865804b8a34560b0a75a3e1ff4ba"
+      },
+      "sapplication.cpp": {
+        "sourceSha256": "ca11d711cc43722bdcba6912b8b464f8ace3dceec35c06e4f4766728e07262b0",
+        "exitCode": 0,
+        "objectSha256": "680d40e3566e76a2c2c67f3c0f4cb8b1a53180b89b28780e2375a56fca1daee4"
+      }
+    },
+    "linked": true,
+    "missing": [],
+    "imageSha256": "1fef190805ed3f7f2cd1a95b4d5dc3ab788291c799907759ad812a11a1b139ed",
+    "server": {
+      "elfSha256": "c96847077e2eeca27f7a2df1c1d792e68e66892fe85c1029bc7568b60e0942cb",
+      "adapterSha256": "8260e5781aa3c83675e527f1fcbffe9d738f06184888c3e42f382639750a0e2a",
+      "inputsSha256": "f51366bae521ddd080ddedcbbf32214d2f10487d7dde5ab55a6010738ba25029"
+    }
+  }
+}

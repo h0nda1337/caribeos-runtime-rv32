@@ -1,0 +1,201 @@
+--- a/filebrowser/application.h
++++ b/filebrowser/application.h
+@@ -23,4 +23,5 @@
+ #include <util/application.h>
+ #include <gui/window.h>
++#include <util/messenger.h>
+ #include <util/string.h>
+ 
+@@ -30,6 +31,8 @@
+ 	App( os::String zPath );
+ 	~App();
++	void HandleMessage(os::Message *) override;
+ 	bool OkToQuit();
+ private:
++	os::Messenger m_cDirectory;
+ 	os::Window* m_pcMainWindow;
+ };
+--- a/filebrowser/application.cpp
++++ b/filebrowser/application.cpp
+@@ -20,14 +20,26 @@
+ #include <iostream>
+ #include "application.h"
++#include "caribe_directory.h"
++#include <translation/translator.h>
++#include <stdexcept>
+ #include "mainwindow.h"
+ 
+ App::App( os::String zPath ) : os::Application( "application/x-vnd.syllable-FileBrowser" )
+ {
+-	SetCatalog("FileBrowser.catalog");
+-	m_pcMainWindow = new MainWindow( zPath );
++	if(!SetCatalog("FileBrowser.catalog")) throw std::runtime_error("missing FileBrowser.catalog");
++	os::TranslatorFactory::GetDefaultFactory()->LoadAll();
++	auto *window=new MainWindow(zPath);
++	m_pcMainWindow=window;
++	m_cDirectory=window->DirectoryTarget();
+ 	m_pcMainWindow->Show();
+ 	m_pcMainWindow->MakeFocus();
+ }
+ 
++void App::HandleMessage(os::Message *message)
++{
++	if(!os_priv::DirKeeper::Dispatch(message,m_cDirectory))
++		os::Application::HandleMessage(message);
++}
++
+ App::~App()
+ {
+--- a/filebrowser/mainwindow.h
++++ b/filebrowser/mainwindow.h
+@@ -37,4 +37,5 @@
+ public:
+ 	MainWindow( os::String zPath );
++	os::Messenger DirectoryTarget() const { return os::Messenger(m_pcView); }
+ 	~MainWindow();
+ 	void HandleMessage( os::Message* );
+--- a/filebrowser/mainwindow.cpp
++++ b/filebrowser/mainwindow.cpp
+@@ -35,9 +35,11 @@
+ }
+ 
+-MainWindow::MainWindow( os::String zPath ) : os::Window( os::Rect( 0, 0, 500, 400 ), "main_wnd", MSG_MAINWND_TITLE )
++MainWindow::MainWindow( os::String zPath ) : os::Window( os::Rect( 149, 108, 649, 492 ), "main_wnd", zPath, os::WND_SINGLEBUFFER )
+ {
+ 	
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	SetTitle( zPath );
+ 	CenterInScreen();
++#endif
+ 	
+ 	/* Create toolbar */
+@@ -78,7 +80,9 @@
+ 	pcPopupMenu->AddItem( MSG_MENU_VIEW_LIST, new os::Message( M_VIEW_LIST ) );
+ 	pcPopupMenu->AddItem( MSG_MENU_VIEW_DETAILS, new os::Message( M_VIEW_DETAILS ) );
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	pcPopupMenu->AddItem( new os::MenuSeparator() );
+ 	pcPopupMenu->AddItem( MSG_MENU_VIEW_SAVE, new os::Message( M_SAVE_WINDOW ) );
+ 	pcPopupMenu->AddItem( MSG_MENU_VIEW_SAVE_DEFAULT, new os::Message( M_SAVE_DEFAULT ) );
++#endif
+ 	pcPopupMenu->SetTargetForItems( this );
+ 	
+@@ -98,9 +102,13 @@
+ 	m_pcView = new os::IconDirectoryView( os::Rect( 0, 41, GetBounds().Width(), GetBounds().Height() ), zPath, os::CF_FOLLOW_ALL );
+ 	m_pcView->SetDirChangeMsg( new os::Message( M_CHANGE_DIR ) );
++	m_pcView->SetDirectoryLocked(true);
++	m_pcView->SetAutoLaunch(false);
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	os::BitmapImage* pcDirIcon = static_cast<os::BitmapImage*>(m_pcView->GetDirIcon());
+ 	pcDirIcon->SetSize( os::Point( 24, 24 ) );
+ 	SetIcon( pcDirIcon->LockBitmap() );
+ 	delete( pcDirIcon );
++#endif
+ 	m_cBackStack.push( zPath );
+ 	
+@@ -111,7 +119,9 @@
+ 	
+ 	/* Load default folder style & window position; this will be overridden later by folder-specific settings, if any */
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	LoadDefault();
+ 
+ 	LoadWindow( false );  /* Load folder's saved style, window position */
++#endif
+ 	m_pcView->ReRead();
+ }
+@@ -123,4 +133,5 @@
+ 
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ void MainWindow::LoadWindow( bool bStyleOnly )
+ {
+@@ -219,4 +230,5 @@
+ 	delete pcSettings;
+ }
++#endif
+ 
+ void MainWindow::HandleMessage( os::Message* pcMessage )
+@@ -232,8 +244,11 @@
+ 			m_pcView->SetPath( zPath );
+ 			m_pcView->Clear();
++#ifndef CARIBE_SYLLABLE_READONLY
+ 			LoadWindow( true );
++#endif
+ 			m_pcView->ReRead();
+ 			
+ 			/* Get the new directory icon */
++#ifndef CARIBE_SYLLABLE_READONLY
+ 			os::BitmapImage* pcImage = static_cast<os::BitmapImage*>(m_pcView->GetDirIcon());
+ 			if( pcImage )
+@@ -243,4 +258,5 @@
+ 				delete( pcImage );
+ 			}
++#endif
+ 			SetTitle( m_pcView->GetPath() );
+ 			m_cBackStack.push( m_pcView->GetPath() );
+@@ -278,4 +294,5 @@
+ 		{
+ 			const char *pzHome = getenv( "HOME" );
++			if(!pzHome || *pzHome!='/') pzHome="/";
+ 			os::Message* pcMsg = new os::Message( M_CHANGE_DIR );
+ 			pcMsg->AddString( "file/path", pzHome );
+@@ -307,4 +324,5 @@
+ 			break;
+ 		}
++#ifndef CARIBE_SYLLABLE_READONLY
+ 		case M_SAVE_WINDOW:
+ 		{
+@@ -317,4 +335,5 @@
+ 			break;
+ 		}
++#endif
+ 		case M_APP_QUIT:
+ 		{
+@@ -331,4 +350,4 @@
+ 		return( false );
+ 	os::Application::GetInstance()->PostMessage( os::M_QUIT );
+-	return( true );
++	return false; // The Application joins the window worker.
+ }
+--- a/filebrowser/main.cpp
++++ b/filebrowser/main.cpp
+@@ -19,13 +19,22 @@
+  
+ #include <sys/stat.h>
++#include "thread_runtime.h"
++#include "looper_runtime.h"
++#include "caribe_surface.h"
++#include <cstdio>
++#include <exception>
+ #include "application.h"
+ 
+-int main( int argc, char *argv[] )
++int main( int argc, char *argv[] ) try
+ {
+ 	const char *pzHome = getenv( "HOME" );
++	if(!pzHome || *pzHome!='/') pzHome="/";
++	caribe_area_request before{},after{};
++	if(caribe_surface::stats(before)) return 2;
+ 	App* pcApp = NULL;
+ 	struct stat sStat;
+ 	
+-	if ( ( argc > 1 ) && ( lstat( argv[1], &sStat ) >= 0 ) )
++	if(argc>1 && (*argv[1]!='/' || lstat(argv[1],&sStat)<0 || !S_ISDIR(sStat.st_mode))) return 3;
++	if(argc>1)
+ 	{
+ 		pcApp = new App( argv[1] );
+@@ -36,5 +45,14 @@
+ 	}
+ 	pcApp->Run();
++	caribe_looper_flush_debug();
++	if(os::Application::GetInstance() || caribe_syllable_threads_shutdown() ||
++	   caribe_surface::stats(after) || before.objects!=after.objects ||
++	   before.views!=after.views || before.pages!=after.pages) return 4;
++	puts("[FileBrowser] window worker joined and shared areas released PASS");
+ 	return( 0 );
+ }
++catch(const std::exception &e) {
++	fprintf(stderr,"FileBrowser: %s\n",e.what());
++	return 5;
++}
+ 

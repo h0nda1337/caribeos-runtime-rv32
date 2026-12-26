@@ -24,6 +24,22 @@ bool parse(const Bytes &b, int reply=7) {
     return true;
 }
 int main() {
+    {
+        // Unaligned second header after an odd-length UTF-8 span, then empty shortcut.
+        Bytes packet;
+        for(int v : {7,9,2,0,-1,3}) word(packet,v);
+        packet.insert(packet.end(),{'A',0xc3,0xa9});
+        word(packet,0);
+        int32_t font=0, count=0;
+        caribe_width::Slice rows[caribe_width::limit];
+        caribe_width::Extent ext{};
+        auto valid=[&](size_t n){return caribe_width::parse(packet.data(),n,7,font,count,rows,&ext);};
+        assert(valid(packet.size()) && font==9 && count==2 && rows[0].size==3 && !rows[1].size);
+        for(size_t n=0;n<packet.size();++n) assert(!valid(n));
+        packet[12]=1; assert(!valid(packet.size())); packet[12]=0;
+        packet[16]=0; assert(!valid(packet.size())); packet[16]=255;
+        packet.push_back(0); assert(!valid(packet.size()));
+    }
     auto label=[](Bytes str,uint32_t flags=0) {
         Bytes packet(28);
         word(packet,flags);
@@ -33,6 +49,15 @@ int main() {
         return packet;
     };
     auto accepts=[](const Bytes &p){return caribe_label::text(p.data(),p.size());};
+    {
+        auto text=label({'s','r','c'});
+        text.erase(text.begin(),text.begin()+20);
+        auto valid=[&](size_t n){return caribe_label::plain(text.data(),n,caribe_label::string_payload);};
+        assert(valid(text.size()));
+        for(size_t n=0;n<text.size();++n) assert(!valid(n));
+        text[16]=0; assert(!valid(text.size())); text[16]='s';
+        text.back()=1; assert(!valid(text.size()));
+    }
     assert(accepts(label({})) && accepts(label({'C',0xc3,0xa9},0x101)) && accepts(label(Bytes(512,'a'))));
     assert(!accepts(label(Bytes(513,'a'))) && !accepts(label({'a',0})) && !accepts(label({0xc2,0x81})) &&
            !accepts(label({0xc3})) && !accepts(label({27,'r'})) && !accepts(label({'a'},3)) &&

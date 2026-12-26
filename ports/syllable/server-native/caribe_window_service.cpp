@@ -16,6 +16,9 @@
 #include <cerrno>
 #include <cstddef>
 #include <memory>
+#ifdef CARIBE_SYLLABLE_APPS
+#include <cstdio>
+#endif
 
 using namespace os;
 namespace {
@@ -32,10 +35,38 @@ bool bounded(Rect r, float left, float top, float right, float bottom) {
            r.left <= r.right && r.top <= r.bottom;
 }
 #ifdef CARIBE_SYLLABLE_WIDGET
+#ifdef CARIBE_SYLLABLE_APPS
+bool point_in_range(const uint8 *bytes) {
+    float p[2];
+    memcpy(p,bytes,sizeof(p));
+    return p[0]>=-2048 && p[0]<=2048 && p[1]>=-2048 && p[1]<=2048;
+}
+Rect wire_rect(const uint8 *bytes) {
+    float r[4];
+    memcpy(r,bytes,sizeof(r));
+    return Rect(r[0],r[1],r[2],r[3]);
+}
+unsigned count_views(Layer *root) {
+    unsigned count=1;
+    for(Layer *c=root->GetBottomChild(); c; c=c->GetHigherSibling()) count+=count_views(c);
+    return count;
+}
+bool accepts_child(Layer *root, Layer *parent) {
+    if(!parent || count_views(root)>=48) return false;
+    for(int depth=0;parent && depth<6;depth++,parent=parent->GetParent())
+        if(parent==root) return true;
+    return false;
+}
+#endif
 Layer *owned_view(Layer *root, uint32 handle) {
     if (uint32(root->GetHandle()) == handle) return root;
-    for (Layer *c=root->GetBottomChild(); c; c=c->GetHigherSibling())
+    for (Layer *c=root->GetBottomChild(); c; c=c->GetHigherSibling()) {
+#ifdef CARIBE_SYLLABLE_APPS
+        if(Layer *found=owned_view(c,handle)) return found;
+#else
         if (uint32(c->GetHandle()) == handle) return c;
+#endif
+    }
     return nullptr;
 }
 bool view_request(SrvWindow &win, uint32 code, const void *wire, size_t size, const CaribePeer &peer) {
@@ -50,22 +81,38 @@ bool view_request(SrvWindow &win, uint32 code, const void *wire, size_t size, co
     } else {
         Rect frame, bounds=root->GetBounds(); Point scroll; Color32_s color;
         const char *name=nullptr; void *cookie=nullptr;
-        int32 flags, hidden; unsigned children=0;
-        for (Layer *c=root->GetBottomChild(); c; c=c->GetHigherSibling()) ++children;
+        int32 flags=0, hidden=0;
         int allowed_flags = WID_WILL_DRAW|WID_CLEAR_BACKGROUND;
 #ifdef CARIBE_SYLLABLE_LABEL
         allowed_flags |= WID_FULL_UPDATE_ON_RESIZE;
 #endif
-        if (!own || children>=16 || req.FindInt32("parent_view",&handle) || handle!=top ||
+        Layer *parent=!req.FindInt32("parent_view",&handle) ? owned_view(root,handle) : nullptr;
+#ifdef CARIBE_SYLLABLE_APPS
+        bool allowed=accepts_child(root,parent);
+        if(parent) bounds=parent->GetBounds();
+        allowed_flags|=WID_TRANSPARENT;
+#else
+        unsigned children=0;
+        for(Layer *c=root->GetBottomChild(); c; c=c->GetHigherSibling()) ++children;
+        bool allowed=children<16 && parent==root;
+#endif
+        if (!own || !allowed ||
             req.FindInt32("flags",&flags) || (flags & ~allowed_flags) ||
             req.FindRect("frame",&frame) || !bounded(frame,0,0,bounds.right,bounds.bottom) ||
-            req.FindString("name",&name) || !*name || strlen(name)>63 ||
+            req.FindString("name",&name) || !name || strlen(name)>63 ||
+#ifndef CARIBE_SYLLABLE_APPS
+            !*name ||
+#endif
             !caribe_width::utf8(reinterpret_cast<const uint8_t*>(name),strlen(name)) ||
             req.FindPointer("user_object",&cookie) || !cookie ||
             req.FindInt32("hide_count",&hidden) || hidden<0 || hidden>1 ||
             req.FindPoint("scroll_offset",&scroll) || scroll.x!=0 || scroll.y!=0 ||
             req.FindColor32("fg_color",&color) || req.FindColor32("bg_color",&color) ||
             req.FindColor32("er_color",&color)) {
+#ifdef CARIBE_SYLLABLE_APPS
+            fprintf(stderr,"[AppServer] rejected view parent=%d flags=%x frame=%g,%g,%g,%g hidden=%d\n",
+                    handle,flags,frame.left,frame.top,frame.right,frame.bottom,hidden);
+#endif
             Message denied; denied.AddInt32("error",-EINVAL);
             req.SendReply(&denied,(Handler*)nullptr,200000);
             return false;
@@ -75,13 +122,40 @@ bool view_request(SrvWindow &win, uint32 code, const void *wire, size_t size, co
     return true;
 }
 #endif
+#ifdef CARIBE_SYLLABLE_APPS
+bool window_request(SrvWindow &win,uint32 code,const void *wire,size_t size,const CaribePeer &peer) {
+    Message req;
+    if(peer.reply || req.Unflatten(static_cast<const uint8*>(wire),size) || req.GetCode()!=code) return false;
+    if(code==WR_SET_TITLE) {
+        const char *title=nullptr;
+        if(req.FindString("title",&title) || !title || !*title || strlen(title)>255 ||
+           !caribe_width::utf8(reinterpret_cast<const uint8_t*>(title),strlen(title))) return false;
+    } else if(code==WR_MAKE_FOCUS) {
+        bool focus=false;
+        if(req.FindBool("focus",&focus) || !win.GetClientView()->IsVisible()) return false;
+    } else return false;
+    win.DispatchMessage(&req);
+    return true;
+}
+struct RenderTrace {
+    uint32 index=0,code=0,token=0,size=0;
+    bool accepted=false;
+    ~RenderTrace() {
+        if(!accepted) fprintf(stderr,"[AppServer] rejected render i=%u cmd=%u layer=%u size=%u\n",
+                             index,code,token,size);
+    }
+};
+#endif
 bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePeer &peer) {
+#ifdef CARIBE_SYLLABLE_APPS
+    RenderTrace trace;
+#endif
     constexpr size_t header = sizeof(WR_Render_s)-RENDER_BUFFER_SIZE;
     static_assert(header == 12);
     Layer *view = win.GetClientView();
     if (size < header || packet.m_hTopView != view->GetHandle() ||
         (peer.reply ? packet.hReply != peer.reply : packet.hReply != -1) ||
-        packet.nCount < 0 || packet.nCount > 128) return false;
+        packet.nCount < 0 || uint32(packet.nCount) > RENDER_BUFFER_SIZE/sizeof(GRndHeader_s)) return false;
     size -= header;
     size_t used = 0;
     bool visible = view->IsVisible(), updating = false;
@@ -93,20 +167,57 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
         if (size-used < sizeof(cmd)) return false;
         const uint8 *p = packet.aBuffer+used;
         memcpy(&cmd,p,sizeof(cmd));
+#ifdef CARIBE_SYLLABLE_APPS
+        trace.index=i; trace.code=cmd.nCmd; trace.token=cmd.hViewToken; trace.size=cmd.nSize;
+#endif
 #ifdef CARIBE_SYLLABLE_WIDGET
         view=owned_view(root,cmd.hViewToken);
         if (!view || (updating && view!=update_target)) return false;
         visible=view->IsVisible();
 #endif
-        if (cmd.hViewToken != uint32(view->GetHandle()) || cmd.nSize > size-used) return false;
+        if (cmd.hViewToken != uint32(view->GetHandle()) || cmd.nSize > size-used ||
+            cmd.nSize<sizeof(cmd) || (cmd.nSize&3)) return false;
         switch (cmd.nCmd) {
+#ifdef CARIBE_SYLLABLE_APPS
+        case DRC_SET_PEN_POS:
+            static_assert(offsetof(GRndSetPenPos_s,sPosition)==16);
+            if(cmd.nSize!=sizeof(GRndSetPenPos_s) || p[sizeof(cmd)]!=0 ||
+               !point_in_range(p+offsetof(GRndSetPenPos_s,sPosition))) return false;
+            break;
+        case DRC_LINE32:
+            if(!visible || cmd.nSize!=sizeof(GRndLine32_s) ||
+               !point_in_range(p+offsetof(GRndLine32_s,sToPos))) return false;
+            break;
+        case DRC_DRAW_STRING:
+            static_assert(offsetof(GRndDrawString_s,zString)==caribe_label::string_payload);
+            if(!visible || !caribe_label::plain(p,cmd.nSize,caribe_label::string_payload)) return false;
+            break;
+        case DRC_SET_FRAME: {
+            static_assert(sizeof(GRndSetFrame_s)==sizeof(cmd)+4*sizeof(float));
+            if(cmd.nSize!=sizeof(GRndSetFrame_s) || view==root || updating || !view->GetParent()) return false;
+            auto bounds=view->GetParent()->GetBounds();
+            if(!bounded(wire_rect(p+sizeof(cmd)),0,0,bounds.right,bounds.bottom)) return false;
+            break;
+        }
+        case DRC_INVALIDATE_RECT:
+            static_assert(sizeof(GRndInvalidateRect_s)==32);
+            if(cmd.nSize!=sizeof(GRndInvalidateRect_s) || p[sizeof(cmd)]>1 ||
+               !bounded(wire_rect(p+16),-2048,-2048,2048,2048)) return false;
+            break;
+#endif
         case DRC_SHOW_VIEW: {
 #ifdef CARIBE_SYLLABLE_WIDGET
             // Visibility changes the entire subtree. Later commands need a new batch.
             if (i+1 != packet.nCount) return false;
 #endif
-            if (cmd.nSize != sizeof(GRndShowView_s) || updating || p[sizeof(cmd)] > 1 ||
-                bool(p[sizeof(cmd)]) == visible) return false;
+            if (cmd.nSize != sizeof(GRndShowView_s) || updating || p[sizeof(cmd)] > 1) return false;
+#ifdef CARIBE_SYLLABLE_APPS
+            // A child can be explicitly hidden while its parent is still hidden.
+            int local_hide=view->m_nHideCount-(view==root ? 0 : view->GetParent()->m_nHideCount);
+            if(local_hide!=int(p[sizeof(cmd)])) return false;
+#else
+            if (bool(p[sizeof(cmd)]) == visible) return false;
+#endif
             visible = !visible;
             break;
         }
@@ -130,14 +241,20 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
         case DRC_SET_DRAWING_MODE: {
             if(cmd.nSize!=sizeof(GRndSetDrawingMode_s)) return false;
             int mode; memcpy(&mode,p+sizeof(cmd),sizeof(mode));
+#ifdef CARIBE_SYLLABLE_APPS
+            if(mode==DM_OVER) break;
+#endif
             if(mode!=DM_COPY && mode!=DM_BLEND) return false;
             break;
         }
         case DRC_DRAW_BITMAP: {
             if(cmd.nSize!=sizeof(GRndDrawBitmap_s) || !visible) return false;
-            GRndDrawBitmap_s draw; memcpy(&draw,p,sizeof(draw));
-            auto *bitmap=win.GetApp()->OwnedBitmap(draw.hBitmapToken);
-            Rect s=draw.cSrcRect,d=draw.cDstRect;
+            static_assert(sizeof(GRndDrawBitmap_s)==48);
+            int token; float r[8];
+            memcpy(&token,p+offsetof(GRndDrawBitmap_s,hBitmapToken),sizeof(token));
+            memcpy(r,p+offsetof(GRndDrawBitmap_s,cSrcRect),sizeof(r));
+            auto *bitmap=win.GetApp()->OwnedBitmap(token);
+            Rect s(r[0],r[1],r[2],r[3]),d(r[4],r[5],r[6],r[7]);
             if(!bitmap || !bounded(s,0,0,bitmap->m_nWidth-1,bitmap->m_nHeight-1) ||
                !bounded(d,0,0,view->GetBounds().right,view->GetBounds().bottom) ||
                s.Size()!=d.Size()) return false;
@@ -180,6 +297,9 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
         }
         used += cmd.nSize;
     }
+#ifdef CARIBE_SYLLABLE_APPS
+    trace.accepted=used==size && !updating;
+#endif
     return used == size && !updating;
 }
 }
@@ -245,6 +365,11 @@ void SrvApplication::PollNativeWindows(bool shutdown) {
             else if (code==WR_CREATE_VIEW || code==WR_DELETE_VIEW) {
                 view_request(*win,code,&packet,len,peer);
             }
+#ifdef CARIBE_SYLLABLE_APPS
+            else if (code==WR_SET_TITLE || code==WR_MAKE_FOCUS) {
+                window_request(*win,code,&packet,len,peer);
+            }
+#endif
 #endif
             else if (code == WR_RENDER) {
                 if (render_ok(*win,packet,len,peer)) win->DispatchMessage(&packet,code);

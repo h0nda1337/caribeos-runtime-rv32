@@ -26,6 +26,12 @@
                               "scripts/syllable_filebrowser.py",
                               "scripts/syllable_png.py",
                               "scripts/syllable_gallery.py",
+                              "scripts/syllable_apps.py",
+                              "scripts/syllable_session.py",
+                              "scripts/test-syllable-browser.py",
+                              "ports/syllable/server-native/caribe_directory.h",
+                              "ports/syllable/server-native/caribe_directory.cpp",
+                              "ports/syllable/server-native/caribe_icons.h",
                               "ports/syllable/server-native/caribe_bitmap_client.h",
                               "ports/syllable/server-native/caribe_surface.h",
                               "scripts/test-syllable-resources.py",
@@ -350,6 +356,16 @@
                               }
                           ],
     "reviewedNonCodeBoundaries":  [
+                                      {
+                                          "path": "ports/syllable/server-patches/browser-*.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "FileBrowser and libsyllable adaptations preserve the notices and terms of each upstream unit."
+                                      },
+                                      {
+                                          "path": "docs/evidence/syllable-browser-20261226/*",
+                                          "classification": "GENERATED_EVIDENCE",
+                                          "reason": "Measured client scanout digests and build receipts are not original runtime code."
+                                      },
                                       {
                                           "path": "ports/syllable/server-patches/png-*.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",

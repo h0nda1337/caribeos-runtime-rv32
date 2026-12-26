@@ -1,0 +1,17 @@
+{
+  "format": "RGB",
+  "box": [
+    149,
+    108,
+    650,
+    493
+  ],
+  "sha256": {
+    "usr": "41f7f36120f8bdb2fc33e3a70890ce143becb56cdb7b7bb09399e76d2c89b45a",
+    "lib": "b11670efc63a8b2b4d4951d112bd91c3e07e4caf03042948189975c433b9d1fb",
+    "reload": "b11670efc63a8b2b4d4951d112bd91c3e07e4caf03042948189975c433b9d1fb",
+    "back": "41f7f36120f8bdb2fc33e3a70890ce143becb56cdb7b7bb09399e76d2c89b45a",
+    "bin": "b70d4632c5df9b9abce3b9499c9526627a302947e1bcf421b1504fe7b8b2da99",
+    "up": "1e9fa784992be373f48bbea0397fba8ca2eb9fa7387977ce383b466a7c588622"
+  }
+}

@@ -1,0 +1,65 @@
+# Copyright (c) 2026 h0nda1337
+# SPDX-License-Identifier: BSD-2-Clause
+"""Shared private-disk QEMU console for the Syllable guest gates."""
+from contextlib import contextmanager
+from pathlib import Path
+import re
+import socket
+import subprocess
+import time
+
+ROOT=Path(__file__).resolve().parents[1]
+BUILD=ROOT/"build"
+
+
+@contextmanager
+def guest(disk,smp,bios,dest,display,visible=False):
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1",0))
+        listener.listen()
+        port=listener.getsockname()[1]
+        flags=(["smp-start","smp-gate-f"] if smp==2 else [])+["native-threads","native-futex","native-heap","process-gate-11"]
+        if display: flags.append("native-surfaces")
+        cmd=["qemu-system-riscv32","-M","virt","-cpu","rv32,f=false,d=false,h=false,zfa=false","-m","256",
+             "-smp",str(smp),"-bios",bios,"-kernel",BUILD/"caribe_rv32.elf","-display","sdl" if visible else "none","-monitor","none",
+             "-serial",f"tcp:127.0.0.1:{port}","-drive",f"if=none,file={disk},format=raw,id=vd0",
+             "-device","virtio-blk-device,drive=vd0","-snapshot","-no-reboot","-append"," ".join(flags)]
+        serial=bytearray()
+        if display: cmd+=display.options()
+        with (dest/"qemu.log").open("wb") as log, (dest/"serial.txt").open("wb") as trace, \
+                subprocess.Popen(cmd,cwd=ROOT,stdout=log,stderr=log) as proc:
+            try:
+                listener.settimeout(15)
+                uart,_=listener.accept()
+                with uart:
+                    uart.settimeout(1)
+                    def wait(pattern,start=0,seconds=60):
+                        deadline=time.monotonic()+seconds
+                        matcher=re.compile(pattern,re.M)
+                        cursor=start
+                        while time.monotonic()<deadline:
+                            match=matcher.search(serial,cursor)
+                            if match:
+                                trace.flush()
+                                return match
+                            # UART markers are short. Don't rescan the entire HFS+ boot
+                            # transcript for each TCP fragment received from QEMU.
+                            cursor=max(start,len(serial)-4096)
+                            try: data=uart.recv(32768)
+                            except socket.timeout: continue
+                            if not data: break
+                            serial.extend(data)
+                            trace.write(data)
+                            if start: trace.flush()
+                            if any(s in serial[max(0,len(serial)-len(data)-100):] for s in
+                                   (b"panic(cpu",b"fatal user signal",b"unexpected trap")):
+                                raise RuntimeError("guest failure: "+str(dest/"serial.txt"))
+                        raise RuntimeError("UART marker missing: "+repr(pattern))
+                    wait(rb"bash-5\.3\$ ",seconds=150)
+                    yield uart,wait,serial
+            finally:
+                if display: display.close()
+                if proc.poll() is None: proc.terminate()
+                try: proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill(); proc.wait()

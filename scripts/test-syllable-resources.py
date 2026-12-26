@@ -9,11 +9,9 @@ import os
 from pathlib import Path
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 
 ROOT=Path(__file__).resolve().parents[1]
 WS=ROOT.parent.parent
@@ -73,71 +71,32 @@ def boot(disk, smp, bios, dest,pixels=None,model=None):
     if model is not None:
         from syllable_gallery import Display
         display=Display(dest)
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1",0))
-        listener.listen()
-        port=listener.getsockname()[1]
-        flags=(["smp-start","smp-gate-f"] if smp==2 else [])+["native-threads","native-futex","native-heap","process-gate-11"]
-        if display: flags.append("native-surfaces")
-        cmd=["qemu-system-riscv32","-M","virt","-cpu","rv32,f=false,d=false,h=false,zfa=false","-m","256",
-             "-smp",str(smp),"-bios",bios,"-kernel",BUILD/"caribe_rv32.elf","-display","none","-monitor","none",
-             "-serial",f"tcp:127.0.0.1:{port}","-drive",f"if=none,file={disk},format=raw,id=vd0",
-             "-device","virtio-blk-device,drive=vd0","-snapshot","-no-reboot","-append"," ".join(flags)]
-        serial=bytearray()
-        if display: cmd+=display.options()
-        with (dest/"qemu.log").open("wb") as log, (dest/"serial.txt").open("wb") as trace, \
-                subprocess.Popen(cmd,cwd=ROOT,stdout=log,stderr=log) as proc:
-            try:
-                listener.settimeout(15)
-                uart,_=listener.accept()
-                with uart:
-                    uart.settimeout(1)
-                    def wait(pattern, start=0, seconds=60):
-                        deadline=time.monotonic()+seconds
-                        while time.monotonic()<deadline:
-                            match=re.search(pattern,serial[start:],re.M)
-                            if match: return match
-                            try: data=uart.recv(32768)
-                            except socket.timeout: continue
-                            if not data: break
-                            serial.extend(data)
-                            trace.write(data)
-                            trace.flush()
-                            if any(s in serial[max(0,len(serial)-len(data)-100):] for s in
-                                   (b"panic(cpu",b"fatal user signal",b"unexpected trap")):
-                                raise RuntimeError("guest failure: "+str(dest/"serial.txt"))
-                        raise RuntimeError("UART marker missing: "+repr(pattern))
-                    wait(rb"bash-5\.3\$ ",seconds=150)
-                    start=len(serial)
-                    session=(b"; /bin/appserver & s=$!; read a; /bin/syllable-gallery; echo GALLERY_STATUS=$?; "
-                             b"read a; kill -TERM $s; wait $s; echo SERVER_REAP=$?" if display else b"")
-                    uart.sendall(b"/bin/resource-reader; echo RESOURCE_STATUS=$?"+
-                                 (b"; /bin/syllable-png; echo PNG_STATUS=$?" if pixels else b"")+session+b"; exit 0\n")
-                    if wait(rb"^RESOURCE_STATUS=(\d+)\r?$",start)[1]!=b"0":
-                        raise RuntimeError("resource reader failed: "+serial[start:].decode(errors="replace")[-1700:])
-                    if pixels:
-                        if wait(rb"^PNG_STATUS=(\d+)\r?$",start)[1]!=b"0":
-                            raise RuntimeError("PNG reader failed: "+serial[start:].decode(errors="replace")[-1600:])
-                    if display:
-                        wait(rb"\[AppServer\] native request port ",start)
-                        display.begin()
-                        uart.sendall(b"go\n")
-                        if wait(rb"eight original shared bitmaps painted|^GALLERY_STATUS=(\d+)\r?$",start)[1] is not None:
-                            raise RuntimeError("gallery failed before painting: "+serial[start:].decode(errors="replace")[-640:])
-                        display.painted(model)
-                        if wait(rb"^GALLERY_STATUS=(\d+)\r?$",start)[1]!=b"0": raise RuntimeError("gallery close failed")
-                        wait(rb"decoration close, bitmap cleanup and worker join PASS",start)
-                        wait(rb"\[AppServer\] joined app worker owner=\d+\r?\n",start,15)
-                        frames=display.verify_closed()
-                        uart.sendall(b"go\n")
-                        if wait(rb"^SERVER_REAP=(\d+)\r?$",start)[1]!=b"0": raise RuntimeError("server not reaped")
-                    wait(rb"Bash exited status=0 and PID1 reaped PID2 PASS",start)
-            finally:
-                if display: display.close()
-                if proc.poll() is None: proc.terminate()
-                try: proc.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    proc.kill(); proc.wait()
+    from syllable_session import guest
+    with guest(disk,smp,bios,dest,display) as (uart,wait,serial):
+        start=len(serial)
+        session=(b"; /bin/appserver & s=$!; read a; /bin/syllable-gallery; echo GALLERY_STATUS=$?; "
+                 b"read a; kill -TERM $s; wait $s; echo SERVER_REAP=$?" if display else b"")
+        uart.sendall(b"/bin/resource-reader; echo RESOURCE_STATUS=$?"+
+                     (b"; /bin/syllable-png; echo PNG_STATUS=$?" if pixels else b"")+session+b"; exit 0\n")
+        if wait(rb"^RESOURCE_STATUS=(\d+)\r?$",start)[1]!=b"0":
+            raise RuntimeError("resource reader failed: "+serial[start:].decode(errors="replace")[-1700:])
+        if pixels:
+            if wait(rb"^PNG_STATUS=(\d+)\r?$",start)[1]!=b"0":
+                raise RuntimeError("PNG reader failed: "+serial[start:].decode(errors="replace")[-1600:])
+        if display:
+            wait(rb"\[AppServer\] native request port ",start)
+            display.begin()
+            uart.sendall(b"go\n")
+            if wait(rb"eight original shared bitmaps painted|^GALLERY_STATUS=(\d+)\r?$",start)[1] is not None:
+                raise RuntimeError("gallery failed before painting: "+serial[start:].decode(errors="replace")[-640:])
+            display.painted(model)
+            if wait(rb"^GALLERY_STATUS=(\d+)\r?$",start)[1]!=b"0": raise RuntimeError("gallery close failed")
+            wait(rb"decoration close, bitmap cleanup and worker join PASS",start)
+            wait(rb"\[AppServer\] joined app worker owner=\d+\r?\n",start,15)
+            frames=display.verify_closed()
+            uart.sendall(b"go\n")
+            if wait(rb"^SERVER_REAP=(\d+)\r?$",start)[1]!=b"0": raise RuntimeError("server not reaped")
+        wait(rb"Bash exited status=0 and PID1 reaped PID2 PASS",start)
     lines=serial.decode(errors="replace").splitlines()
     hits=[l for l in lines if l.startswith("[syllable-resource]")]
     if hits!=list(MARKERS) or not any("HFS+ native boot via virtio-blk" in l for l in lines) or not any(

@@ -24,14 +24,22 @@ inline bool utf8(const uint8_t *p, size_t n) {
     }
     return true;
 }
+struct Extent { int32_t flags, width; };
 inline bool parse(const void *bytes, size_t n, int32_t expected_reply,
-                  int32_t &font, int32_t &count, Slice (&slices)[limit]) {
+                  int32_t &font, int32_t &count, Slice (&slices)[limit], Extent *extent=nullptr) {
     int32_t h[3];
-    if (n < sizeof(h) || n > max_bytes || expected_reply <= 0) return false;
+    if (!bytes || n < sizeof(h) || n > max_bytes || expected_reply <= 0) return false;
     memcpy(h, bytes, sizeof(h));
     if (h[0] != expected_reply || h[1] <= 0 || h[2] < 1 || h[2] > limit) return false;
     const auto *p = static_cast<const uint8_t *>(bytes) + sizeof(h);
     n -= sizeof(h);
+    if (extent) {
+        static_assert(sizeof(Extent)==8);
+        if(n<sizeof(Extent)) return false;
+        memcpy(extent,p,sizeof(Extent));
+        if(extent->flags!=0 || extent->width < -1 || extent->width>8192) return false;
+        p+=sizeof(Extent); n-=sizeof(Extent);
+    }
     for (int i=0; i<h[2]; ++i) {
         int32_t size;
         if (n < sizeof(size)) return false;

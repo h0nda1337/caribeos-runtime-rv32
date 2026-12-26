@@ -1,0 +1,8 @@
+--- a/gui/iconview.cpp
++++ b/gui/iconview.cpp
+@@ -32,4 +32,5 @@
+ #include <util/application.h>
+ #include <appserver/protocol.h>
++#include <algorithm>
+ #include <vector>
+ #include <iostream>
