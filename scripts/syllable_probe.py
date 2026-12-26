@@ -77,6 +77,39 @@ def task_receipts(text, program, codes, exec_indices):
     return pids
 
 
+def headless_rounds(disk, out, smp, bios, enabled, rounds, *, programs, accounting, label):
+    from syllable_session import guest
+    name = ("opensbi" if bios == "default" else "securesbi") + f"-smp{smp}" + ("" if enabled else "-base")
+    dest = out / name
+    dest.mkdir(exist_ok=True)
+    seen, samples = set(), []
+    with guest(disk, smp, bios, dest, None, native_pty=enabled, desktop_limits=enabled,
+               exec_pool=enabled) as (uart, wait, serial):
+        banner = boot_banner(serial, name, smp, bios)
+        for _ in range(rounds):
+            before = resource_snapshot(uart, wait, serial, pooled=enabled, full=True)
+            pids = []
+            for program, check in programs:
+                mark = len(serial)
+                uart.sendall(f"/tests/{program}; echo {label}_STATUS=$?\n".encode())
+                result = wait(b"^"+label.encode()+rb"_STATUS=(\d+)\r?\n", mark, 45)
+                if result[1] != b"0":
+                    raise RuntimeError(f"{program} failed: {name}")
+                new = check(serial[mark:result.start()].decode(errors="replace"))
+                if seen.intersection(new):
+                    raise RuntimeError("unexpected PID reuse")
+                seen.update(new)
+                pids.extend(new)
+                wait(rb"bash-5\.3\$ ", result.end())
+            after = resource_snapshot(uart, wait, serial, pooled=enabled, full=True)
+            samples.append(dict(pids=pids, **accounting(before, after)))
+        mark = len(serial)
+        uart.sendall(b"exit 0\n")
+        wait(rb"Bash exited status=0 and PID1 reaped PID2 PASS", mark)
+    print(name, "PASS", rounds, "rounds", label, flush=True)
+    return dict(case=name, firmware=banner, samples=samples, serialSha256=sha(dest / "serial.txt"))
+
+
 def run(profile,boot):
     INITRD=BUILD/f"initrd-{profile}.img"
     parser=argparse.ArgumentParser()

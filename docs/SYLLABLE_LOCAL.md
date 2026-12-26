@@ -69,3 +69,33 @@ See `build/syllable-shared-gates/verification.json`, per-case UART logs and PNGs
 This supplies a Linux ABI on XNU. It does not replace the native Syllable
 AppServer ports, install a Linux kernel or run a Wayland or X11 server.
 There are no named listeners, network sockets or datagrams in this gate.
+
+## Descriptor waits
+
+Run `./testproject.ps1 -Mode events-check` with the matching XNU branch.
+The four private-disk profiles each run four rounds of `/tests/events`.
+Look in `build/syllable-events-gates` for per-boot serial output, hashes,
+child PIDs and resource deltas. The probe uses the target musl headers.
+It checks 128 counter exchanges per round, EOF, descriptor reuse, timed
+waits, and actual SIGUSR1 frames and returns during masked waits.
+
+- [eventfd](https://man7.org/linux/man-pages/man2/eventfd.2.html):
+  64-bit counters, semaphore reads, blocking, nonblocking, and overflow.
+- [timerfd](https://man7.org/linux/man-pages/man2/timerfd_create.2.html):
+  relative and absolute one-shot and periodic deadlines. MONOTONIC and
+  BOOTTIME share the RV32 uptime clock; REALTIME uses the guest epoch.
+  No suspend, alarm clocks, clock adjustment or CANCEL_ON_SET.
+- [epoll](https://man7.org/linux/man-pages/man7/epoll.7.html): 16 sets of
+  32 registrations each, level triggered with optional ONESHOT and MOD
+  rearming. Keys combine descriptor number and open file description.
+  Target layout: 16 bytes per event, 64-bit payload at offset 8, not the
+  packed x86-64 layout. Polling a set does not consume its events.
+  Supported sources are counters, timers, local streams, PTYs and pipes.
+  No nested sets, edge-triggered, exclusive or wake-lock registrations.
+- The poll family, including epoll_pwait2, sleeps on XNU wait channels.
+  Timer deadlines and the caller's own timeout are evaluated separately.
+  Mixed waits involving unrelated channels may need a 10 ms rescan.
+  The test covers the temporary signal mask, not nested signal delivery.
+
+These APIs support independent RV32 event loops. They are not a dependency
+on libwayland or an X server, nor evidence of a complete protocol port.

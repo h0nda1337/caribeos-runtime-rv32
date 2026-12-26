@@ -54,6 +54,7 @@ Run `.\testproject.ps1 -Mode local-check` for the [RV32 local IPC gates](docs/SY
 They use separate XNU processes under Bash, not host sockets or the display server.
 Use `-Mode shared-check` to compare a separate RV32 client's shared-memory
 frame with the entire QEMU scanout, including the native area regressions.
+Use `-Mode events-check` for the [RV32 descriptor wait gates](docs/SYLLABLE_LOCAL.md#descriptor-waits).
 
 Run `.\testproject.ps1 -Mode pty-check` for the [XNU pseudoterminal gates](docs/SYLLABLE_PTY.md).
 These launch an independent interactive GNU Bash in a separate controlling
