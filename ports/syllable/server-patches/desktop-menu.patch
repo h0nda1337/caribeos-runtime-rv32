@@ -1,0 +1,44 @@
+--- a/menu.cpp
++++ b/menu.cpp
+@@ -31,4 +31,5 @@
+ #include <typeinfo>
+ #include <iostream>
++#include "caribe_menu.h"
+ 
+ #define MIN_ICON_MARGIN			16		// Always leave 16 pixels, even if there are no icons
+@@ -70,4 +71,5 @@
+ 			}
+ 			PostMessage( M_TERMINATE );
++			caribe_menu::finished(GetThread());
+ 		}
+ 	      private:
+@@ -1023,4 +1025,5 @@
+ 		return;
+ 		
++	if(caribe_menu::defer(this,cScrPos)) return;
+ 	AutoLocker __lock__( &m->m_pcRoot->m->m_cMutex );
+ 
+@@ -1057,6 +1060,7 @@
+ 	MakeFocus( true );
+ 
+-	_SelectItem( m->m_pcFirstItem );
+-	m->m_pcWindow->Show();
++	m->m_pcWindow->Show();
++	Flush();
++	_SelectItem( m->m_pcFirstItem );
+ 
+ 	Flush();
+@@ -2594,5 +2598,5 @@
+  * SEE ALSO:
+  **************************************************************************/
+-MenuWindow::MenuWindow( const Rect & cFrame, Menu * pcMenu ):Window( cFrame, "menu", "menu", WND_NO_BORDER | WND_SYSTEM )
++MenuWindow::MenuWindow( const Rect & cFrame, Menu * pcMenu ):Window( cFrame, "menu", "menu", WND_NO_BORDER | WND_SYSTEM | WND_SINGLEBUFFER )
+ {
+ 	// If the machine is very loaded the previous window hosting the menu
+@@ -2603,4 +2607,6 @@
+ 	}
+ 	m_pcMenu = pcMenu;
++	// Native view registration validates bounds at attach time.
++	pcMenu->SetFrame( GetBounds() );
+ 	AddChild( pcMenu );
+ }

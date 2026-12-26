@@ -25,15 +25,23 @@ inline bool utf8(const uint8_t *p, size_t n) {
     return true;
 }
 struct Extent { int32_t flags, width; };
+struct Fit { int32_t width, includeLast; };
 inline bool parse(const void *bytes, size_t n, int32_t expected_reply,
-                  int32_t &font, int32_t &count, Slice (&slices)[limit], Extent *extent=nullptr) {
+                  int32_t &font, int32_t &count, Slice (&slices)[limit], Extent *extent=nullptr,
+                  Fit *fit=nullptr) {
     int32_t h[3];
     if (!bytes || n < sizeof(h) || n > max_bytes || expected_reply <= 0) return false;
     memcpy(h, bytes, sizeof(h));
     if (h[0] != expected_reply || h[1] <= 0 || h[2] < 1 || h[2] > limit) return false;
     const auto *p = static_cast<const uint8_t *>(bytes) + sizeof(h);
     n -= sizeof(h);
-    if (extent) {
+    if (fit) {
+        static_assert(sizeof(Fit)==8);
+        if (extent || n<sizeof(Fit)) return false;
+        memcpy(fit,p,sizeof(Fit));
+        if (fit->width<0 || fit->width>8192 || (fit->includeLast!=0 && fit->includeLast!=1)) return false;
+        p+=sizeof(Fit); n-=sizeof(Fit);
+    } else if (extent) {
         static_assert(sizeof(Extent)==8);
         if(n<sizeof(Extent)) return false;
         memcpy(extent,p,sizeof(Extent));

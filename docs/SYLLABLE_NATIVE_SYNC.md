@@ -20,7 +20,7 @@ per-gate logs, actual artifact hashes and a result that becomes FAIL on error.
 ## ABI And Lifecycle
 
 The fixed-width, 128-byte ABI uses version 0x10000 and ioctl 0xc0805301 over
-the existing `/dev/caribe-ipc` descriptor. It supports 64 bounded counting
+the existing `/dev/caribe-ipc` descriptor. It supports 112 bounded counting
 objects, generation-tagged positive IDs, 0..INT_MAX credits, atomic multi-unit
 acquire/release, info and global diagnostic statistics. Names are bounded to
 63 bytes. Invalid ABI, flags, timeout, IDs, zero units and overflow are denied.
@@ -58,7 +58,7 @@ and the thread lifecycle separately; passing kernel SMP F does not do that.
 - A: counting/multi-unit operations, bounded timeout, overflow and argument
   validation, generation IDs, explicit rejection of unsupported policies,
   measured 32/64-bit relative and monotonic absolute scheduler sleeps.
-- B: 64-object capacity, 256 recycle cycles, read-only request-page failures on
+- B: full capacity (64 originally, 112 with Dock), 256 recycle cycles, read-only request-page failures on
   create/acquire/release with no leaked object or lost/added credits.
 - C: forked local/global permission checks, owner-only deletion, exit cleanup,
   16 successful exec cleanup cycles and failed-exec preservation.

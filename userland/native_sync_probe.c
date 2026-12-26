@@ -168,7 +168,8 @@ static int gate_b(void)
         CHECK(delete_semaphore(id) == 0);
     }
     CHECK(stats().live == 0);
-    puts("[native-sync-gate-B] capacity=64 recycling=256 EFAULT transactions without credit/object loss PASS");
+    printf("[native-sync-gate-B] capacity=%u recycling=256 EFAULT transactions without credit/object loss PASS\n",
+           CARIBE_SYNC_MAX_OBJECTS);
     return 0;
 }
 static int gate_c(void)

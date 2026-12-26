@@ -120,10 +120,14 @@ class Build:
         for unit in ("font.cpp","sapplication.cpp"):
             shutil.copyfile(BASE/unit,OUT/unit)
         self.patch("metrics")
+        self.patch("font-query")
 
     def server(self,folder=OUT,overrides=None):
         # Reuse audited objects except the explicitly rebuilt protocol units.
         overrides=overrides or {"sapplication.o":OUT/"sapplication.cpp"}
+        shutil.copyfile(BASE/"layer.cpp",OUT/"layer.cpp")
+        self.patch("layer-lifetime")
+        overrides["layer.o"]=OUT/"layer.cpp"
         inputs=json.loads((BASE/"entry-summary.json").read_text())["link"]["inputs"]
         objects=[]
         archives=[]

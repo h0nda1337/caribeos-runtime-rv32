@@ -64,6 +64,11 @@ class Display:
             self.qmp.call("input-send-event",events=[{"type":"btn","data":{"down":down,"button":"left"}}])
             time.sleep(.085)
         self.pointer(0,0)
+    def key(self,name):
+        for down in (True,False):
+            self.qmp.call("input-send-event",events=[{"type":"key","data":{
+                "down":down,"key":{"type":"qcode","data":name}}}])
+            time.sleep(.085)
     def capture(self,name):
         time.sleep(.65)
         path=self.path(self.dest.name,name)

@@ -23,11 +23,12 @@ an authentic Syllable AppServer decorator running in userspace. See
 [graphics commands and boundaries](docs/GRAPHICS_V0_1.md). This is not yet a
 complete Syllable Desktop; Wayland and X11 remain unavailable.
 
-On `develop/syllable-native-v0.2`, the [native Desktop session](docs/SYLLABLE_DESKTOP.md)
-starts the actual Syllable AppServer, Desktop and FileBrowser in separate
-RV32 processes. Use `.\testproject.ps1 -Mode desktop` after building the
-matching XNU kernel and runtime. This read-only profile needs neither X11
-nor Wayland.
+On `develop/syllable-native-v0.2`, the [native Dock session](docs/SYLLABLE_DOCK.md)
+starts Syllable AppServer, Desktop and Dock in separate RV32 processes.
+Run `.\testproject.ps1 -Mode dock` after building the matching XNU kernel
+and runtime. Open FileBrowser from the Dock or the desktop and select
+Quit in the Dock menu to end the session. The [minimal Desktop profile](docs/SYLLABLE_DESKTOP.md)
+remains available. Neither profile depends on X11 or Wayland.
 
 `develop/syllable-native-v0.2` additionally verifies native IPC/shared areas,
 genuine GNU C++ and Syllable String/Message data cores, counting semaphores,

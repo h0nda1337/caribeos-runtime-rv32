@@ -4,15 +4,19 @@
  		{
  			// Until each legacy handler has a validated wire contract, expose only these typed calls.
 -			if( (nCode != DR_CREATE_APP && nCode != DR_GET_MOUSE_CFG && nCode != DR_GET_DEFAULT_FONT && nCode != AR_OPEN_WINDOW) ||
-+			if( (nCode != DR_CREATE_APP && nCode != DR_GET_MOUSE_CFG && nCode != DR_GET_DEFAULT_FONT && nCode != AR_OPEN_WINDOW && nCode != DR_GET_DESKTOP_MAX_WINFRAME) ||
++			if( (nCode != DR_CREATE_APP && nCode != DR_GET_MOUSE_CFG && nCode != DR_GET_DEFAULT_FONT && nCode != AR_OPEN_WINDOW && nCode != DR_GET_DESKTOP_MAX_WINFRAME && nCode != DR_SET_DESKTOP_MAX_WINFRAME) ||
  			    !caribe_peer_reply_matches( pBuffer, received, peer ) ) continue;
  			switch ( nCode )
-@@ -882,4 +882,12 @@
+@@ -882,4 +882,16 @@
  						if( cReq.Unflatten( pBuffer, received ) < 0 || uint32( cReq.GetCode() ) != nCode ) break;
  
-+						if(nCode==DR_GET_DESKTOP_MAX_WINFRAME) {
++						if(nCode==DR_GET_DESKTOP_MAX_WINFRAME || nCode==DR_SET_DESKTOP_MAX_WINFRAME) {
 +							int32 desktop;
-+							if(!SrvApplication::FindApp(peer.pid) || cReq.FindInt32("desktop",&desktop) ||
++							auto *app=SrvApplication::FindApp(peer.pid);
++							os::Rect frame;
++							if(!app || (nCode==DR_SET_DESKTOP_MAX_WINFRAME &&
++							   (app->GetName()!="application/syllable-Dock" || cReq.FindRect("frame",&frame) ||
++							    frame!=os::Rect(0,31,799,599))) || cReq.FindInt32("desktop",&desktop) ||
 +							   (desktop!=0 && desktop!=os::Desktop::ACTIVE_DESKTOP)) {
 +								Message denied; denied.AddInt32("error",EINVAL);
 +								cReq.SendReply(&denied,(Handler*)nullptr,200000); break;
@@ -34,9 +38,9 @@
  		if( peer.pid != m_hOwner ) continue;
 -		if( code == AR_CREATE_BITMAP || code == AR_DELETE_BITMAP || code == AR_CREATE_FONT || code == AR_DELETE_FONT || code == AR_SET_FONT_FAMILY_AND_STYLE ||
 +		if( code == AR_LOCK_DESKTOP || code == AR_CREATE_BITMAP || code == AR_DELETE_BITMAP || code == AR_CREATE_FONT || code == AR_DELETE_FONT || code == AR_SET_FONT_FAMILY_AND_STYLE ||
- 		    code == AR_SET_FONT_PROPERTIES || code == AR_GET_STRING_WIDTHS || code == AR_GET_TEXT_EXTENTS ) {
+ 		    code == AR_SET_FONT_PROPERTIES || code == AR_GET_STRING_WIDTHS || code == AR_GET_TEXT_EXTENTS || code == AR_GET_STRING_LENGTHS ) {
  			m_controller.submit({code, bytes, len, peer});
-@@ -1771,4 +1771,8 @@
+@@ -1776,4 +1776,8 @@
  	if( req.Unflatten(static_cast<const uint8*>(r.bytes), r.size) || uint32(req.GetCode()) != r.code ) return;
  	int error = 0;
 +	if(r.code==AR_LOCK_DESKTOP) {
@@ -45,3 +49,12 @@
 +	}
  	if( r.code == AR_SET_FONT_PROPERTIES || r.code == AR_SET_FONT_FAMILY_AND_STYLE ) {
  		int32 id = 0;
+--- a/swindow.cpp
++++ b/swindow.cpp
+@@ -88,5 +88,5 @@
+ 	Rect cBorderFrame = cRect;
+ 
+-	std::unique_ptr<WndBorder> border(new WndBorder(this, NULL, "wnd_border", false));
++	std::unique_ptr<WndBorder> border(new WndBorder(this, NULL, "wnd_border", (nFlags & WND_BACKMOST)!=0));
+ 	m_pcWndBorder = border.get();
+ 	std::unique_ptr<WindowDecorator> decorator(AppServer::GetInstance()->CreateWindowDecorator(m_pcWndBorder,nFlags));

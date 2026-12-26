@@ -19,12 +19,18 @@ inline bool plain(const uint8_t *p,size_t size,size_t offset) {
     for (size_t i=offset+length;i<size;++i) if (p[i]) return false;
     return true;
 }
-inline bool text(const uint8_t *p, size_t size) {
+inline bool text(const uint8_t *p, size_t size, bool menu=false) {
     if (!p || size < payload) return false;
     uint32_t flags;
     memcpy(&flags,p+28,sizeof(flags));
-    // Plain single-line labels; soft wrapping, mnemonics and escape runs are separate protocols.
-    if ((flags & ~0x10fU) || (flags&3)==3 || (flags&12)==12) return false;
-    return plain(p,size,payload);
+    constexpr uint32_t underlines=0x200U;
+    if ((flags & ~(0x10fU | (menu ? underlines : 0U))) || (flags&3)==3 || (flags&12)==12 ||
+        !plain(p,size,payload)) return false;
+    if (flags & underlines) {
+        int32_t length;
+        memcpy(&length,p+payload-sizeof(length),sizeof(length));
+        if (length && p[payload+length-1]=='_') return false;
+    }
+    return true;
 }
 }

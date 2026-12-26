@@ -10,15 +10,29 @@ from unittest.mock import patch
 SCRIPTS=Path(__file__).resolve().parents[1]/"scripts"
 with patch.object(sys,"path",[str(SCRIPTS),*sys.path]):
     receipt=runpy.run_path(str(SCRIPTS/"test-syllable-desktop.py"))["session_receipt"]
+    from syllable_dock import session_receipt as dock_receipt
 
 
-def lifecycle():
+def lifecycle(dock=False,apps=("FileBrowser","About")):
     lines=["OpenSBI v1.9-securesbi", "dual-processor kernel scheduler and RV32A locks PASS",
            "HFS+ native boot via virtio-blk","MMU Sv32","config=read-only-initrd; pid=4",
            "[AppServer] native request port 66 ready","[session] verified AppServer pid=5 port=66",
            "[session] registered Desktop pid=6"]
-    for image,pid,gen in (("caribe-session",4,1),("SyllableSession",4,2),
-                          ("appserver",5,1),("Desktop",6,1),("FileBrowser",7,1)):
+    programs=[("caribe-session",4,1),("SyllableSession",4,2),("appserver",5,1)]
+    if dock:
+        programs.extend([("Dock",8,1),("Desktop",6,1)])
+        programs.extend((app,pid,1) for pid,app in enumerate(apps,10))
+        sample="ports=0/32 messages=0/64 sync=1/112 objects=0 views=0"
+        lines.extend(["[session] registered Dock pid=8","[Dock] window worker joined PASS",
+                      "[syllable-label] client=11 server=5 worker=47 machine=riscv32",
+                      "[syllable-label] paint=47 epoch=0",
+                      "[session] baseline "+sample,
+                      "[session] sampled-high ports=20/32 messages=4/64 sync=78/112 objects=20 views=40",
+                      "[session] final "+sample])
+        lines.extend(["[menu] opened by application controller","[menu] window worker joined PASS"]*3)
+    else:
+        programs.extend([("Desktop",6,1),("FileBrowser",7,1)])
+    for image,pid,gen in programs:
         lines.append(f"[linux-exec] execve path=/bin/{image} transactional commit pid={pid} generation={gen} type=EXEC PASS")
         if pid==4: continue
         name="AppServer" if pid==5 else image
@@ -27,10 +41,11 @@ def lifecycle():
         if pid!=5: lines.append(f"[AppServer] joined app worker owner={pid}")
     for entry in ("CaribeOS","Documents"):
         lines.append(f"[Desktop] entry generation=1 type=d name={entry}")
-    for entry in ("os-release","caribe-release"):
-        lines.append(f"[FileBrowser] entry generation=1 type=f name={entry}")
+    for entry in (("d name=lib","d name=bin") if dock else ("f name=os-release","f name=caribe-release")):
+        lines.append("[FileBrowser] entry generation=1 type="+entry)
+    lines.extend(["[FileBrowser] window worker joined and shared areas released PASS"]*
+                 (apps.count("FileBrowser") if dock else 1))
     lines.extend(["[Desktop] window worker joined PASS",
-                  "[FileBrowser] window worker joined and shared areas released PASS",
                   "[session] all clients reaped, shared areas back to baseline PASS",
                   "[AppServer] request port closed","Bash exited status=0 and PID1 reaped PID2 PASS"])
     return "\r\n".join(lines).encode()
@@ -53,3 +68,27 @@ class DesktopGuards(unittest.TestCase):
             receipt(trace,2,False)
         with self.assertRaises(RuntimeError):
             receipt(trace+b"\n[AppServer] rejected render",2,True)
+
+    def test_dock_launch_receipt_and_optional_live_clients(self):
+        proof=dock_receipt(lifecycle(True),2,True)
+        self.assertEqual(proof["menus"],3)
+        self.assertEqual(proof["sampledHigh"]["sync"],78)
+        self.assertEqual(proof["pids"]["About"],11)
+        for apps in ((),("About",),("About","FileBrowser","About","FileBrowser")):
+            with self.subTest(apps=apps):
+                live=dock_receipt(lifecycle(True,apps),2,True,True)
+                self.assertEqual(len(live["pids"]),4+len(apps))
+
+    def test_untrusted_or_incomplete_dock_receipt(self):
+        trace=lifecycle(True)
+        for old,new in ((b"registered Dock pid=8",b"registered Dock pid=9"),
+                        (b"sync=78/112",b"sync=113/112"),(b"final ports=0",b"final ports=1"),
+                        (b"views=40",b"views=65"),(b"joined app worker owner=10",b"no worker"),
+                        (b"[menu] window worker joined PASS",b"menu left open"),
+                        (b"reaped About pid=11",b"reaped About pid=10"),
+                        (b"paint=47",b"paint=48"),
+                        (b"[Dock] window worker joined PASS",b"input event loss")):
+            with self.subTest(marker=old),self.assertRaises(RuntimeError):
+                dock_receipt(trace.replace(old,new,1),2,True)
+        with self.assertRaises(RuntimeError):
+            dock_receipt(trace+b"\nfailed to load keymap",2,True)

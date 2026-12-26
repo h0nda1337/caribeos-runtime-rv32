@@ -53,6 +53,16 @@ def guest(disk,smp,bios,dest,display,visible=False):
                             if start: trace.flush()
                             if any(s in serial[max(0,len(serial)-len(data)-100):] for s in
                                    (b"panic(cpu",b"fatal user signal",b"unexpected trap")):
+                                # XNU prints the fault, sepc and stval in separate UART writes.
+                                # Retain the rest of the diagnostic without waiting on a dead CPU.
+                                stop=time.monotonic()+1
+                                while time.monotonic()<stop:
+                                    try: tail=uart.recv(8192)
+                                    except socket.timeout: break
+                                    if not tail: break
+                                    serial.extend(tail)
+                                    trace.write(tail)
+                                trace.flush()
                                 raise RuntimeError("guest failure: "+str(dest/"serial.txt"))
                         raise RuntimeError("UART marker missing: "+repr(pattern))
                     wait(rb"bash-5\.3\$ ",seconds=150)

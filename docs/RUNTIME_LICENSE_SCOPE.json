@@ -29,11 +29,13 @@
                               "scripts/syllable_apps.py",
                               "scripts/syllable_session.py",
                               "scripts/test-syllable-browser.py",
+                              "scripts/syllable_dock.py",
                               "scripts/syllable_desktop.py",
                               "scripts/test-syllable-desktop.py",
                               "tests/test_syllable_desktop.py",
                               "userland/syllable_session.cpp",
                               "userland/exec_banks.c",
+                              "ports/syllable/server-native/caribe_menu.h",
                               "ports/syllable/server-native/caribe_session.h",
                               "ports/syllable/server-native/caribe_directory.h",
                               "ports/syllable/server-native/caribe_directory.cpp",
@@ -362,6 +364,26 @@
                               }
                           ],
     "reviewedNonCodeBoundaries":  [
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-dock.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Adaptations of the upstream dock sources retain the Syllable notices and upstream per-file terms."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-menu.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Adaptations of the upstream menu sources retain the Syllable notices and upstream per-file terms."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-keymap.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Adaptations of the upstream keymap sources retain the Syllable notices and upstream per-file terms."
+                                      },
+                                      {
+                                          "path": "docs/evidence/syllable-dock-20261226/*",
+                                          "classification": "GENERATED_EVIDENCE",
+                                          "reason": "Scanout references, build receipts and guest results are measurements, not original runtime code."
+                                      },
                                       {
                                           "path": "ports/syllable/server-patches/desktop-application.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",

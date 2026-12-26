@@ -34,6 +34,7 @@ def catalog_items(data):
         key = int(explicit) if explicit else next_id
         if key in used or name in items or key>0x7fffffff:
             raise ValueError("duplicate or invalid catalog key")
+        value = value.replace("\\n", "\n")
         if "\\" in value or "\x00" in value:
             raise ValueError("unsupported catalog escape")
         items[name]=(key,value)

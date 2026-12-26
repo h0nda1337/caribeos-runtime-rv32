@@ -40,6 +40,20 @@ int main() {
         packet[16]=0; assert(!valid(packet.size())); packet[16]=255;
         packet.push_back(0); assert(!valid(packet.size()));
     }
+    {
+        Bytes packet;
+        for(int v : {7,9,1,20,1,3}) word(packet,v);
+        packet.insert(packet.end(),{'A',0xc3,0xa9});
+        int32_t font=0,count=0;
+        caribe_width::Slice rows[caribe_width::limit];
+        caribe_width::Fit fit{};
+        auto valid=[&](size_t n){return caribe_width::parse(packet.data(),n,7,font,count,rows,nullptr,&fit);};
+        assert(valid(packet.size()) && fit.width==20 && fit.includeLast==1 && rows[0].size==3);
+        for(size_t n=0;n<packet.size();++n) assert(!valid(n));
+        packet[16]=2; assert(!valid(packet.size())); packet[16]=0;
+        packet[14]=1; assert(!valid(packet.size())); packet[14]=0;
+        assert(valid(packet.size()));
+    }
     auto label=[](Bytes str,uint32_t flags=0) {
         Bytes packet(28);
         word(packet,flags);
@@ -49,6 +63,10 @@ int main() {
         return packet;
     };
     auto accepts=[](const Bytes &p){return caribe_label::text(p.data(),p.size());};
+    auto menu=[](const Bytes &p){return caribe_label::text(p.data(),p.size(),true);};
+    assert(!accepts(label({'_','Q'},0x200)) && menu(label({'_','Q'},0x200)));
+    assert(!menu(label({'Q','_'},0x200)) && !menu(label({'_'},0x200)));
+    assert(!menu(label({27,'x'},0x200)) && !menu(label({'Q'},0x400)));
     {
         auto text=label({'s','r','c'});
         text.erase(text.begin(),text.begin()+20);

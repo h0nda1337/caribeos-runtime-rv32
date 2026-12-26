@@ -1,0 +1,10 @@
+--- a/layer.cpp
++++ b/layer.cpp
+@@ -156,4 +156,7 @@
+ 		delete pcChild;
+ 	}
++	// Child destructors already retired their own regions. DeleteRegions
++	// must not descend through links to those released layers.
++	m_pcTopChild = m_pcBottomChild = NULL;
+ 	g_pcLayers->Remove( m_hHandle );
+ 	DeleteRegions();

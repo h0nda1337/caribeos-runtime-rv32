@@ -6,74 +6,19 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
 from syllable_apps import BASE, OUT, ROOT, WS, check, prepare, sha
-from syllable_desktop import DESK
+from syllable_desktop import DESK, session_receipt
 from syllable_gallery import Display
 from syllable_session import BUILD, guest
 
 KERNEL=WS/"xnu-2050.48.11/BUILD/obj/RELEASE_RISCV32/osfmk/RELEASE/xnu-caribeos-rv32-self-image.elf"
 SECURE=WS/"securesbi/build/platform/generic/firmware/fw_dynamic.bin"
-INITRD=BUILD/"initrd-desktop.img"
 ORACLE=ROOT/"docs/evidence/syllable-desktop-20261226/scanouts.json"
-
-REPORT=BUILD/"syllable-desktop-gates"
-
-
-def session_receipt(serial,smp,secure,live=False):
-    trace=serial.decode(errors="replace")
-    banner=re.search(r"^OpenSBI v[^\r\n]+",trace,re.M)
-    if not banner or ("securesbi" in banner[0].lower())!=secure:
-        raise RuntimeError("wrong firmware")
-    if smp==2 and "dual-processor kernel scheduler and RV32A locks PASS" not in trace:
-        raise RuntimeError("SMP proof missing")
-    if any(marker in trace for marker in ("[AppServer] rejected ","forgot to delete","failed to send",
-                                           "unexpected trap","fatal user signal","panic(cpu")):
-        raise RuntimeError("guest fault, rendering or cleanup failure")
-    for marker in ("HFS+ native boot via virtio-blk","MMU Sv32","[Desktop] window worker joined PASS",
-                   "[FileBrowser] window worker joined and shared areas released PASS",
-                   "[session] all clients reaped, shared areas back to baseline PASS",
-                   "[AppServer] request port closed","Bash exited status=0 and PID1 reaped PID2 PASS"):
-        if marker not in trace: raise RuntimeError("missing receipt: "+marker)
-    images={}
-    for name,pid,generation in re.findall(
-            r"^\[linux-exec\] execve path=/bin/(\S+) transactional commit pid=(\d+) generation=(\d+) .* PASS\r?$",
-            trace,re.M):
-        images.setdefault(name,[]).append((int(pid),int(generation)))
-    selector=images.get("caribe-session",[])
-    if len(selector)!=1 or selector[0][1]!=1 or images.get("SyllableSession")!=[(selector[0][0],2)]:
-        raise RuntimeError("session image replacement not verified")
-    owner=selector[0][0]
-    ports=re.findall(r"^\[AppServer\] native request port ([1-9]\d*) ready\r?$",trace,re.M)
-    if len(ports)!=1 or not re.search(rf"config=read-only-initrd; pid={owner}\r?$",trace,re.M):
-        raise RuntimeError("wrong session configuration")
-    pids={"SyllableSession":owner}
-    for app,image in (("AppServer","appserver"),("Desktop","Desktop"),("FileBrowser","FileBrowser")):
-        commit=images.get(image,[])
-        if len(commit)!=1 or commit[0][1]!=1: raise RuntimeError("missing exec: "+app)
-        pid=commit[0][0]
-        if pid in pids.values(): raise RuntimeError("duplicate client pid")
-        pids[app]=pid
-        markers=[f"[session] started {app} pid={pid}",f"[session] reaped {app} pid={pid} exit=0",
-                 f"child pid={pid} parent={owner} affinity=cpu0",f"fork child pid={pid} entered U-mode cpu=0"]
-        if app=="AppServer":
-            markers.append(f"[session] verified AppServer pid={pid} port={ports[0]}")
-        else:
-            markers.append(f"[AppServer] joined app worker owner={pid}")
-        if app=="Desktop": markers.append(f"[session] registered Desktop pid={pid}")
-        if not all(re.search(re.escape(m)+r"\r?$",trace,re.M) for m in markers):
-            raise RuntimeError("bad process lifecycle: "+app)
-    if not live:
-        for client,names in (("Desktop",["d:CaribeOS","d:Documents"]),
-                             ("FileBrowser",["f:caribe-release","f:os-release"])):
-            entries=re.findall(r"^\["+client+r"\] entry generation=1 type=(\w) name=([^\r\n]+)",trace,re.M)
-            if sorted(t+":"+n for t,n in entries)!=names: raise RuntimeError("unexpected "+client+" entries")
-    return {"pids":pids,"firmware":banner[0],"smp":smp}
 
 
 def session(disk,dest,smp,bios,live=False):
@@ -139,6 +84,12 @@ def session(disk,dest,smp,bios,live=False):
 
 
 
+def build_receipt(record):
+    # Separate file names from their digests in the published inventory.
+    return {**record,**{key:[{"path":name,"sha256":digest} for name,digest in record[key].items()]
+                        for key in ("sources","patches")}}
+
+
 def main():
     p=argparse.ArgumentParser()
     mode=p.add_mutually_exclusive_group()
@@ -146,8 +97,14 @@ def main():
     mode.add_argument("--live",action="store_true")
     p.add_argument("--smp",type=int,choices=(1,2),default=1)
     p.add_argument("--rebuild",action="store_true")
+    p.add_argument("--dock",action="store_true")
     args=p.parse_args()
-    report=REPORT if args.matrix else BUILD/("syllable-desktop-live" if args.live else "syllable-desktop-dev")
+    profile="dock" if args.dock else "desktop"
+    initrd=BUILD/("initrd-"+profile+".img")
+    run_session=session
+    if args.dock:
+        from syllable_dock import session as run_session
+    report=BUILD/("syllable-"+profile+("-gates" if args.matrix else "-live" if args.live else "-dev"))
     report.mkdir(exist_ok=True)
     result=report/"verification.json"
     result.write_text('{"result":"RUNNING"}\n')
@@ -167,31 +124,32 @@ def main():
     if not record.get("linked") or record.get("browserBuild")!=sha(OUT/"result.json"):
         raise RuntimeError("stale desktop providers: run desktop-check")
     for name,digest in record["images"].items(): check(DESK/name,digest)
-    run(["make",INITRD.relative_to(ROOT).as_posix(),"PYTHON="+Path(sys.executable).as_posix()])
-    if INITRD.stat().st_size>16*1024*1024: raise RuntimeError("CaribeBootX initrd limit")
+    run(["make",initrd.relative_to(ROOT).as_posix(),"PYTHON="+Path(sys.executable).as_posix()])
+    if initrd.stat().st_size>16*1024*1024: raise RuntimeError("CaribeBootX initrd limit")
     runs=[]
     with tempfile.TemporaryDirectory(dir=BUILD) as t:
         disk=shutil.copyfile(ROOT/"hfsplus.img",Path(t)/"private.img")
         updater=[sys.executable,ROOT/"scripts/update-hfs-kernel.py",disk]
         run([*updater,KERNEL,"--allow-grow"])
-        run([*updater,INITRD,"--path","/initrd.img","--allow-grow"])
+        run([*updater,initrd,"--path","/initrd.img","--allow-grow"])
         cases=[(1,"default"),(2,"default"),(2,str(SECURE))]
         for smp,bios in cases if args.matrix else [(args.smp,"default")]:
             name=("opensbi" if bios=="default" else "securesbi")+f"-smp{smp}"
             dest=report/name
             dest.mkdir(exist_ok=True)
-            runs.append(dict(case=name,**session(disk,dest,smp,bios,args.live)))
+            runs.append(dict(case=name,**run_session(disk,dest,smp,bios,args.live)))
             print(name,"PASS",flush=True)
     result.write_text(json.dumps({"result":"PASS","runs":runs,"kernel":sha(KERNEL),
                                   "boot":sha(BUILD/"caribe_rv32.elf"),"live":args.live,
                                   "secureFirmware":sha(SECURE) if args.matrix else None,
-                                  "initrd":sha(INITRD),"build":record},indent=2)+"\n")
+                                  "initrd":sha(initrd),"build":build_receipt(record)},indent=2)+"\n")
 
 
 if __name__=="__main__":
     try: main()
     except Exception as exc:
-        report=REPORT if "--matrix" in sys.argv else BUILD/("syllable-desktop-live" if "--live" in sys.argv else "syllable-desktop-dev")
+        profile="dock" if "--dock" in sys.argv else "desktop"
+        report=BUILD/("syllable-"+profile+("-gates" if "--matrix" in sys.argv else "-live" if "--live" in sys.argv else "-dev"))
         if report.exists():
             (report/"verification.json").write_text(json.dumps({"result":"FAIL","errorType":type(exc).__name__})+"\n")
         raise

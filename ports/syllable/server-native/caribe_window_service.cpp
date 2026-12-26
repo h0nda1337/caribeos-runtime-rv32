@@ -275,7 +275,12 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
             static_assert(offsetof(GRndDrawText_s,cPos)==12 && offsetof(GRndDrawText_s,nFlags)==28 &&
                           offsetof(GRndDrawText_s,nLength)==32 && offsetof(GRndDrawText_s,zString)==caribe_label::payload &&
                           sizeof(GRndDrawText_s)==40);
-            if (!visible || !caribe_label::text(p,cmd.nSize)) return false;
+            bool menu=false;
+#ifdef CARIBE_SYLLABLE_DESKTOP
+            static_assert(DTF_UNDERLINES==0x200);
+            menu=(win.GetFlags() & WND_SYSTEM)!=0;
+#endif
+            if (!visible || !caribe_label::text(p,cmd.nSize,menu)) return false;
             float r[4]; memcpy(r,p+offsetof(GRndDrawText_s,cPos),sizeof(r));
             if (!bounded(Rect(r[0],r[1],r[2],r[3]),0,0,view->GetBounds().right,view->GetBounds().bottom)) return false;
             break;
@@ -314,6 +319,17 @@ void SrvApplication::OpenNativeWindow(Message &req, const CaribePeer &peer) {
     int err = EINVAL;
     auto geometry_ok=[&]() {
 #ifdef CARIBE_SYLLABLE_DESKTOP
+        if(flags==(WND_NO_BORDER|WND_SINGLEBUFFER) && uint32(desktops)==ALL_DESKTOPS &&
+           frame==Rect(0,0,799,30) && app->GetName()=="application/syllable-Dock") {
+            for(auto *other=s_pcFirstApp;other;other=other->m_pcNext)
+                for(auto *win:other->m_cWindows) if(win->GetFlags()==uint32(flags)) return false;
+            return true;
+        }
+        if(flags==(WND_NO_BORDER|WND_SYSTEM|WND_SINGLEBUFFER) && desktops==CURRENT_DESKTOP &&
+           !strcmp(title,"menu") && bounded(frame,0,0,799,599) && frame.Width()>=16 &&
+           frame.Width()<=360 && frame.Height()>=12 && frame.Height()<=480 &&
+           (app->GetName()=="application/syllable-Dock" ||
+            app->GetName()=="application/x-vnd.syllable-FileBrowser")) return true;
         if(flags==(WND_NO_BORDER|WND_BACKMOST|WND_SINGLEBUFFER) && uint32(desktops)==ALL_DESKTOPS &&
            frame==Rect(0,0,799,599) && app->GetName()=="application/syllable-Desktop") {
             for(auto *other=s_pcFirstApp;other;other=other->m_pcNext)
@@ -352,6 +368,9 @@ void SrvApplication::OpenNativeWindow(Message &req, const CaribePeer &peer) {
         }
     }
     Message failure;
+#ifdef CARIBE_SYLLABLE_DESKTOP
+    fprintf(stderr,"[AppServer] rejected window owner=%d error=%d\n",peer.pid,err);
+#endif
     failure.AddInt32("error",-err);
     req.SendReply(&failure,(Handler*)nullptr,200000);
 }

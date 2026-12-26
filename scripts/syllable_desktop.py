@@ -7,11 +7,81 @@ import re
 import shutil
 import struct
 import subprocess
+import tempfile
+from pathlib import Path
 from syllable_apps import BASE, FB, GIT, OUT, PATCHES, REV, ROOT, Build, check, sha
 from syllable_filebrowser import catalog_header, catalog_ids, encode_catalog, resource_bytes, undefined_symbols
 
 DESK=OUT/"session"
 SRC="system/apps/desktop/"
+KEYMAP={"system/apps/utils/keymapconv/keymapconv.cpp":"keymapconv.cpp",
+        "system/sys/include/appserver/keymap.h":"appserver/keymap.h",
+        "system/other/keymaps/American.map":"American.map"}
+
+
+def session_receipt(serial,smp,secure,live=False,*,dock=False):
+    trace=serial.decode(errors="replace")
+    banner=re.search(r"^OpenSBI v[^\r\n]+",trace,re.M)
+    if not banner or ("securesbi" in banner[0].lower())!=secure:
+        raise RuntimeError("wrong firmware")
+    if smp==2 and "dual-processor kernel scheduler and RV32A locks PASS" not in trace:
+        raise RuntimeError("SMP proof missing")
+    if any(marker in trace for marker in ("[AppServer] rejected ","forgot to delete","failed to send",
+                                           "failed to load keymap","input event loss","unexpected trap","fatal user signal","panic(cpu")):
+        raise RuntimeError("guest fault, rendering or cleanup failure")
+    for marker in ("HFS+ native boot via virtio-blk","MMU Sv32","[Desktop] window worker joined PASS",
+                   "[session] all clients reaped, shared areas back to baseline PASS",
+                   "[AppServer] request port closed","Bash exited status=0 and PID1 reaped PID2 PASS"):
+        if marker not in trace: raise RuntimeError("missing receipt: "+marker)
+    images={}
+    for name,pid,generation in re.findall(
+            r"^\[linux-exec\] execve path=/bin/(\S+) transactional commit pid=(\d+) generation=(\d+) .* PASS\r?$",
+            trace,re.M):
+        images.setdefault(name,[]).append((int(pid),int(generation)))
+    selector=images.get("caribe-session",[])
+    if len(selector)!=1 or selector[0][1]!=1 or images.get("SyllableSession")!=[(selector[0][0],2)]:
+        raise RuntimeError("session image replacement not verified")
+    owner=selector[0][0]
+    ports=re.findall(r"^\[AppServer\] native request port ([1-9]\d*) ready\r?$",trace,re.M)
+    if len(ports)!=1 or not re.search(rf"config=read-only-initrd; pid={owner}\r?$",trace,re.M):
+        raise RuntimeError("wrong session configuration")
+    pids={"SyllableSession":owner}
+    children=["AppServer","Desktop"]
+    if dock: children.insert(1,"Dock")
+    if dock and not live: children.extend(["FileBrowser","About"])
+    elif not dock: children.append("FileBrowser")
+    else:
+        children.extend(re.findall(r"^\[session\] started (FileBrowser|About) pid=\d+\r?$",trace,re.M))
+    starts=re.findall(r"^\[session\] started (\S+) pid=(\d+)\r?$",trace,re.M)
+    exits=re.findall(r"^\[session\] reaped (\S+) pid=(\d+) exit=0\r?$",trace,re.M)
+    if [name for name,_ in starts]!=children or sorted(starts)!=sorted(exits):
+        raise RuntimeError("unexpected clients or incomplete teardown")
+    for app,pid_text in starts:
+        pid=int(pid_text)
+        image="appserver" if app=="AppServer" else app
+        committed=images.get(image,[])
+        if not committed or committed.pop(0)!=(pid,1): raise RuntimeError("missing exec: "+app)
+        if pid in pids.values(): raise RuntimeError("duplicate client pid")
+        pids[app if app not in pids else f"{app}:{pid}"]=pid
+        markers=[f"child pid={pid} parent={owner} affinity=cpu0",f"fork child pid={pid} entered U-mode cpu=0"]
+        if app=="AppServer":
+            markers.append(f"[session] verified AppServer pid={pid} port={ports[0]}")
+        else:
+            markers.append(f"[AppServer] joined app worker owner={pid}")
+        if app in ("Dock","Desktop"): markers.append(f"[session] registered {app} pid={pid}")
+        if not all(re.search(re.escape(m)+r"\r?$",trace,re.M) for m in markers):
+            raise RuntimeError("bad process lifecycle: "+app)
+    if any(images.get(name) for name in ("appserver","Desktop","Dock","FileBrowser","About")):
+        raise RuntimeError("unaccounted image")
+    if trace.count("[FileBrowser] window worker joined and shared areas released PASS")!=children.count("FileBrowser"):
+        raise RuntimeError("missing FileBrowser teardown")
+    if not live:
+        expected=["d:bin","d:lib"] if dock else ["f:caribe-release","f:os-release"]
+        for client,names in (("Desktop",["d:CaribeOS","d:Documents"]),("FileBrowser",expected)):
+            entries=re.findall(r"^\["+client+r"\] entry generation=1 type=(\w) name=([^\r\n]+)",trace,re.M)
+            if sorted(t+":"+n for t,n in entries)!=names: raise RuntimeError("unexpected "+client+" entries")
+    return {"pids":pids,"firmware":banner[0],"smp":smp}
+
 
 
 class SessionBuild(Build):
@@ -23,7 +93,7 @@ class SessionBuild(Build):
         if not self.base.get("linked") or self.base.get("revision")!=REV: raise ValueError("need browser build")
         check(OUT/"FileBrowser-session.elf",self.base["imageSha256"])
         check(FB/"libsyllable.a",self.base["librarySha256"])
-        for entry in subprocess.check_output([*GIT,"ls-tree","-rz",REV,SRC+"desktop",SRC+"dock"]).split(b"\0"):
+        for entry in subprocess.check_output([*GIT,"ls-tree","-rz",REV,SRC+"desktop",SRC+"dock",*KEYMAP]).split(b"\0"):
             if entry:
                 fields,path=entry.split(b"\t",1)
                 self.blobs[path.decode()]=fields.split()[2].decode()
@@ -50,8 +120,11 @@ class SessionBuild(Build):
             source=self.fetch(unit,"resources/"+prefix+name+".cd").read_bytes()
             # In the pinned tree this translation uses the single-byte Central
             # European encoding (0x9a for s with caron), including the attribution.
-            if unit=="desktop" and prefix=="sl/":
+            if prefix=="sl/":
                 source=source.decode("cp1250").encode("utf-8")
+            if unit=="dock" and prefix=="es/":
+                # Three isolated Latin-1 o-acute bytes in otherwise UTF-8 text.
+                source=source.decode("utf-8","surrogateescape").replace("\udcf3","\u00f3").encode()
             items[prefix+name+".catalog"]=encode_catalog(source,ids)
         (DESK/unit/"resources"/(name+".h")).write_text(catalog_header(ids),encoding="ascii")
         archive=DESK/(name+".aresources")
@@ -100,14 +173,51 @@ class SessionBuild(Build):
 
     def services(self):
         shutil.copyfile(BASE/"server.cpp",DESK/"server.cpp")
+        shutil.copyfile(BASE/"swindow.cpp",DESK/"swindow.cpp")
         check(OUT/"sapplication.cpp",self.base["units"]["sapplication.cpp"]["sourceSha256"])
         shutil.copyfile(OUT/"sapplication.cpp",DESK/"sapplication.cpp")
         self.apply("protocol")
-        self.server(DESK,{name+".o":DESK/(name+".cpp") for name in ("sapplication","server")})
+        self.server(DESK,{name+".o":DESK/(name+".cpp") for name in ("sapplication","server","swindow")})
         self.record.setdefault("images",{})["appserver.elf"]=sha(DESK/"appserver.elf")
 
     def supervisor(self):
         self.link("session",[self.compile(ROOT/"userland/syllable_session.cpp")])
+
+    def dock(self):
+        archive=self.resources("dock","Dock")
+        for name in ("Dock.cpp","DockMenu.cpp","Dock.h","DockMenu.h"):
+            self.fetch("dock",name)
+        self.apply("dock")
+        for name in ("menu.cpp","pixmaps/submenu.hex"):
+            self.source("system/sys/appserver/libsyllable/gui/"+name,"session/"+name)
+        self.apply("menu")
+        objects=[self.compile(DESK/"dock"/name) for name in ("Dock.cpp","DockMenu.cpp")]
+        objects.append(self.compile(DESK/"menu.cpp"))
+        check(OUT/"font.o",self.base["units"]["font.cpp"]["objectSha256"])
+        self.link("Dock",[*objects,OUT/"font.o"],archive)
+        self.link("About",[self.compile(ROOT/"userland/syllable_about.cpp"),OUT/"font.o"])
+
+    def keymap(self):
+        folder=DESK/"keymap"
+        for origin,relative in KEYMAP.items():
+            self.source(origin,"session/keymap/"+relative)
+        self.apply("keymap")
+        with tempfile.TemporaryDirectory(dir=folder) as tmp:
+            tool=Path(tmp)/"keymapconv.exe"
+            binary=Path(tmp)/"American"
+            subprocess.run(["g++","-std=gnu++17","-I.", "keymapconv.cpp","-o",tool],cwd=folder,check=True)
+            subprocess.run([tool,"American.map",binary],cwd=folder,check=True,stdin=subprocess.DEVNULL)
+            data=binary.read_bytes()
+            # The pinned US map has no dead keys. Check its RV32 layout and
+            # normal, shift and control columns independently of keymapconv.
+            if (len(data)!=12+4640 or struct.unpack_from("<III",data)!=(0x4d7f98c5,2,4640)
+                or struct.unpack_from("<I",data,len(data)-4)[0]!=0
+                or struct.unpack_from("<III",data,12+28+0x3e*36)!=(ord("d"),ord("D"),4)):
+                raise ValueError("unexpected American keymap layout")
+            target=DESK/"American"
+            target.write_bytes(data)
+            self.record.setdefault("images",{})["American"]=sha(target)
+            print("American keymap",len(data),"bytes",flush=True)
 
     def make(self,part):
         result=DESK/"result.json"
@@ -119,17 +229,20 @@ class SessionBuild(Build):
                 raise ValueError("run the full session build after changing the base or another failed part")
         self.record["browserBuild"]=browser
         self.record["linked"]=False
-        self.record["inProgress"]=part
-        result.write_text(json.dumps(self.record,indent=2)+"\n")
-        for name in ("services","desktop","supervisor"):
-            if part is None or part==name:
-                getattr(self,name)()
+        parts=("services","desktop","supervisor","dock","keymap")
+        pending=list(parts) if part is None else self.record.get("pending",[part])
+        for i,name in enumerate(pending):
+            self.record["inProgress"]=name
+            self.record["pending"]=pending[i:]
+            result.write_text(json.dumps(self.record,indent=2)+"\n")
+            getattr(self,name)()
         self.record["linked"]=True
         del self.record["inProgress"]
+        del self.record["pending"]
         result.write_text(json.dumps(self.record,indent=2)+"\n")
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
-    parser.add_argument("--part",choices=("services","desktop","supervisor"))
+    parser.add_argument("--part",choices=("services","desktop","supervisor","dock","keymap"))
     SessionBuild().make(parser.parse_args().part)

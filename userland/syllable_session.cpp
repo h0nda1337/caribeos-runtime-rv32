@@ -12,23 +12,56 @@
 #include <csignal>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <uapi/caribe_ipc.h>
+#include <uapi/caribe_sync.h>
+#include <uapi/caribe_thread.h>
 #include <unistd.h>
 
 // This process never creates windows, threads or bitmap mappings. Only this
 // single-threaded session owner forks. A graphical client supplies a directory,
 // never an executable name or a shell command.
 namespace {
+struct Resources {
+    unsigned ports=0,messages=0,semaphores=0,objects=0,views=0;
+    static int query(uint32_t number,void *request) {
+        register uintptr_t a0 asm("a0")=uintptr_t(request);
+        register uintptr_t a7 asm("a7")=number;
+        asm volatile("ecall" : "+r"(a0) : "r"(a7) : "a1","memory");
+        return int32_t(a0);
+    }
+    bool sample() {
+        caribe_ipc_request ipc{};
+        ipc.abi=CARIBE_IPC_ABI; ipc.operation=CARIBE_IPC_STATS;
+        caribe_sync_request sync{};
+        sync.abi=CARIBE_SYNC_ABI; sync.operation=CARIBE_SYNC_STATS;
+        if(query(CARIBE_THREAD_IPC_ECALL,&ipc) || query(CARIBE_THREAD_SYNC_ECALL,&sync)) return false;
+        if(ipc.ports>ports) ports=ipc.ports;
+        if(ipc.messages>messages) messages=ipc.messages;
+        if(sync.live>semaphores) semaphores=sync.live;
+        caribe_area_request areas{};
+        if(caribe_surface::stats(areas)) return false;
+        if(areas.objects>objects) objects=areas.objects;
+        if(areas.views>views) views=areas.views;
+        return true;
+    }
+    void show(const char *label) const {
+        printf("[session] %s ports=%u/%u messages=%u/%u sync=%u/%u objects=%u views=%u\n",label,ports,
+               CARIBE_IPC_MAX_PORTS,messages,CARIBE_IPC_MAX_MESSAGES,semaphores,CARIBE_SYNC_MAX_OBJECTS,
+               objects,views);
+        fflush(stdout);
+    }
+};
 struct Child {
     const char *name;
     const char *executable;
     pid_t pid=0;
     port_id events=-1;
-    bool start(const char *directory=nullptr) {
+    bool start(const char *argument=nullptr) {
         if(pid) return false;
         pid_t child=fork();
         if(child<0) { perror("session: fork"); return false; }
         if(!child) {
-            char *args[]={const_cast<char*>(executable),const_cast<char*>(directory),nullptr};
+            char *args[]={const_cast<char*>(executable),const_cast<char*>(argument),nullptr};
             execv(executable,args);
             perror(executable);
             _exit(127);
@@ -108,6 +141,9 @@ int main(int argc,char **argv) {
         else return 1;
     }
     if(get_app_server_port()>0) return 2;
+    Resources initial,peak,final;
+    if(!initial.sample()) return 2;
+    initial.show("baseline");
     port_id listener=create_port("caribe-session",8);
     if(listener<=0) return 2;
     char value[16];
@@ -116,42 +152,55 @@ int main(int argc,char **argv) {
     if(setenv("CARIBE_SESSION_PORT",value,1) || setenv("HOME","/home/guest",1) ||
        caribe_surface::stats(before)) return 3;
     Child desktop{"Desktop","/bin/Desktop"},dock{"Dock","/bin/Dock"},browser{"FileBrowser","/bin/FileBrowser"};
+    Child about{"About","/bin/About"};
     Child server{"AppServer","/bin/appserver"};
-    bool ok=server.start() && server.wait_server() && desktop.start(),closing=false;
+    bool ok=server.start() && server.wait_server() && (with_dock ? dock.start() : desktop.start());
+    bool closing=false;
     while(ok && !closing) {
+        auto last=peak;
+        if(!peak.sample()) { ok=false; break; }
+        if(last.ports!=peak.ports || last.semaphores!=peak.semaphores || last.objects!=peak.objects)
+            peak.show("sampled-high");
         char bytes[8192];
         uint32 code=0; size_t size=0; CaribePeer peer{};
         if(!caribe_peer_receive(listener,&code,bytes,sizeof(bytes),100000,&size,&peer)) {
             Child *source=peer.pid==desktop.pid ? &desktop : peer.pid==dock.pid ? &dock :
-                          peer.pid==browser.pid ? &browser : nullptr;
+                          peer.pid==browser.pid ? &browser : peer.pid==about.pid ? &about : nullptr;
             if(source && source->pid>0 && !peer.reply) {
                 if(code==caribe_session::Ready && !size && peer.events>0 && source->events==-1) {
                     // XNU attests the sending PID and ownership of the event endpoint.
                     source->events=peer.events;
                     printf("[session] registered %s pid=%d\n",source->name,source->pid);
                     fflush(stdout);
-                    if(source==&desktop && with_dock) ok=dock.start();
-                } else if(source->events>0 && !peer.events && source!=&browser) {
+                    if(source==&dock) ok=desktop.start();
+                } else if(source->events>0 && !peer.events && (source==&desktop || source==&dock)) {
                     if(code==caribe_session::Open && !browser.pid && directory(bytes,size))
                         ok=browser.start(bytes);
-                    if(code==caribe_session::Logout && !size) closing=true;
+                    if(source==&dock && code==caribe_session::About && !size && !about.pid)
+                        ok=about.start("--session");
+                    if(source==&dock && code==caribe_session::Logout && !size) closing=true;
                 }
             }
         } else if(errno!=EINTR && errno!=ETIMEDOUT && errno!=EAGAIN) {
             perror("session: receive"); ok=false;
         }
         int result=browser.poll();
-        if(result<0 || desktop.poll() || dock.poll() || server.poll()) ok=false;
+        if(result<0 || about.poll()<0 || desktop.poll() || dock.poll() || server.poll()) ok=false;
         if(result==1 && once) closing=true;
     }
     if(!browser.stop()) ok=false;
-    if(!dock.stop()) ok=false;
+    if(!about.stop()) ok=false;
     if(!desktop.stop()) ok=false;
+    if(!dock.stop()) ok=false;
     if(server.pid) {
-        if(kill(server.pid,SIGTERM) || !server.await_exit()) ok=false;
+        if(kill(server.pid,SIGTERM)) ok=false;
+        if(!server.await_exit()) ok=false;
     }
     if(get_app_server_port()>0) ok=false;
     if(delete_port(listener)) ok=false;
+    if(!final.sample() || final.ports!=initial.ports || final.messages!=initial.messages ||
+       final.semaphores!=initial.semaphores) ok=false;
+    final.show("final");
     caribe_area_request after{};
     if(caribe_surface::stats(after) || after.views!=before.views || after.pages!=before.pages ||
        after.objects!=before.objects) ok=false;
