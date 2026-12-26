@@ -6,13 +6,11 @@ import json
 from pathlib import Path
 import re
 import runpy
-import shutil
 import subprocess
 import sys
-import tempfile
 
 from syllable_apps import WS, sha
-from syllable_session import BUILD, ROOT, guest
+from syllable_session import BUILD, ROOT, guest, private_disk
 
 KERNEL=WS/"xnu-2050.48.11/BUILD/obj/RELEASE_RISCV32/osfmk/RELEASE/xnu-caribeos-rv32-self-image.elf"
 SECURE=WS/"securesbi/build/platform/generic/firmware/fw_dynamic.bin"
@@ -55,11 +53,7 @@ def main():
     result.write_text('{"result":"RUNNING"}\n')
     try:
         subprocess.run(["make","build/initrd-heap.img","PYTHON="+Path(sys.executable).as_posix()],cwd=ROOT,check=True)
-        with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
-            disk=shutil.copyfile(ROOT/"hfsplus.img",Path(tmp)/"private.img")
-            update=[sys.executable,ROOT/"scripts/update-hfs-kernel.py",disk]
-            subprocess.run([*update,KERNEL,"--allow-grow"],check=True)
-            subprocess.run([*update,INITRD,"--path","/initrd.img","--allow-grow"],check=True)
+        with private_disk(KERNEL,INITRD) as disk:
             images=dict(kernel=KERNEL,boot=BUILD/"caribe_rv32.elf",secureFirmware=SECURE,initrd=INITRD,disk=disk)
             hashes={k:sha(v) for k,v in images.items()}
             runs=[sample(disk,2,"default",False)]

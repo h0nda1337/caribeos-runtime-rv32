@@ -32,6 +32,10 @@ to check two overlapping clients, dragging, input and teardown on all three
 boot profiles. The [minimal Desktop profile](docs/SYLLABLE_DESKTOP.md)
 remains available. Neither profile depends on X11 or Wayland.
 
+Run `.\testproject.ps1 -Mode pty-check` for the [XNU pseudoterminal gates](docs/SYLLABLE_PTY.md).
+These launch an independent interactive GNU Bash in a separate controlling
+session without taking over the serial shell.
+
 `develop/syllable-native-v0.2` additionally verifies native IPC/shared areas,
 genuine GNU C++ and Syllable String/Message data cores, counting semaphores,
 and the [authentic FreeType RV32-musl dependency](docs/SYLLABLE_FONT_DEPENDENCY.md).

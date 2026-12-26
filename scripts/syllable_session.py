@@ -4,8 +4,11 @@
 from contextlib import contextmanager
 from pathlib import Path
 import re
+import shutil
 import socket
 import subprocess
+import sys
+import tempfile
 import time
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -13,13 +16,24 @@ BUILD=ROOT/"build"
 
 
 @contextmanager
-def guest(disk,smp,bios,dest,display,visible=False,*,summarize=True,native_heap=True):
+def private_disk(kernel,initrd):
+    with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+        disk=shutil.copyfile(ROOT/"hfsplus.img",Path(tmp)/"private.img")
+        update=[sys.executable,ROOT/"scripts/update-hfs-kernel.py",disk]
+        subprocess.run([*update,kernel,"--allow-grow"],check=True)
+        subprocess.run([*update,initrd,"--path","/initrd.img","--allow-grow"],check=True)
+        yield disk
+
+
+@contextmanager
+def guest(disk,smp,bios,dest,display,visible=False,*,summarize=True,native_heap=True,native_pty=False):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1",0))
         listener.listen()
         port=listener.getsockname()[1]
         flags=(["smp-start","smp-gate-f"] if smp==2 else [])+["native-threads","native-futex"]
         if native_heap: flags.append("native-heap")
+        if native_pty: flags.append("native-pty")
         flags.append("process-gate-11")
         if display: flags.append("native-surfaces")
         if summarize: flags.append("cbx-blk-summary")

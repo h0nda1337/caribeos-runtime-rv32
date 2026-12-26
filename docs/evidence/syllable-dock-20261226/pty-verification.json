@@ -1,0 +1,62 @@
+{
+  "result": "PASS",
+  "runs": [
+    {
+      "case": "opensbi-smp2-off",
+      "firmware": "OpenSBI v1.7",
+      "shellPids": [],
+      "serialSha256": "d1488a645e0c0fb6faa44a9c125059fa84d233140f9d0e04b68ccc0aa20128b8"
+    },
+    {
+      "case": "opensbi-smp1",
+      "firmware": "OpenSBI v1.7",
+      "shellPids": [
+        6,
+        10,
+        14,
+        18,
+        22,
+        26,
+        30,
+        34
+      ],
+      "serialSha256": "1f6aeebbacbf0785878f2f9a6627adeb54ba4d0a7e4f19074b0f83bc6e5c48e0"
+    },
+    {
+      "case": "opensbi-smp2",
+      "firmware": "OpenSBI v1.7",
+      "shellPids": [
+        6,
+        10,
+        14,
+        18,
+        22,
+        26,
+        30,
+        34
+      ],
+      "serialSha256": "64215ae81122cac14382ba65036bf890b8eb0e846ccdcab77191415edd09c683"
+    },
+    {
+      "case": "securesbi-smp2",
+      "firmware": "OpenSBI v1.9-securesbi-v0.1.0-dev",
+      "shellPids": [
+        6,
+        10,
+        14,
+        18,
+        22,
+        26,
+        30,
+        34
+      ],
+      "serialSha256": "ae234d29e7115a1d5f62492ed034bc333f7bd96e08dbd4be26b35bb815328b55"
+    }
+  ],
+  "rounds": 8,
+  "kernel": "984c8f2f633ef5ef1d3ef95cef0da2e930159b4e827bbf5e5141cbcc02cdcaf4",
+  "boot": "59d2024725d7066a22251575fef962fdf4930c52130fffea20e7a625feaa96cc",
+  "initrd": "4092a6a4fcd0b79d007089209d00c76e7c88155a2dfcfdca2c100087c3d4a1d0",
+  "disk": "0a72093fd51d870ac10a2b4d1aa9c4654a787c47350fded725e064bb1204cd18",
+  "secureFirmware": "1dfef056a1771c777c77379b627d2a725e7d5c2d69d386af27c7ae712a61ad33"
+}
