@@ -1,7 +1,7 @@
 # Interactive Syllable Terminal on XNU RV32
 
-Build the self-image kernel on `develop/syllable-native-v0.2` (XNU
-`ae49939` or newer). Use the matching runtime and the pinned source and
+Build the XNU self-image with support for `native-desktop` on
+`develop/syllable-native-v0.2`. Use the matching runtime and the pinned source and
 toolchain prerequisites of the [Dock](SYLLABLE_DOCK.md). Run these from
 the runtime directory. The first command rebuilds the graphical providers;
 the second reuses those local builds and opens a QEMU display.
@@ -37,6 +37,10 @@ desktop. The shell runs inside the guest, not in the host console.
   active image slots. Run `.\testproject.ps1 -Mode pool-check` for the
   [pressure and rollback tests](evidence/syllable-dock-20261226/pool-verification.json).
   The ordinary image layout remains selectable without the option.
+* `native-desktop` selects the [larger metadata tables](SYLLABLE_NATIVE.md#desktop-pressure)
+  for the three-client session. The supervisor samples the kernel-reported
+  limits, not a hardcoded desktop budget. Other Dock profiles keep their
+  original limits. Use `-Mode limits-check` for both configurations.
 
 ## Verification
 

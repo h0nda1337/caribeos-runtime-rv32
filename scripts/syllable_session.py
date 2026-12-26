@@ -26,7 +26,8 @@ def private_disk(kernel,initrd):
 
 
 @contextmanager
-def guest(disk,smp,bios,dest,display,visible=False,*,summarize=True,native_heap=True,native_pty=False,exec_pool=False):
+def guest(disk,smp,bios,dest,display,visible=False,*,summarize=True,native_heap=True,native_pty=False,
+          exec_pool=False,desktop_limits=False,legacy_areas=False):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1",0))
         listener.listen()
@@ -35,8 +36,9 @@ def guest(disk,smp,bios,dest,display,visible=False,*,summarize=True,native_heap=
         if native_heap: flags.append("native-heap")
         if native_pty: flags.append("native-pty")
         if exec_pool: flags.append("native-exec-pool")
+        if desktop_limits: flags.append("native-desktop")
         flags.append("process-gate-11")
-        if display: flags.append("native-surfaces")
+        if display and not legacy_areas: flags.append("native-surfaces")
         if summarize: flags.append("cbx-blk-summary")
         cmd=["qemu-system-riscv32","-M","virt","-cpu","rv32,f=false,d=false,h=false,zfa=false","-m","256",
              "-smp",str(smp),"-bios",bios,"-kernel",BUILD/"caribe_rv32.elf","-display","sdl" if visible else "none","-monitor","none",

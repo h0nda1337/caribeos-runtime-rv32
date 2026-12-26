@@ -51,7 +51,7 @@ def verify_tasks(trace,pids,live):
     return dict(taskTargets={"FileBrowser":int(browser),"About":int(about)},activations=5,restores=2)
 
 
-def session_receipt(serial,smp,secure,live=False,stacked=False,tasks=False):
+def session_receipt(serial,smp,secure,live=False,stacked=False,tasks=False,expanded=False):
     result=desktop_receipt(serial,smp,secure,live,dock=True)
     trace=serial.decode(errors="replace")
     for marker in ("[Dock] window worker joined PASS","[menu] opened by application controller"):
@@ -91,18 +91,26 @@ def session_receipt(serial,smp,secure,live=False,stacked=False,tasks=False):
         entries=re.findall(r"^\[FileBrowser\] entry generation=2 type=f name=([^\r\n]+)",trace,re.M)
         if sorted(entries)!=["bash-smoke.sh","caribe.note","process-fd-fixture"]:
             raise RuntimeError("unexpected /usr/lib entries after drag")
-    samples=re.findall(r"^\[session\] (baseline|sampled-high|final) ports=(\d+)/32 messages=(\d+)/64 "
-                       r"sync=(\d+)/112 objects=(\d+) views=(\d+)\r?$",trace,re.M)
+    limits=(56,192,56,112) if expanded else (32,112,32,64)
+    capacity="[session] capacity ports=%u sync=%u objects=%u views=%u"%limits
+    if [line for line in trace.splitlines() if line.startswith("[session] capacity ")]!=[capacity]:
+        raise RuntimeError("unexpected desktop table limits")
+    ports,sync,objects,views=limits
+    samples=re.findall(rf"^\[session\] (baseline|sampled-high|final) ports=(\d+)/{ports} messages=(\d+)/64 "
+                       rf"sync=(\d+)/{sync} objects=(\d+) views=(\d+)\r?$",trace,re.M)
+    if len(samples)!=len(re.findall(r"^\[session\] (?:baseline|sampled-high|final) ",trace,re.M)):
+        raise RuntimeError("inconsistent session limit")
     if len(samples)<3 or [s[0] for s in samples if s[0]!="sampled-high"]!=["baseline","final"]:
         raise RuntimeError("missing resource samples")
     if samples[0][0]!="baseline" or samples[-1][0]!="final" or samples[0][1:]!=samples[-1][1:]:
         raise RuntimeError("resource leak")
     peak={key:max(map(int,values)) for key,values in
           zip(("ports","messages","sync","objects","views"),list(zip(*samples))[1:])}
-    if any(a>b for a,b in zip(peak.values(),(32,64,112,32,64))):
+    capacity=dict(zip(peak,(ports,64,sync,objects,views)))
+    if any(value>capacity[key] for key,value in peak.items()):
         raise RuntimeError("invalid resource counts")
     if tasks: result.update(verify_tasks(trace,result["pids"],live))
-    return dict(result,menus=menus,sampledHigh=peak)
+    return dict(result,menus=menus,sampledHigh=peak,capacity=capacity)
 
 
 def session(disk,dest,smp,bios,live=False,stacked=False,tasks=False):

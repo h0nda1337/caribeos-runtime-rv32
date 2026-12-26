@@ -19,19 +19,26 @@
       "menus": 5,
       "sampledHigh": {
         "ports": 30,
-        "messages": 9,
+        "messages": 14,
         "sync": 110,
         "objects": 26,
         "views": 52
       },
+      "capacity": {
+        "ports": 56,
+        "messages": 64,
+        "sync": 192,
+        "objects": 56,
+        "views": 112
+      },
       "taskTargets": [
-        83,
-        1042,
-        1298,
-        279,
-        284
+        274,
+        338,
+        466,
+        87,
+        92
       ],
-      "serialSha256": "c9caebc56f0fafe9e4113a9647dbb88083fe0e44f482ec4bbfeb16585b06e1b7",
+      "serialSha256": "6d38ece8eb52a3a49ea85730c8a80678017fb5d2f87bebb5950fc942cc0fa689",
       "frames": {
         "initial": {
           "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
@@ -116,7 +123,7 @@
           "owner": 7,
           "worker": 1073741862,
           "keys": 91,
-          "paints": 92,
+          "paints": 41,
           "exit": 0,
           "signal": 0,
           "decoration": false
@@ -126,7 +133,7 @@
           "owner": 9,
           "worker": 1073741894,
           "keys": 55,
-          "paints": 57,
+          "paints": 31,
           "exit": -1,
           "signal": 1,
           "decoration": true
@@ -136,7 +143,7 @@
           "owner": 11,
           "worker": 1073741926,
           "keys": 10,
-          "paints": 17,
+          "paints": 16,
           "exit": -1,
           "signal": 1,
           "decoration": false
@@ -181,19 +188,26 @@
       "menus": 5,
       "sampledHigh": {
         "ports": 30,
-        "messages": 11,
+        "messages": 19,
         "sync": 110,
         "objects": 26,
         "views": 52
       },
+      "capacity": {
+        "ports": 56,
+        "messages": 64,
+        "sync": 192,
+        "objects": 56,
+        "views": 112
+      },
       "taskTargets": [
-        83,
-        1042,
-        1298,
-        279,
-        284
+        274,
+        338,
+        466,
+        87,
+        92
       ],
-      "serialSha256": "f9b21d0834005ff7f2eb52da524f33553f8ba57f0e0aaafda5726018154a1e1e",
+      "serialSha256": "a3cee1bf09edcc97cb82aaccfb4e1ac37ec4303864eec02fcba2826c00bbcb66",
       "frames": {
         "initial": {
           "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
@@ -278,7 +292,7 @@
           "owner": 7,
           "worker": 1073741862,
           "keys": 91,
-          "paints": 75,
+          "paints": 91,
           "exit": 0,
           "signal": 0,
           "decoration": false
@@ -288,7 +302,7 @@
           "owner": 9,
           "worker": 1073741894,
           "keys": 55,
-          "paints": 57,
+          "paints": 25,
           "exit": -1,
           "signal": 1,
           "decoration": true
@@ -298,7 +312,7 @@
           "owner": 11,
           "worker": 1073741926,
           "keys": 10,
-          "paints": 16,
+          "paints": 10,
           "exit": -1,
           "signal": 1,
           "decoration": false
@@ -343,19 +357,26 @@
       "menus": 5,
       "sampledHigh": {
         "ports": 30,
-        "messages": 11,
+        "messages": 23,
         "sync": 110,
         "objects": 26,
         "views": 52
       },
+      "capacity": {
+        "ports": 56,
+        "messages": 64,
+        "sync": 192,
+        "objects": 56,
+        "views": 112
+      },
       "taskTargets": [
-        83,
-        1042,
-        1298,
-        279,
-        284
+        274,
+        402,
+        530,
+        87,
+        92
       ],
-      "serialSha256": "afdffcfa72694e7526917bfed00427f61c5136a639ea930a0eac86c194cb1c32",
+      "serialSha256": "dc575a8fa2d75753aba5cb4def5773e51e723db9ec32e6fd270867f399ca0941",
       "frames": {
         "initial": {
           "png": "b92e569b7cdd00608e176ec41134ff93a5bd9af2b461430ddc5c7abd2bc8b4b0",
@@ -440,7 +461,7 @@
           "owner": 7,
           "worker": 1073741862,
           "keys": 91,
-          "paints": 92,
+          "paints": 37,
           "exit": 0,
           "signal": 0,
           "decoration": false
@@ -450,7 +471,7 @@
           "owner": 9,
           "worker": 1073741894,
           "keys": 55,
-          "paints": 57,
+          "paints": 27,
           "exit": -1,
           "signal": 1,
           "decoration": true
@@ -460,7 +481,7 @@
           "owner": 11,
           "worker": 1073741926,
           "keys": 10,
-          "paints": 17,
+          "paints": 9,
           "exit": -1,
           "signal": 1,
           "decoration": false
@@ -488,11 +509,11 @@
       }
     }
   ],
-  "kernel": "ed941368c208f635a42109cec14c197a63f91f7ee96a4690ee4d27b6d580627e",
-  "boot": "778363ae468019030c9f94280cdb5c8254e38cfea6b1392b6cba31099082278e",
   "live": false,
   "secureFirmware": "1dfef056a1771c777c77379b627d2a725e7d5c2d69d386af27c7ae712a61ad33",
-  "initrd": "d93c7e47ae9cf1714149080a7ad8f0d3d9d6b29423c8ce5b4fa145d55cc23297",
+  "kernel": "4a3a1c69dd5f677e051029825c18ae179aeaa4ab52e255bef9df30c206cb3c9f",
+  "boot": "778363ae468019030c9f94280cdb5c8254e38cfea6b1392b6cba31099082278e",
+  "initrd": "ea2f01872b70e6c397b9d40ee978e80ba51f014c5ea74729af997db20d43eafa",
   "build": {
     "revision": "579e480a005321cc320e7e355e8dff398b689be8",
     "librarySha256": "b4774efae3a3854d16cb01deeb12221bd8c0d2337b90a64081665065c4c447fd",
@@ -769,9 +790,9 @@
         "objectSha256": "c6b4dcb387104bf18434e5971e7d9992dac0f8ada597017a8cb8040d86ac9ff0"
       },
       "native/syllable_session.cpp": {
-        "sourceSha256": "f8d35424da53e64e9d4782b983ba61a7ac99435b1f13ec42e1b84902ac6e3504",
+        "sourceSha256": "6bc14d3b64c788e6cab688536a23d5c01002f0ec85d682686eade1da462c8c35",
         "exitCode": 0,
-        "objectSha256": "efabd0464a62948444e120816c899be737828d6c76b25ce6e2c4372f2328ec57"
+        "objectSha256": "9d7fda4cf047423e7fb7c4f31285c61ffa9ee2f1aaa3a532b21446940f8877ad"
       },
       "session/dock/Dock.cpp": {
         "sourceSha256": "2498bd784af4c03e41c669e68733098672ce8b97c314ea0b4a806f4620b8a1ba",
@@ -804,7 +825,7 @@
         "objectSha256": "ea7e61cc9a63cf672475f5c69743d17fc89686e6226e73d4b8381c0cb5f4bd77"
       }
     },
-    "browserBuild": "2ca694cf69646d672dcd3aea8d85064606a210fb043af73fd83b7e4f4eb215b2",
+    "browserBuild": "9e3f4db56c567169e21375f84b7914772c7bf4db05190fe89def749a3b302194",
     "linked": true,
     "server": {
       "elfSha256": "c8eb3b3d876eda4303695bb84dfd7f910b633b51b719bf9211bcc3623ec768fd",
@@ -817,8 +838,8 @@
     },
     "images": {
       "appserver.elf": "c8eb3b3d876eda4303695bb84dfd7f910b633b51b719bf9211bcc3623ec768fd",
-      "Desktop-session.elf": "68bae8ab4b6bd451b5a80ff60882e0a7e57f693fccf4cbf2e0beeb262b14c8d8",
-      "session.elf": "63c892f0b99a157ccc77c7aac2da4132f3b17fdf28a154b64584ced269e1a51f",
+      "Desktop-session.elf": "478c96199672b9026be59121c6de8b295c569e64d9e346b97c3a54d22a577e34",
+      "session.elf": "f61f9e2239d10a26317a20997394075d39e05ebe075db9d60461e7a339c08a8d",
       "Dock-session.elf": "c4c270e3f1af794479a1c6213ce8a1c834f6f06c54ff78137d41df49b3181c5b",
       "About.elf": "cbfc03c930833b5b48473a900c2a7364b2957c8bb74a3dca0ecbba04a460ca45",
       "American": "a60daeec2082f52bb5cdf16ce0dd3178e0a3e3ce936942fc0131bb5d025ee80a",

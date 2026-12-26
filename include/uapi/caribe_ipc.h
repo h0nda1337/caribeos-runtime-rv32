@@ -15,6 +15,7 @@
 #define CARIBE_IPC_FIND 6U
 #define CARIBE_IPC_PUBLIC 7U
 #define CARIBE_IPC_INFO 8U
+/* STATS returns port capacity in queued, and writer notifications in size. */
 #define CARIBE_IPC_STATS 9U
 #define CARIBE_IPC_SET_SERVER 10U
 #define CARIBE_IPC_GET_SERVER 11U
@@ -33,6 +34,7 @@
 #define CARIBE_IPC_CREATE_REPLY 16U
 #define CARIBE_IPC_WAIT 1U
 #define CARIBE_IPC_MAX_PORTS 32U
+#define CARIBE_IPC_DESKTOP_PORTS 56U
 #define CARIBE_IPC_MAX_MESSAGES 64U
 #define CARIBE_IPC_MAX_PAYLOAD 8192U
 #define CARIBE_IPC_MAX_QUEUE 32U

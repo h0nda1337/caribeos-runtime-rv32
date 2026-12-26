@@ -24,6 +24,7 @@
 namespace {
 struct Resources {
     unsigned ports=0,messages=0,semaphores=0,objects=0,views=0;
+    unsigned portLimit=0,syncLimit=0,objectLimit=0,viewLimit=0;
     static int query(uint32_t number,void *request) {
         register uintptr_t a0 asm("a0")=uintptr_t(request);
         register uintptr_t a7 asm("a7")=number;
@@ -41,14 +42,19 @@ struct Resources {
         if(sync.live>semaphores) semaphores=sync.live;
         caribe_area_request areas{};
         if(caribe_surface::stats(areas)) return false;
+        // Older self-images return zero in the new STATS output fields.
+        portLimit=ipc.queued ? ipc.queued : CARIBE_IPC_MAX_PORTS;
+        syncLimit=sync.units ? sync.units : CARIBE_SYNC_MAX_OBJECTS;
+        objectLimit=areas.id ? areas.id : CARIBE_AREA_MAX_OBJECTS;
+        viewLimit=areas.source ? areas.source : CARIBE_AREA_MAX_VIEWS;
         if(areas.objects>objects) objects=areas.objects;
         if(areas.views>views) views=areas.views;
-        return true;
+        return ports<=portLimit && messages<=CARIBE_IPC_MAX_MESSAGES && semaphores<=syncLimit &&
+               objects<=objectLimit && views<=viewLimit;
     }
     void show(const char *label) const {
         printf("[session] %s ports=%u/%u messages=%u/%u sync=%u/%u objects=%u views=%u\n",label,ports,
-               CARIBE_IPC_MAX_PORTS,messages,CARIBE_IPC_MAX_MESSAGES,semaphores,CARIBE_SYNC_MAX_OBJECTS,
-               objects,views);
+               portLimit,messages,CARIBE_IPC_MAX_MESSAGES,semaphores,syncLimit,objects,views);
         fflush(stdout);
     }
 };
@@ -149,6 +155,8 @@ int main(int argc,char **argv) {
     once=once || !with_dock;
     Resources initial,peak,final;
     if(!initial.sample()) return 2;
+    printf("[session] capacity ports=%u sync=%u objects=%u views=%u\n",
+           initial.portLimit,initial.syncLimit,initial.objectLimit,initial.viewLimit);
     initial.show("baseline");
     port_id listener=create_port("caribe-session",8);
     if(listener<=0) return 2;
@@ -178,7 +186,8 @@ int main(int argc,char **argv) {
         }
         auto last=peak;
         if(!peak.sample()) { ok=false; break; }
-        if(last.ports!=peak.ports || last.semaphores!=peak.semaphores || last.objects!=peak.objects)
+        if(last.ports!=peak.ports || last.messages!=peak.messages || last.semaphores!=peak.semaphores ||
+           last.objects!=peak.objects || last.views!=peak.views)
             peak.show("sampled-high");
         char bytes[8192];
         uint32 code=0; size_t size=0; CaribePeer peer{};

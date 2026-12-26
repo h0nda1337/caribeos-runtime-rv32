@@ -11,6 +11,7 @@
 #define CARIBE_AREA_CLONE 2U
 #define CARIBE_AREA_DELETE 3U
 #define CARIBE_AREA_INFO 4U
+/* Global STATS returns the object/view capacities in id/source. */
 #define CARIBE_AREA_STATS 5U
 /* Surface ECALL only: unique objects, views and pages in the caller's pmap. */
 #define CARIBE_SURFACE_LOCAL_STATS 6U
@@ -21,6 +22,8 @@
 #define CARIBE_SURFACE_MAX_BYTES (256U*256U*4U)
 #define CARIBE_AREA_MAX_OBJECTS 32U
 #define CARIBE_AREA_MAX_VIEWS 64U
+#define CARIBE_AREA_DESKTOP_OBJECTS 56U
+#define CARIBE_AREA_DESKTOP_VIEWS 112U
 #define CARIBE_AREA_POOL_PAGES 1024U
 #define CARIBE_AREA_MAX_PAGES 512U
 #define CARIBE_AREA_BASE 0x68000000U

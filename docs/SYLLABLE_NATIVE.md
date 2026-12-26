@@ -166,3 +166,28 @@ They also detect and correct the previous successful-return clock_nanosleep
 stub through measured sleeps and remaining-time tests. Recursive/RW policies
 and native user threads remain explicitly unavailable. See
 [synchronization scope](SYLLABLE_NATIVE_SYNC.md).
+
+## Desktop pressure
+
+`.\testproject.ps1 -Mode limits-check` exercises the matching self-image
+kernel and native APIs with and without the `native-desktop` boot option.
+That option raises metadata capacity only: 56 ports, 192 semaphores, 56
+objects and 112 views instead of 32, 112, 32 and 64. The backing pool is
+still 1024 pages; only 64 messages of at most 8192 bytes each fit at once.
+The larger tables reserve space in the kernel BSS in both profiles.
+
+The [four-boot record](evidence/syllable-dock-20261226/limits-verification.json)
+includes the original IPC A-D, area A-E and sync A-E gates on SMP2 with
+ordinary limits and without the surface VA partition. OpenSBI UP/SMP2
+and SecureSBI SMP2 exercise the additional slots. All four configurations
+run four rounds. Each fills the tables twice, tests ENOSPC and invalidated
+handles, leaves one set for process exit cleanup and frees the other set
+explicitly. Exact 4 KiB addresses distinguish view table and VA exhaustion.
+
+In each round five independent writers block in the XNU scheduler. The
+test distinguishes full-queue from shared-pool waiters, including empty
+port deletion, freeing a queued message, removing an occupied port and
+deleting the destination while a sender waits. Three directed capacity
+notifications and two deletion wakes must resume all five writers. After
+a bounded send timeout the next 10,000 transfers must require zero writer
+notifications. UART logs are under `build/syllable-limits-gates/`.

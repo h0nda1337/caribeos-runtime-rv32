@@ -30,7 +30,7 @@ def session_receipt(serial,smp,secure,live=False,*,dock=False):
     if any(marker in trace for marker in ("[AppServer] rejected ","forgot to delete","failed to send",
                                            "failed to load keymap","input event loss","unexpected trap","fatal user signal",
                                            "fork setup FAIL","Window::Sync: render not acknowledged","[Terminal] failure",
-                                           "Error: Looper::_Loop()","panic(cpu")):
+                                           "IconView: label measurement failed","Error: Looper::_Loop()","panic(cpu")):
         raise RuntimeError("guest fault, rendering or cleanup failure")
     for marker in ("HFS+ native boot via virtio-blk","MMU Sv32","[Desktop] window worker joined PASS",
                    "[session] all clients reaped, shared areas back to baseline PASS",

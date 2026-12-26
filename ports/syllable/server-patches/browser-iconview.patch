@@ -1,8 +1,77 @@
 --- a/gui/iconview.cpp
 +++ b/gui/iconview.cpp
-@@ -32,4 +32,5 @@
+@@ -32,4 +32,6 @@
  #include <util/application.h>
  #include <appserver/protocol.h>
 +#include <algorithm>
++#include "looper_runtime.h"
  #include <vector>
  #include <iostream>
+@@ -47,4 +49,5 @@
+ 	bool				m_bSelected;
+ 	bool				m_bLayouted;
++	float m_vLabelWidth = 0;
+ };
+ 
+@@ -79,6 +82,6 @@
+ 		for( int i = 0; i < nLength; i++ )
+ 		{
+-			char c1 = tolower( *pz1 );
+-			char c2 = tolower( *pz2 );
++			int c1 = tolower( (unsigned char)*pz1 );
++			int c2 = tolower( (unsigned char)*pz2 );
+ 			if( c1 < c2 )
+ 				return( true );
+@@ -89,5 +92,5 @@
+ 		}
+ 		
+-		return( x->m_zStrings[0].Length() <= y->m_zStrings[0].Length() );
++		return( x->m_zStrings[0].Length() < y->m_zStrings[0].Length() );
+ 	}
+ private:
+@@ -152,4 +155,17 @@
+ 	}
+ 	
++	// Measure on layout or rename. Painting uncovered areas must not make
++	// two independent metric RPCs for the foreground and its shadow.
++	void MeasureLabel( Icon* icon )
++	{
++		if( icon->m_zStrings.empty() || icon->m_zStrings[0].empty() ) {
++			icon->m_vLabelWidth = 0;
++			return;
++		}
++		float width = m_pcView->GetStringWidth( icon->m_zStrings[0] );
++		if( width > 0 ) icon->m_vLabelWidth = width;
++		else caribe_syllable_debug( "IconView: label measurement failed errno=%d\n", errno );
++	}
++
+ 	/* Calculate the biggest icon size */
+ 	void CalculateMaxIconSize()
+@@ -204,5 +220,6 @@
+ 				}
+ 			} else {
+-				vW = m_pcView->GetStringWidth( m_cIcons[i]->m_zStrings[0] );
++				MeasureLabel( m_cIcons[i] );
++				vW = m_cIcons[i]->m_vLabelWidth;
+ 			}
+ 		
+@@ -843,5 +860,5 @@
+ 						pcView->SetFgColor(m_sTextShadowColor);
+ 						pcView->DrawString( os::Point( cPosition.x + 1 + ( m_vIconWidth -
+-									pcView->GetStringWidth( m_cIcons[nIcon]->m_zStrings[0] ) ) / 2, cPosition.y + m_vIconHeight + 1
++									m_cIcons[nIcon]->m_vLabelWidth ) / 2, cPosition.y + m_vIconHeight + 1
+ 									- sHeight.ascender ), m_cIcons[nIcon]->m_zStrings[0] );
+ 						pcView->SetFgColor(m_sTextColor);
+@@ -849,5 +866,5 @@
+ 
+ 				pcView->DrawString( os::Point( cPosition.x + ( m_vIconWidth - 
+-								pcView->GetStringWidth( m_cIcons[nIcon]->m_zStrings[0] ) ) / 2, cPosition.y + m_vIconHeight
++								m_cIcons[nIcon]->m_vLabelWidth ) / 2, cPosition.y + m_vIconHeight
+ 								- sHeight.ascender ), m_cIcons[nIcon]->m_zStrings[0] );
+ 		
+@@ -1971,4 +1988,5 @@
+ 	m->Lock();
+ 	m->m_cIcons[nIcon]->m_zStrings[nString] = zString;
++	if( nString == 0 ) m->MeasureLabel( m->m_cIcons[nIcon] );
+ 	
+ 	m->m_pcView->Invalidate( os::Rect( m->m_cIcons[nIcon]->m_cPosition - os::Point( 3, 3 ), m->m_cIcons[nIcon]->m_cPosition

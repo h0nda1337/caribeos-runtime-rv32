@@ -188,7 +188,8 @@ def session(disk,dest,smp,bios,live=False):
     def capture(name):
         _,digest=display.stable(name,expected[name])
         frames[name]={"png":sha(dest/(name+".png")),"rgb":digest}
-    with guest(disk,smp,bios,dest,display,visible=live,native_pty=True,exec_pool=True) as (uart,wait,serial):
+    with guest(disk,smp,bios,dest,display,visible=live,native_pty=True,exec_pool=True,
+               desktop_limits=True) as (uart,wait,serial):
         if b"[linux-exec] pooled image slots=12 frames=3968" not in serial:
             raise RuntimeError("wrong exec profile")
         display.qmp=display.open(display.port)
@@ -225,7 +226,7 @@ def session(disk,dest,smp,bios,live=False):
                 except Exception as exc: print("diagnostic:",exc,flush=True)
             print(serial[start:].decode(errors="replace")[-1100:],flush=True)
             raise
-    result=session_receipt(serial,smp,bios!="default",live=True,tasks=True)
+    result=session_receipt(serial,smp,bios!="default",live=True,tasks=True,expanded=True)
     trace=serial.decode(errors="replace")
     shells=verify_shells(trace,result["pids"],live)
     if not live:

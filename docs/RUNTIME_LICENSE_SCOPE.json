@@ -29,6 +29,8 @@
                               "scripts/syllable_apps.py",
                               "scripts/syllable_session.py",
                               "scripts/test-syllable-heap.py",
+                              "userland/native_limits_probe.c",
+                              "scripts/test-syllable-limits.py",
                               "scripts/syllable_probe.py",
                               "scripts/test-syllable-pool.py",
                               "userland/exec_frame.c",

@@ -26,6 +26,7 @@ def lifecycle(dock=False,apps=("FileBrowser","About"),stacked=False):
         lines.extend(["[session] registered Dock pid=8","[Dock] window worker joined PASS",
                       "[syllable-label] client=11 server=5 worker=47 machine=riscv32",
                       "[syllable-label] paint=47 epoch=0",
+                      "[session] capacity ports=32 sync=112 objects=32 views=64",
                       "[session] baseline "+sample,
                       "[session] sampled-high ports=20/32 messages=4/64 sync=78/112 objects=20 views=40",
                       "[session] final "+sample])
@@ -87,6 +88,8 @@ class DesktopGuards(unittest.TestCase):
             receipt(trace,2,False)
         with self.assertRaises(RuntimeError):
             receipt(trace+b"\n[AppServer] rejected render",2,True)
+        with self.assertRaises(RuntimeError):
+            receipt(trace+b"\nIconView: label measurement failed errno=110",2,True)
 
     def test_dock_launch_receipt_and_optional_live_clients(self):
         proof=dock_receipt(lifecycle(True),2,True)
@@ -97,6 +100,20 @@ class DesktopGuards(unittest.TestCase):
             with self.subTest(apps=apps):
                 live=dock_receipt(lifecycle(True,apps),2,True,True)
                 self.assertEqual(len(live["pids"]),4+len(apps))
+
+    def test_desktop_limits_are_boot_specific(self):
+        trace=lifecycle(True)
+        with self.assertRaises(RuntimeError):
+            dock_receipt(trace,2,True,expanded=True)
+        trace=(trace.replace(b"ports=32 sync=112 objects=32 views=64",b"ports=56 sync=192 objects=56 views=112")
+               .replace(b"/32 ",b"/56 ").replace(b"/112 ",b"/192 "))
+        self.assertEqual(dock_receipt(trace,2,True,expanded=True)["capacity"]["views"],112)
+        with self.assertRaises(RuntimeError):
+            dock_receipt(trace,2,True)
+        for old,new in ((b"20/56",b"20/32"),(b"20/56",b"57/56"),(b"4/64",b"65/64"),
+                        (b"78/192",b"193/192"),(b"objects=20",b"objects=57"),(b"views=40",b"views=113")):
+            with self.subTest(incorrect=new),self.assertRaises(RuntimeError):
+                dock_receipt(trace.replace(old,new),2,True,expanded=True)
 
     def test_workspace_requires_owned_moves_input_and_managed_exit(self):
         trace=lifecycle(True,stacked=True)

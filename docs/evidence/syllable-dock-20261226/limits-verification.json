@@ -1,0 +1,481 @@
+{
+  "result": "PASS",
+  "runs": [
+    {
+      "case": "opensbi-smp2-off",
+      "firmware": "OpenSBI v1.7",
+      "cycles": [
+        {
+          "pid": 66,
+          "children": [
+            67,
+            68,
+            69,
+            70,
+            71,
+            72
+          ],
+          "transfers": 10000,
+          "writerSignals": 3,
+          "blocked": 5,
+          "ports": 32,
+          "sync": 112,
+          "objects": 32,
+          "views": 64,
+          "final": {
+            "user_pages": 48,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        },
+        {
+          "pid": 73,
+          "children": [
+            74,
+            75,
+            76,
+            77,
+            78,
+            79
+          ],
+          "transfers": 10000,
+          "writerSignals": 3,
+          "blocked": 5,
+          "ports": 32,
+          "sync": 112,
+          "objects": 32,
+          "views": 64,
+          "final": {
+            "user_pages": 49,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        },
+        {
+          "pid": 80,
+          "children": [
+            81,
+            82,
+            83,
+            84,
+            85,
+            86
+          ],
+          "transfers": 10000,
+          "writerSignals": 3,
+          "blocked": 5,
+          "ports": 32,
+          "sync": 112,
+          "objects": 32,
+          "views": 64,
+          "final": {
+            "user_pages": 50,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        },
+        {
+          "pid": 87,
+          "children": [
+            88,
+            89,
+            90,
+            91,
+            92,
+            93
+          ],
+          "transfers": 10000,
+          "writerSignals": 3,
+          "blocked": 5,
+          "ports": 32,
+          "sync": 112,
+          "objects": 32,
+          "views": 64,
+          "final": {
+            "user_pages": 50,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        }
+      ],
+      "baseline": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2
+      },
+      "legacy": [
+        {
+          "profile": "ipc",
+          "gates": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ]
+        },
+        {
+          "profile": "area",
+          "gates": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E"
+          ]
+        },
+        {
+          "profile": "sync",
+          "gates": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E"
+          ]
+        }
+      ],
+      "serialSha256": "2c52a7f144ad11c7d361eb07d100d1711d34e9dae3d9c01f802449d4723f5791"
+    },
+    {
+      "case": "opensbi-smp1",
+      "firmware": "OpenSBI v1.7",
+      "cycles": [
+        {
+          "pid": 3,
+          "children": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "transfers": 10000,
+          "writerSignals": 3,
+          "blocked": 5,
+          "ports": 56,
+          "sync": 192,
+          "objects": 56,
+          "views": 112,
+          "final": {
+            "user_pages": 48,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        },
+        {
+          "pid": 10,
+          "children": [
+            11,
+            12,
+            13,
+            14,
+            15,
+            16
+          ],
+          "transfers": 10000,
+          "writerSignals": 3,
+          "blocked": 5,
+          "ports": 56,
+          "sync": 192,
+          "objects": 56,
+          "views": 112,
+          "final": {
+            "user_pages": 49,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        },
+        {
+          "pid": 17,
+          "children": [
+            18,
+            19,
+            20,
+            21,
+            22,
+            23
+          ],
+          "transfers": 10000,
+          "writerSignals": 3,
+          "blocked": 5,
+          "ports": 56,
+          "sync": 192,
+          "objects": 56,
+          "views": 112,
+          "final": {
+            "user_pages": 49,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        },
+        {
+          "pid": 24,
+          "children": [
+            25,
+            26,
+            27,
+            28,
+            29,
+            30
+          ],
+          "transfers": 10000,
+          "writerSignals": 3,
+          "blocked": 5,
+          "ports": 56,
+          "sync": 192,
+          "objects": 56,
+          "views": 112,
+          "final": {
+            "user_pages": 50,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        }
+      ],
+      "baseline": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2
+      },
+      "legacy": [],
+      "serialSha256": "0af7ce5d07ad60924397ee601de45a92e56452d58a99600eba99b1bee27cd940"
+    },
+    {
+      "case": "opensbi-smp2",
+      "firmware": "OpenSBI v1.7",
+      "cycles": [
+        {
+          "pid": 3,
+          "children": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "transfers": 10000,
+          "writerSignals": 3,
+          "blocked": 5,
+          "ports": 56,
+          "sync": 192,
+          "objects": 56,
+          "views": 112,
+          "final": {
+            "user_pages": 48,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        },
+        {
+          "pid": 10,
+          "children": [
+            11,
+            12,
+            13,
+            14,
+            15,
+            16
+          ],
+          "transfers": 10000,
+          "writerSignals": 3,
+          "blocked": 5,
+          "ports": 56,
+          "sync": 192,
+          "objects": 56,
+          "views": 112,
+          "final": {
+            "user_pages": 49,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        },
+        {
+          "pid": 17,
+          "children": [
+            18,
+            19,
+            20,
+            21,
+            22,
+            23
+          ],
+          "transfers": 10000,
+          "writerSignals": 3,
+          "blocked": 5,
+          "ports": 56,
+          "sync": 192,
+          "objects": 56,
+          "views": 112,
+          "final": {
+            "user_pages": 49,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        },
+        {
+          "pid": 24,
+          "children": [
+            25,
+            26,
+            27,
+            28,
+            29,
+            30
+          ],
+          "transfers": 10000,
+          "writerSignals": 3,
+          "blocked": 5,
+          "ports": 56,
+          "sync": 192,
+          "objects": 56,
+          "views": 112,
+          "final": {
+            "user_pages": 50,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        }
+      ],
+      "baseline": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2
+      },
+      "legacy": [],
+      "serialSha256": "632af283619514ba4d31b64065450458a76c08da0c701023f29f66526a8f99fa"
+    },
+    {
+      "case": "securesbi-smp2",
+      "firmware": "OpenSBI v1.9-securesbi-v0.1.0-dev",
+      "cycles": [
+        {
+          "pid": 3,
+          "children": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "transfers": 10000,
+          "writerSignals": 3,
+          "blocked": 5,
+          "ports": 56,
+          "sync": 192,
+          "objects": 56,
+          "views": 112,
+          "final": {
+            "user_pages": 48,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        },
+        {
+          "pid": 10,
+          "children": [
+            11,
+            12,
+            13,
+            14,
+            15,
+            16
+          ],
+          "transfers": 10000,
+          "writerSignals": 3,
+          "blocked": 5,
+          "ports": 56,
+          "sync": 192,
+          "objects": 56,
+          "views": 112,
+          "final": {
+            "user_pages": 49,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        },
+        {
+          "pid": 17,
+          "children": [
+            18,
+            19,
+            20,
+            21,
+            22,
+            23
+          ],
+          "transfers": 10000,
+          "writerSignals": 3,
+          "blocked": 5,
+          "ports": 56,
+          "sync": 192,
+          "objects": 56,
+          "views": 112,
+          "final": {
+            "user_pages": 49,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        },
+        {
+          "pid": 24,
+          "children": [
+            25,
+            26,
+            27,
+            28,
+            29,
+            30
+          ],
+          "transfers": 10000,
+          "writerSignals": 3,
+          "blocked": 5,
+          "ports": 56,
+          "sync": 192,
+          "objects": 56,
+          "views": 112,
+          "final": {
+            "user_pages": 50,
+            "exec_arenas": 2,
+            "zombies": 0,
+            "process_live": 2
+          }
+        }
+      ],
+      "baseline": {
+        "user_pages": 48,
+        "exec_arenas": 2,
+        "zombies": 0,
+        "process_live": 2
+      },
+      "legacy": [],
+      "serialSha256": "15143f93a01fe291ecda95ba5a2f5cc96ff6939a8488edbe01c4eb8b10d1be59"
+    }
+  ],
+  "rounds": 4,
+  "kernel": "4a3a1c69dd5f677e051029825c18ae179aeaa4ab52e255bef9df30c206cb3c9f",
+  "boot": "778363ae468019030c9f94280cdb5c8254e38cfea6b1392b6cba31099082278e",
+  "initrd": "74aacaa60bb8499d67590830e48d65e3c46f2755699540e5293c549f00c503b1",
+  "disk": "42353838c8b7c8eca847938d0b31e2464b44e3739154e24bcb32b23a68a20f7d",
+  "secureFirmware": "1dfef056a1771c777c77379b627d2a725e7d5c2d69d386af27c7ae712a61ad33"
+}

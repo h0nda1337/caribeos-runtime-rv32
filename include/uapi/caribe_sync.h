@@ -12,10 +12,12 @@
 #define CARIBE_SYNC_ACQUIRE 3U
 #define CARIBE_SYNC_RELEASE 4U
 #define CARIBE_SYNC_INFO 5U
+/* STATS returns the boot-selected object capacity in units. */
 #define CARIBE_SYNC_STATS 6U
 #define CARIBE_SYNC_WAIT 1U
 #define CARIBE_SYNC_GLOBAL 2U
 #define CARIBE_SYNC_MAX_OBJECTS 112U
+#define CARIBE_SYNC_DESKTOP_OBJECTS 192U
 #define CARIBE_SYNC_MAX_VALUE 0x7fffffffU
 struct caribe_sync_request {
     uint32_t abi, operation, id, units, value, flags, owner, holder;
