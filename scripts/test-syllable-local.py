@@ -2,9 +2,8 @@
 # Copyright (c) 2026 h0nda1337
 # SPDX-License-Identifier: BSD-2-Clause
 """Local transport over real XNU tasks, checked independently of the desktop."""
-import re
 from syllable_apps import sha
-from syllable_probe import boot_banner, resource_snapshot, run
+from syllable_probe import boot_banner, resource_snapshot, run, task_receipts
 from syllable_session import guest
 
 BASIC = "[unix] stream flags peercred fstat procfd dup peek half-close PASS"
@@ -13,31 +12,8 @@ EMFILE = "[unix] EMFILE rollback=32 recycle=32 PASS"
 DONE = "[unix] local IPC PASS"
 
 
-def tasks(text, program, codes, exec_indices):
-    forks = [(int(c), int(p)) for c, p in re.findall(
-        r"^\[linux-clone\] real task/thread child pid=(\d+) parent=(\d+) affinity=cpu0\r?$", text, re.M)]
-    execs = [int(pid) for pid in re.findall(
-        rf"^\[linux-exec\] execve path=/tests/{program} transactional commit pid=(\d+) generation=1 .* PASS\r?$",
-        text, re.M)]
-    exits = [int(v) for v in re.findall(r"^\[linux\] exit status=(\d+)\r?$", text, re.M)]
-    users = [int(pid) for pid in re.findall(
-        r"^\[linux-process\] fork child pid=(\d+) entered U-mode cpu=0\r?$", text, re.M)]
-    closed = [int(pid) for pid in re.findall(
-        r"^\[linux-process\] pid=(\d+) state=ZOMBIE closed-fds=3 ", text, re.M)]
-    if re.search(r"panic\(cpu|fatal user signal|unexpected trap|FAIL", text):
-        raise RuntimeError("local IPC guest fault")
-    pids = [c for c, _ in forks]
-    if len(pids) != len(codes) or len(set(pids)) != len(codes):
-        raise RuntimeError("missing independent child tasks")
-    if (min(pids) <= 2 or [p for _, p in forks] != [2] + [pids[0]] * (len(pids)-1) or
-            users != pids or closed != pids[1:] + pids[:1] or
-            execs != [pids[i] for i in exec_indices] or exits != codes):
-        raise RuntimeError("incorrect parent, exec or exit status")
-    return pids
-
-
 def check_probe(text):
-    probe, peer, other = tasks(text, "unix", [17, 19, 0], [0, 2])
+    probe, peer, other = task_receipts(text, "unix", [17, 19, 0], [0, 2])
     records = [line for line in text.splitlines() if line.startswith("[unix]")]
     if records != [BASIC, "[unix] MSG_NOSIGNAL isolated SIGPIPE=1 PASS",
                    RING, EMFILE,
@@ -49,7 +25,7 @@ def check_probe(text):
 
 
 def check_rights(text):
-    probe, sender = tasks(text, "rights", [23, 0], [0])
+    probe, sender = task_receipts(text, "rights", [23, 0], [0])
     records = [line for line in text.splitlines() if line.startswith("[rights]")]
     if records != [
             f"[rights] sender={sender} exited=23 independent fd numbers shared offset CLOEXEC PASS",

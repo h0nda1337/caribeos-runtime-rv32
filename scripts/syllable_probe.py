@@ -50,6 +50,33 @@ def check_resources(values,pooled=True):
     return {k:values[k] for k in keys}
 
 
+def task_receipts(text, program, codes, exec_indices):
+    forks = [(int(c), int(p)) for c, p in re.findall(
+        r"^\[linux-clone\] real task/thread child pid=(\d+) parent=(\d+) affinity=cpu0\r?$", text, re.M)]
+    execs = [(int(pid), int(generation)) for pid, generation in re.findall(
+        rf"^\[linux-exec\] execve path=/tests/{program} transactional commit pid=(\d+) generation=(\d+) .* PASS\r?$",
+        text, re.M)]
+    exits = [int(v) for v in re.findall(r"^\[linux\] exit status=(\d+)\r?$", text, re.M)]
+    users = [int(pid) for pid in re.findall(
+        r"^\[linux-process\] fork child pid=(\d+) entered U-mode cpu=0\r?$", text, re.M)]
+    closed = [int(pid) for pid in re.findall(
+        r"^\[linux-process\] pid=(\d+) state=ZOMBIE closed-fds=3 ", text, re.M)]
+    if re.search(r"panic\(cpu|fatal user signal|unexpected trap|FAIL", text):
+        raise RuntimeError("local IPC guest fault")
+    pids = [c for c, _ in forks]
+    if len(pids) != len(codes) or len(set(pids)) != len(codes):
+        raise RuntimeError("missing independent child tasks")
+    expected = []
+    for i in exec_indices:
+        generation = 1 + sum(pid == pids[i] for pid, _ in expected)
+        expected.append((pids[i], generation))
+    if (min(pids) <= 2 or [p for _, p in forks] != [2] + [pids[0]] * (len(pids)-1) or
+            users != pids or closed != pids[1:] + pids[:1] or
+            execs != expected or exits != codes):
+        raise RuntimeError("incorrect parent, exec or exit status")
+    return pids
+
+
 def run(profile,boot):
     INITRD=BUILD/f"initrd-{profile}.img"
     parser=argparse.ArgumentParser()

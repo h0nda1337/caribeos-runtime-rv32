@@ -52,6 +52,8 @@ window. `-Mode tools-check` tests the same tools with the serial Bash.
 
 Run `.\testproject.ps1 -Mode local-check` for the [RV32 local IPC gates](docs/SYLLABLE_LOCAL.md).
 They use separate XNU processes under Bash, not host sockets or the display server.
+Use `-Mode shared-check` to compare a separate RV32 client's shared-memory
+frame with the entire QEMU scanout, including the native area regressions.
 
 Run `.\testproject.ps1 -Mode pty-check` for the [XNU pseudoterminal gates](docs/SYLLABLE_PTY.md).
 These launch an independent interactive GNU Bash in a separate controlling
