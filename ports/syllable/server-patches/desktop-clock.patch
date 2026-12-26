@@ -1,0 +1,276 @@
+--- a/dock_plugins/clock/Clock.cpp
++++ b/dock_plugins/clock/Clock.cpp
+@@ -19,4 +19,5 @@
+ */
+                                                                                                                                                        
++#ifndef CARIBE_SYLLABLE_READONLY
+ #include <vector>
+ #include <gui/button.h>
+@@ -47,4 +48,16 @@
+ #include "Settings.h"
+ #include "messages.h"
++#else
++#include <gui/view.h>
++#include <gui/window.h>
++#include <gui/font.h>
++#include <util/looper.h>
++#include <atheos/time.h>
++#include <time.h>
++#include <cstdio>
++#include <string>
++#include "looper_runtime.h"
++namespace os { class DockPlugin; }
++#endif
+                                                                                                                                                                                                         
+ using namespace os;
+@@ -103,9 +116,16 @@
+         virtual void Paint( const Rect &cUpdateRect );
+ 		
++#ifndef CARIBE_SYLLABLE_READONLY
+ 		virtual void MouseMove( const os::Point& cNewPos, int nCode, uint32 nButtons, os::Message* pcData );
+ 		virtual void MouseUp( const os::Point & cPosition, uint32 nButton, os::Message * pcData );
++#else
++		void TimerTick(int id) override;
++#endif
+ 		virtual void MouseDown( const os::Point& cPosition, uint32 nButtons );
++#ifndef CARIBE_SYLLABLE_READONLY
+         void HandleMessage(Message*);
++#endif
+ 	private:
++#ifndef CARIBE_SYLLABLE_READONLY
+ 		void LoadSettings();
+ 		void SaveSettings();
+@@ -113,4 +133,5 @@
+ 		
+ 		os::BitmapImage* m_pcIcon;
++#endif
+ 		os::DockPlugin* m_pcPlugin;
+ 		os::Looper* m_pcDock;
+@@ -118,5 +139,11 @@
+ 		bool m_bDragging;
+ 		
++#ifndef CARIBE_SYLLABLE_READONLY
+ 		DockClockSettings* pcClockSettingsWindow;
++#else
++		unsigned m_nTicks = 0;
++		unsigned m_nChanges = 0;
++		unsigned m_nSwitches = 0;
++#endif
+ 		
+ 		Color32_s m_cTextColor;
+@@ -136,8 +163,11 @@
+ 		int32 m_cDst;
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ 		Menu* pcContextMenu;
++#endif
+ };
+ 
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ class DockClockUpdater : public Thread
+ {
+@@ -160,4 +190,5 @@
+ 	DockClock* m_pcClock;
+ };
++#endif
+ 
+ 
+@@ -176,4 +207,5 @@
+ 	m_nClickTime = 0;
+ 	m_bDisplayTime = true;
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	pcClockSettingsWindow = NULL;
+ 	
+@@ -197,7 +229,14 @@
+ 	pcContextMenu->AddItem("About Clock...",new Message(M_CLOCK_ABOUT));
+ 	pcContextMenu->SetTargetForItems(this);
++#else
++	m_zTimeFormat = "%H:%m:%s UTC";
++	m_zDateFormat = "%a %d %b %Y";
++	m_bFrame = false;
++	m_cTextColor = os::Color32_s(255,255,255);
++#endif
+ 	
+ }
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ void DockClock::HandleMessage(Message* pcMessage)
+ {
+@@ -272,19 +311,28 @@
+ }
+ 
++#endif
+ DockClock::~DockClock( )
+ {
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	SaveSettings();
+ 	delete( pcContextMenu );
+ 	delete( m_pcIcon );
++#endif
+ }
+ 
+ void DockClock::AttachedToWindow()
+ {
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	/* Start updater */
+ 	m_pcThread = new DockClockUpdater( this );
+ 	m_pcThread->Start();
++#else
++	m_pcDock->AddTimer(this, 1, 250000, false);
++#endif
+ 	DisplayTime();
+ 	
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	pcContextMenu->SetTargetForItems(this);
++#endif
+ }
+ 
+@@ -292,8 +340,15 @@
+ void DockClock::DetachedFromWindow()
+ {
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	m_pcThread->Terminate();
+ 	delete( m_pcThread );
++#else
++	m_pcDock->RemoveTimer(this, 1);
++	caribe_syllable_debug("[DockClock] detached ticks=%u changes=%u switches=%u\n",
++	    m_nTicks, m_nChanges, m_nSwitches);
++#endif
+ }
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ void DockClock::LoadSettings()
+ {
+@@ -382,17 +437,30 @@
+ 	font->Release();
+ }
++#else
++void DockClock::TimerTick(int id)
++{
++	if (id == 1) {
++		++m_nTicks;
++		DisplayTime();
++	}
++}
++#endif
+ 	
+ 
+ void DockClock::DisplayTime( void )
+ {
++	// Workers have the native clock operation, not a general Linux syscall surface.
++	const bigtime_t sample = get_real_time();
++	const time_t seconds = sample < 0 ? 0 : sample / 1000000;
++	tm utc;
++	const String previous = m_zString;
++	if (sample < 0 || !gmtime_r(&seconds, &utc))
++		m_zString = "UTC unavailable";
++	else
+ 
+ 	if ( m_bDisplayTime )
+ 	{
+     	std::string zTimeStr = m_zTimeFormat;
+-		// long nCurSysTime = get_real_time( ) / 1000000;
+-		// struct tm *psTime = gmtime( &nCurSysTime );
+-		time_t sTime;
+-		time( &sTime );
+-		tm *psTime = localtime( &sTime );
++		tm *psTime = &utc;
+ 	    const char *azTimeToken[] = { "%d", "%H", "%h", "%M", "%m", "%s", "%y" };
+ 
+@@ -408,6 +476,6 @@
+     	};
+     
+-		uint nLoc;
+-    	char zValue[4];
++		size_t nLoc;
++		char zValue[24];
+     
+     	for( int n = 0; n < 7; n++ )
+@@ -416,11 +484,5 @@
+     		if( nLoc != std::string::npos ) 
+     		{
+-    			if (azTimeToken[n] == "%s" || azTimeToken[n] == "%m")
+-    				sprintf( zValue, "%02ld", anTimes[n] ); 
+-    			else if (anTimes[1] == 0 && azTimeToken[n] == "%h")
+-    				sprintf(zValue,"%ld",12);
+-    			else
+-    				sprintf( zValue, "%ld", anTimes[n] );
+-    				 
++			snprintf(zValue, sizeof(zValue), (n==1 || n==4 || n==5) ? "%02ld" : "%ld", anTimes[n]);
+     			zTimeStr.replace( nLoc, 2, zValue );
+     		}
+@@ -434,13 +496,12 @@
+     	
+ 		
+-		DateTime d = DateTime::Now();
+-		char bfr[256];
+-		struct tm *pstm;
+-		time_t nTime = d.GetEpoch();
+-		pstm = localtime( &nTime );
+-		strftime( bfr, sizeof( bfr ), zDateStr.c_str(), pstm );    	 
+- 		m_zString = String(bfr);
++		char bfr[64];
++		m_zString = strftime(bfr, sizeof(bfr), zDateStr.c_str(), &utc) ? bfr : "UTC unavailable";
+  	}
+  	
++	if (m_zString == previous) return;
++	++m_nChanges;
++	if (m_nChanges == 1)
++		caribe_syllable_debug("[DockClock] attached UTC=%lld\n", (long long)seconds);
+ 	Invalidate( );
+ 	Flush( );
+@@ -501,4 +562,5 @@
+ }
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ void DockClock::MouseMove( const os::Point& cNewPos, int nCode, uint32 nButtons, os::Message* pcData )
+ {
+@@ -534,10 +596,14 @@
+ }
+ 
++#endif
+ void DockClock::MouseDown( const os::Point& cPosition, uint32 nButtons )
+ {
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	MakeFocus( true );
++#endif
+ 	
+ 	if( nButtons == os::MOUSE_BUT_LEFT )
+ 	{
++#ifndef CARIBE_SYLLABLE_READONLY
+ /*		if (m_nClickTime + 500000 >= get_system_time())
+ 		{
+@@ -548,5 +614,7 @@
+ 		{
+ */			m_bCanDrag = true;
++#endif
+ 			m_bDisplayTime = !m_bDisplayTime;
++#ifndef CARIBE_SYLLABLE_READONLY
+ 			Flush();
+ /*		}
+@@ -557,7 +625,13 @@
+ 	}
+ 	os::View::MouseDown( cPosition, nButtons );
++#else
++		++m_nSwitches;
++		DisplayTime();
++	}
++#endif
+ }
+ //*************************************************************************************
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ class DockClockPlugin : public os::DockPlugin
+ {
+@@ -595,2 +669,10 @@
+ }
+ }
++#else
++os::View* caribe_dock_clock(os::Looper *window, float right)
++{
++	auto *clock = new DockClock(nullptr, window);
++	clock->SetFrame(os::Rect(right-149,0,right,29));
++	return clock;
++}
++#endif

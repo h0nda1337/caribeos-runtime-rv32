@@ -15,6 +15,37 @@ virtio-gpu display and receives virtio keyboard and tablet events. No X11
 or Wayland server is involved. The actual guest Bash runs on a PTY in
 Terminal; the serial shell remains independent.
 
+## Clock
+
+The interactive Terminal and Studio profiles enable Syllable's original
+DockClock view. Click its time to show the date without moving keyboard
+focus. In Terminal try `date -u`, `date -u +%F` or `echo "$EPOCHREALTIME"`.
+The read-only date utility does not set the clock or load timezone files.
+The other fixed-scanout profiles keep the status view off.
+
+* `./testproject.ps1 -Mode clock-check` runs nine headless boots. It
+  needs QEMU and `dtc` on PATH. The first uses host UTC; the fixed tests
+  cover the leap days in 2024 and 2040. Six private device trees exercise
+  disabled, absent and unusable RTC descriptors. The guest checks legacy
+  syscalls, time64, the native thread clock, /proc, a real sleep, musl
+  and Bash. Logs and receipts: `build/syllable-clock-gates`.
+* `./testproject.ps1 -Mode panel-check` rebuilds and exercises the
+  integrated desktop across OpenSBI UP/SMP and SecureSBI SMP. Only these
+  graphical tests set a fixed guest RTC. Five full images must match
+  twice; four moving frames must agree with their peers outside the
+  clock. The session checks PTY focus, timer teardown and page accounting.
+  Screenshots and receipts: `build/syllable-panel-gates`.
+
+XNU takes a single read-only sample of the
+[Goldfish RTC](https://github.com/qemu/qemu/blob/v11.0.0/hw/rtc/goldfish_rtc.c)
+on the supported RV32 virt bus, after establishing its supervisor mapping.
+Subsequent readings use the immutable epoch and the monotonic timebase.
+There is no NTP, drift correction, RTC alarm, or writeback. A missing RTC
+leaves the previous uptime-based Linux fallback and reports UTC unavailable
+to DockClock. Legacy signed time32 calls report EOVERFLOW after 2038;
+the 32-bit platform calendar is not seeded in that case. The 64-bit clock
+and native UTC field continue working.
+
 ## Try it
 
 1. Type `echo $BASH_VERSION`, `uname -m` and `tty` in Terminal.

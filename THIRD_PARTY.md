@@ -324,3 +324,14 @@ BSD-2-Clause grant does not relicense those changes. The build records
 source and patch digests locally; no editor binary or extracted art is
 included here. As above, check all notices, source and relinking duties
 and artwork permissions before distributing binaries or disk images.
+
+### DockClock
+
+The same pinned Syllable tree supplies
+`system/apps/desktop/dock_plugins/clock/Clock.cpp` (Andrew Kennan,
+2002; GPL-2.0-or-later). The local `desktop-clock.patch` retains that
+license and its notice. It statically attaches the original DockClock
+view to Dock, uses the native window looper timer, reads UTC via
+`get_real_time()` and omits dynamic plugin loading, fork and writable
+preferences. This does not relicense Dock or the linked executable.
+Neither the upstream binary nor a firmware or QEMU image is shipped here.

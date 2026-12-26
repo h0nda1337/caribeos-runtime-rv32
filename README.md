@@ -29,6 +29,9 @@ development branch. Use the Syllable Dock to open FileBrowser, then
 double-click `lib` and `caribe.note` to open the actual AEdit 2.3 alongside
 Terminal. Edits are in memory only. Use Quit in the Dock to end the session.
 `-Mode studio-check` rebuilds the providers and tests the three boot profiles.
+In live sessions click the Syllable Dock clock to switch between UTC and
+the date. Use `date -u` in Bash, `-Mode clock-check` for the kernel and
+musl clock matrix, and `-Mode panel-check` for the clock and focus tests.
 
 On `develop/syllable-native-v0.2`, the [native Dock session](docs/SYLLABLE_DOCK.md)
 starts Syllable AppServer, Desktop and Dock in separate RV32 processes.

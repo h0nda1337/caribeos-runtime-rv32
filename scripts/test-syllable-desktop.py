@@ -85,8 +85,10 @@ def session(disk,dest,smp,bios,live=False):
 
 
 def build_receipt(record,profile):
-    if profile=="studio" and not {"AEdit-session.elf","Terminal.elf"}<=record["images"].keys():
+    if profile in ("studio","panel") and not {"AEdit-session.elf","Terminal.elf"}<=record["images"].keys():
         raise RuntimeError("unverified Studio applications: run studio-check")
+    if profile=="panel" and "desktop-clock.patch" not in record["patches"]:
+        raise RuntimeError("unverified DockClock: run panel-check")
     if profile=="terminal" and "Terminal.elf" not in record["images"]:
         raise RuntimeError("unverified Terminal: run terminal-check")
     # Separate file names from their digests in the published inventory.
@@ -95,7 +97,8 @@ def build_receipt(record,profile):
 
 
 def profile_name(argv):
-    for option,profile in (("--studio","studio"),("--terminal","terminal"),("--tasks","tasks"),("--stacked","workspace"),("--dock","dock")):
+    for option,profile in (("--panel","panel"),("--studio","studio"),("--terminal","terminal"),
+                           ("--tasks","tasks"),("--stacked","workspace"),("--dock","dock")):
         if option in argv: return profile
     return "desktop"
 
@@ -112,13 +115,19 @@ def main():
     suite.add_argument("--stacked",action="store_true")
     suite.add_argument("--tasks",action="store_true")
     suite.add_argument("--studio",action="store_true")
+    suite.add_argument("--panel",action="store_true")
     suite.add_argument("--terminal",action="store_true")
     args=p.parse_args()
     if (args.stacked or args.tasks) and args.live: p.error("use --dock --live for an interactive session")
+    if args.panel and args.live: p.error("use --studio --live for the host-clock session")
     profile=profile_name(sys.argv[1:])
-    initrd=BUILD/("initrd-"+(profile if profile in ("desktop","terminal","studio") else "dock")+".img")
+    studio=args.studio or args.panel
+    image="studio" if studio else profile if profile in ("desktop","terminal") else "dock"
+    initrd=BUILD/("initrd-"+image+".img")
     run_session=session
-    if args.studio:
+    if args.panel:
+        from syllable_panel import session as run_session
+    elif args.studio:
         from syllable_studio import session as run_session
     elif args.terminal:
         from syllable_terminal import session as run_session
@@ -133,6 +142,7 @@ def main():
     def run(cmd): subprocess.run(cmd,cwd=ROOT,check=True)
     base=args.rebuild or not (BASE/"entry-summary.json").exists()
     if base:
+        run(["make","build/libcaribe-syllable-thread.a","PYTHON="+Path(sys.executable).as_posix()])
         run([sys.executable,"scripts/audit-syllable-server-compile.py","--filebrowser-png"])
     browser=base or not (OUT/"result.json").exists()
     if browser: run([sys.executable,"scripts/syllable_apps.py"])
@@ -141,8 +151,8 @@ def main():
     if not provider["linked"] or provider["missing"]: raise RuntimeError("missing FileBrowser providers")
     check(OUT/"FileBrowser-session.elf",provider["imageSha256"])
     if (browser or not (DESK/"result.json").exists() or
-            ((args.studio or args.terminal) and not (DESK/"Terminal.elf").exists()) or
-            (args.studio and not (DESK/"AEdit-session.elf").exists())):
+            ((studio or args.terminal) and not (DESK/"Terminal.elf").exists()) or
+            (studio and not (DESK/"AEdit-session.elf").exists())):
         run([sys.executable,"scripts/syllable_desktop.py"])
     record=json.loads((DESK/"result.json").read_text())
     if not record.get("linked") or record.get("browserBuild")!=sha(OUT/"result.json"):

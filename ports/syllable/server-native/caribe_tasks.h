@@ -9,7 +9,8 @@ namespace caribe_tasks {
 constexpr uint32 Attach=0x43544154;
 constexpr uint32 WindowEvent=10006; // Checked against DOCK_WINDOW_EV in Dock.cpp.
 
-// All three entry points run on the AppServer controller, never an app worker.
+// These entry points run on the AppServer controller, never an app worker.
+SrvWindow *attached_dock();
 bool dispatch(uint32 code,const void *data,size_t bytes,const CaribePeer &peer);
 void observe(SrvWindow &window,bool closing);
 void drain();

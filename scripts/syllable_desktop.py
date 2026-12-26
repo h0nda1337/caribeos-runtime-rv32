@@ -102,7 +102,8 @@ class SessionBuild(Build):
         if not self.base.get("linked") or self.base.get("revision")!=REV: raise ValueError("need browser build")
         check(OUT/"FileBrowser-session.elf",self.base["imageSha256"])
         check(FB/"libsyllable.a",self.base["librarySha256"])
-        for entry in subprocess.check_output([*GIT,"ls-tree","-rz",REV,SRC+"desktop",SRC+"dock",ATERM,AEDIT,*KEYMAP]).split(b"\0"):
+        for entry in subprocess.check_output([*GIT,"ls-tree","-rz",REV,SRC+"desktop",SRC+"dock",
+                                              SRC+"dock_plugins/clock/Clock.cpp",ATERM,AEDIT,*KEYMAP]).split(b"\0"):
             if entry:
                 fields,path=entry.split(b"\t",1)
                 self.blobs[path.decode()]=fields.split()[2].decode()
@@ -213,6 +214,9 @@ class SessionBuild(Build):
             self.fetch("dock",name)
         self.apply("dock")
         objects=[self.compile(DESK/"dock"/name) for name in ("Dock.cpp","DockMenu.cpp")]
+        clock=self.fetch("dock_plugins/clock","Clock.cpp")
+        self.apply("clock")
+        objects.append(self.compile(clock))
         check(OUT/"menu.o",self.base["units"]["menu.cpp"]["objectSha256"])
         objects.append(OUT/"menu.o")
         check(OUT/"font.o",self.base["units"]["font.cpp"]["objectSha256"])

@@ -1,6 +1,7 @@
 # Copyright (c) 2026 h0nda1337
 # SPDX-License-Identifier: BSD-2-Clause
 """Drive the upstream Syllable aterm view exclusively through virtio input."""
+import hashlib
 import json
 import re
 import time
@@ -105,7 +106,7 @@ def check_scanouts(frames,expected):
 
 class Keyboard:
     """Press real keys using QEMU's US layout; the guest owns all editing."""
-    shifted={"$":"4","(":"9",")":"0","*":"8","_":"minus","|":"backslash","!":"1",":":"semicolon",
+    shifted={"$":"4","%":"5","(":"9",")":"0","*":"8","_":"minus","|":"backslash","!":"1",":":"semicolon",
              ">":"dot","<":"comma","?":"slash",'"':"apostrophe","+":"equal","{":"bracket_left","}":"bracket_right"}
     plain={" ":"spc","/":"slash",".":"dot","-":"minus","'":"apostrophe","[":"bracket_left",
            "]":"bracket_right","\\":"backslash",";":"semicolon","=":"equal",",":"comma"}
@@ -217,22 +218,28 @@ def exercise(display,expect,capture,serial):
     select(150,rb"^\[session\] stop Terminal pid=\d+ via M_QUIT","quit")
 
 
-def drive_session(disk,dest,smp,bios,live,label,oracle,exercise,check_scanouts):
+def drive_session(disk,dest,smp,bios,live,label,oracle,exercise,check_scanouts,*,rtc_base=None):
     """Shared QEMU lifecycle for profiles with a native Terminal on a PTY."""
     display=Display(dest)
     expected={} if live else json.loads(oracle.read_text())["sha256"]
     frames={}
-    def capture(name):
-        _,digest=display.stable(name,expected[name])
+    def capture(name,*,dynamic=False):
+        if dynamic:
+            image=display.capture(name)
+            digest=hashlib.sha256(image.tobytes()).hexdigest()
+        else:
+            image,digest=display.stable(name,expected[name])
         frames[name]={"png":sha(dest/(name+".png")),"rgb":digest}
+        return image
     with guest(disk,smp,bios,dest,display,visible=live,native_pty=True,exec_pool=True,
-               desktop_limits=True) as (uart,wait,serial):
+               desktop_limits=True,rtc_base=rtc_base) as (uart,wait,serial):
         if b"[linux-exec] pooled image slots=12 frames=3968" not in serial:
             raise RuntimeError("wrong exec profile")
         display.qmp=display.open(display.port)
         before=resource_snapshot(uart,wait,serial)
         start=len(serial)
-        uart.sendall(b"/bin/caribe-session; echo SESSION_STATUS=$?\n")
+        clock=b"CARIBE_DOCK_CLOCK=1 " if live or rtc_base is not None else b""
+        uart.sendall(clock+b"/bin/caribe-session; echo SESSION_STATUS=$?\n")
         status=rb"^SESSION_STATUS=(\d+)\r?\n"
         def expect(pattern,mark=start):
             hit=wait(pattern+b"|"+status,mark,18)

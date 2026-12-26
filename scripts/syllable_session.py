@@ -27,7 +27,7 @@ def private_disk(kernel,initrd):
 
 @contextmanager
 def guest(disk,smp,bios,dest,display,visible=False,*,summarize=True,native_heap=True,native_pty=False,
-          exec_pool=False,desktop_limits=False,legacy_areas=False):
+          exec_pool=False,desktop_limits=False,legacy_areas=False,rtc_base=None,dtb=None):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1",0))
         listener.listen()
@@ -45,6 +45,10 @@ def guest(disk,smp,bios,dest,display,visible=False,*,summarize=True,native_heap=
              "-serial",f"tcp:127.0.0.1:{port}","-drive",f"if=none,file={disk},format=raw,id=vd0",
              "-device","virtio-blk-device,drive=vd0","-snapshot","-no-reboot","-append"," ".join(flags)]
         serial=bytearray()
+        if rtc_base is not None:
+            cmd+=["-rtc",f"base={rtc_base},clock=vm"]
+        if dtb is not None:
+            cmd+=["-dtb",dtb]
         if display: cmd+=display.options()
         with (dest/"qemu.log").open("wb") as log, (dest/"serial.txt").open("wb") as trace, \
                 subprocess.Popen(cmd,cwd=ROOT,stdout=log,stderr=log) as proc:

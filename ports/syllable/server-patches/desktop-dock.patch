@@ -72,7 +72,7 @@
  	os::BitmapImage* m_pcLogoutIcon;
 --- a/dock/Dock.cpp
 +++ b/dock/Dock.cpp
-@@ -31,4 +31,40 @@
+@@ -31,4 +31,42 @@
  
  #include <vector>
 +#include "caribe_session.h"
@@ -86,6 +86,8 @@
 +#include <cstdio>
 +#include <memory>
 +#include <cstring>
++#include <cstdlib>
++extern os::View* caribe_dock_clock(os::Looper*, float);
 +// A popup must finish deleting its views and receiving its render
 +// acknowledgements before the supervisor starts another fork/exec.
 +static constexpr uint32 WakeAction=0x43444143;
@@ -113,47 +115,47 @@
 +}
  
  
-@@ -44,4 +80,5 @@
+@@ -44,4 +82,5 @@
  	DOCK_APP_LIST_EV
  };
 +static_assert(DOCK_WINDOW_EV==caribe_tasks::WindowEvent);
  
  
-@@ -88,5 +125,5 @@
+@@ -88,5 +127,5 @@
  	m_pcWin                = pcWin;
  	m_nCurrentIcon         = -1;
 -	m_pcCurrentIcon        = NULL;
 +	m_pcCurrentIcon = new os::BitmapImage(*pcWin->GetIcons().front()->GetBitmap());
  	m_pcCurrentInfo        = NULL;
  	m_pcSyllableMenu       = NULL;
-@@ -99,4 +136,6 @@
+@@ -99,4 +138,6 @@
  DockView::~DockView()
  {
 +	delete m_pcSyllableMenu;
 +	delete m_pcCurrentIcon;
  }
  
-@@ -182,5 +221,5 @@
+@@ -182,5 +223,5 @@
  	/* Draw the icons */
  	SetDrawingMode( os::DM_BLEND );
 -	g_cWindowLock.Lock();
 +	os::AutoLocker guard(&g_cWindowLock);
  	uint nIcon = 0;
  	for( uint i = 0; i < m_pcWin->GetIcons().size(); i++ )
-@@ -213,5 +252,4 @@
+@@ -213,5 +254,4 @@
  		nIcon++;
  	}
 -	g_cWindowLock.Unlock();
  	SetDrawingMode( os::DM_COPY );
  }
-@@ -230,5 +268,5 @@
+@@ -230,5 +270,5 @@
  	if( nCode == os::MOUSE_INSIDE )
  	{
 -		g_cWindowLock.Lock();
 +		os::AutoLocker guard(&g_cWindowLock);
  		/* Check mouse position */
  		uint nIcon = 0;
-@@ -250,19 +288,23 @@
+@@ -250,19 +290,23 @@
  				if( m_nCurrentIcon != (int)nIcon )
  				{
 -					/* Update the previous icon and delete its highlighted icon and info window */
@@ -189,19 +191,19 @@
 +#ifndef CARIBE_SYLLABLE_READONLY
  					/* Create an information window */
  					os::Rect cFrame;
-@@ -296,4 +338,5 @@
+@@ -296,4 +340,5 @@
  					m_pcCurrentInfo->AddChild( pcView );
  					m_pcCurrentInfo->Show();
 +#endif
  				}
  				bIconFound = true;
-@@ -301,5 +344,4 @@
+@@ -301,5 +346,4 @@
  			nIcon++;
  		}
 -		g_cWindowLock.Unlock();
  	} 
  	
-@@ -308,7 +350,4 @@
+@@ -308,7 +352,4 @@
  		if( m_nCurrentIcon > -1 )
  		{
 -			if( m_pcCurrentIcon )
@@ -209,14 +211,14 @@
 -			m_pcCurrentIcon = NULL;
  			if( m_pcCurrentInfo )
  				m_pcCurrentInfo->Close();
-@@ -327,5 +366,5 @@
+@@ -327,5 +368,5 @@
  	bool bHorizontal = m_pcWin->GetPosition() == os::ALIGN_TOP || m_pcWin->GetPosition() == os::ALIGN_BOTTOM;
  	os::Rect cIconFrame;
 -	g_cWindowLock.Lock();
 +	os::AutoLocker guard(&g_cWindowLock);
  	uint nIcon = 0;
  	uint32 nDesktopMask = 1 << m_pcWin->GetDesktop();
-@@ -346,6 +385,12 @@
+@@ -346,6 +387,12 @@
  				/* Activate this window */
  //				printf( "Activate %i\n", m_pcWin->GetIcons()[i]->GetMsgPort() );
 +#ifndef CARIBE_SYLLABLE_READONLY
@@ -229,7 +231,7 @@
 +#endif
  				
  			} else {
-@@ -366,6 +411,6 @@
+@@ -366,6 +413,6 @@
  		nIcon++;
  	}
 -	g_cWindowLock.Unlock();
@@ -237,13 +239,13 @@
 +#ifndef CARIBE_SYLLABLE_READONLY
  	if( pcData != NULL )
  	{
-@@ -376,4 +421,5 @@
+@@ -376,4 +423,5 @@
  		}
  	}
 +#endif
  	os::View::MouseUp( cPosition, nButton, pcData );
  }
-@@ -403,6 +449,6 @@
+@@ -403,6 +451,6 @@
  
  DockWin::DockWin() : 
 -			os::Window( os::Rect(), "dock_win", "Dock", 
@@ -252,25 +254,25 @@
 +				os::WND_NO_BORDER | os::WND_SINGLEBUFFER, os::ALL_DESKTOPS )
  {
  	m_pcGetPluginsEv = NULL;
-@@ -411,4 +457,5 @@
+@@ -411,4 +459,5 @@
  	/* Get the registrar manager */
  	m_pcManager = NULL;
 +#ifndef CARIBE_SYLLABLE_READONLY
  	try
  	{
-@@ -418,4 +465,5 @@
+@@ -418,4 +467,5 @@
  	}
  	
 +#endif
  	/* Position */
  	m_eAlign = os::ALIGN_TOP;
-@@ -433,4 +481,5 @@
+@@ -433,4 +483,5 @@
  	os::ResStream *pcStream = cCol.GetResourceStream( "window.png" );
  	m_pcDefaultWindowIcon = new os::BitmapImage( pcStream );
 +	delete pcStream;
  	if( !( m_pcDefaultWindowIcon->GetSize() == os::Point( 24, 24 ) ) )
  		m_pcDefaultWindowIcon->SetSize( os::Point( 24, 24 ) );
-@@ -451,4 +500,19 @@
+@@ -451,4 +502,19 @@
  		m_pcAboutIcon->SetSize( os::Point( 24, 24 ) );
  	delete( pcStream );
 +	struct stat terminal{};
@@ -290,19 +292,25 @@
 +	}
  	
  	/* Create Syllable icon */
-@@ -457,4 +521,5 @@
+@@ -457,4 +523,5 @@
  	m_pcSyllableIcon->GetBitmap()->SetBitmapData( pcLogo->LockBitmap()->LockRaster(), 
  			os::IPoint( pcLogo->GetSize() ), pcLogo->GetColorSpace() );
 +	pcLogo->UnlockBitmap();
  	delete( pcLogo );
  	
-@@ -467,4 +532,5 @@
+@@ -464,7 +531,11 @@
+ 	/* Create view */
+ 	m_pcView = new DockView( this, GetBounds() );
++	const char *clock=getenv("CARIBE_DOCK_CLOCK");
++	if(clock && !strcmp(clock,"1"))
++		m_pcView->AddChild(caribe_dock_clock(this, GetBounds().right));
+ 	AddChild( m_pcView );
  	
  	
 +#ifndef CARIBE_SYLLABLE_READONLY
  	/* Register calls */
  	m_pcGetPluginsEv = os::Event::Register( "os/Dock/GetPlugins", "Returns a list of enabled plugins",
-@@ -496,8 +562,12 @@
+@@ -496,8 +567,12 @@
  	m_pcAppListEv->SetToRemote( "os/Registrar/AppList", -1 );
  	m_pcAppListEv->SetMonitorEnabled( true, this, DOCK_APP_LIST_EV );
 +#else
@@ -315,7 +323,7 @@
 +#ifndef CARIBE_SYLLABLE_READONLY
  	/* Unregister events */
  	delete( m_pcWindowEv );
-@@ -506,4 +576,12 @@
+@@ -506,4 +581,12 @@
  	delete( m_pcGetPosEv );
  	delete( m_pcSetPosEv );
 +#else
@@ -328,13 +336,13 @@
 +#endif
  	delete( m_pcDesktop );
  }
-@@ -513,4 +591,5 @@
+@@ -513,4 +596,5 @@
  {
  	
 +#ifndef CARIBE_SYLLABLE_READONLY
  	/* Close filetype manager */
  	if( m_pcManager ) {
-@@ -525,6 +604,10 @@
+@@ -525,6 +609,10 @@
  	cMessage.AddInt32( "action", nAction );
  	cMsg.SendMessage( &cMessage );
 +#else
@@ -345,31 +353,31 @@
 +#ifndef CARIBE_SYLLABLE_READONLY
  int dock_logout_entry( void* pData )
  {
-@@ -545,4 +628,5 @@
+@@ -545,4 +633,5 @@
  	return( 0 );
  }
 +#endif
  
  /* Returns the frame of the dock */
-@@ -570,4 +654,5 @@
+@@ -570,4 +659,5 @@
  	switch( pcMessage->GetCode() )
  	{
 +#ifndef CARIBE_SYLLABLE_READONLY
  		case DOCK_APP_LIST_EV:
  		{
-@@ -575,4 +660,5 @@
+@@ -575,4 +665,5 @@
  			break;
  		}
 +#endif
  		case DOCK_WINDOW_EV:
  		{
-@@ -580,4 +666,5 @@
+@@ -580,4 +671,5 @@
  			break;
  		}
 +#ifndef CARIBE_SYLLABLE_READONLY
  		case DOCK_ABOUT_ALERT:
  		{
-@@ -667,4 +754,12 @@
+@@ -667,4 +759,12 @@
  			break;
  		}
 +#else
@@ -382,13 +390,13 @@
 +#endif
  		case DOCK_MENU_CLOSED:
  		{
-@@ -677,4 +772,5 @@
+@@ -677,4 +777,5 @@
  			if( pcMessage->FindString( "file/path", &zPath.str() ) == 0 )
  			{
 +#ifndef CARIBE_SYLLABLE_READONLY
  				if( m_pcManager )
  				{
-@@ -686,7 +782,13 @@
+@@ -686,7 +787,13 @@
  					execlp( zPath.c_str(), zPath.c_str(), NULL );
  				}
 +#else
@@ -402,13 +410,13 @@
 +#ifndef CARIBE_SYLLABLE_READONLY
  		case os::DOCK_ADD_VIEW:
  		{
-@@ -838,4 +940,5 @@
+@@ -838,4 +945,5 @@
  			break;
  		}
 +#endif
  		default:
  		{
-@@ -847,7 +950,8 @@
+@@ -847,7 +955,8 @@
  bool DockWin::OkToQuit()
  {
 -	return( false );
@@ -418,7 +426,7 @@
 +#ifndef CARIBE_SYLLABLE_READONLY
  void DockWin::AddPlugin( os::String zPath )
  {
-@@ -1004,15 +1108,18 @@
+@@ -1004,15 +1113,18 @@
  }
  
 +#endif
@@ -440,7 +448,7 @@
 +	}
  	
  	/* Check message */
-@@ -1024,4 +1131,8 @@
+@@ -1024,4 +1136,8 @@
  			if( m_pcIcons[i]->GetID() == zID )
  			{
 +				/* Wait for pending window draws before releasing app bitmaps. */
@@ -449,7 +457,7 @@
 +				caribe_syllable_debug("[Dock] task removed target=%d\n",int(hMsgPort));
  				delete( m_pcIcons[i] );
  
-@@ -1029,10 +1140,8 @@
+@@ -1029,10 +1145,8 @@
  				m_pcView->Invalidate();
  				Flush();
 -				g_cWindowLock.Unlock();
@@ -460,7 +468,7 @@
 -		g_cWindowLock.Unlock();
  		return;
  	}
-@@ -1051,7 +1160,13 @@
+@@ -1051,7 +1165,13 @@
  		//printf("Add new icon!\n" );
  		
 +		for(auto *entry:m_pcIcons) if(entry->GetID()==zID) {
@@ -477,25 +485,25 @@
 +		pcIcon=icon.release();
  		if( pcMessage->FindInt64( "target", &hMsgPort ) == 0 )
  			pcIcon->SetMsgPort( hMsgPort );
-@@ -1073,5 +1188,4 @@
+@@ -1073,5 +1193,4 @@
  		{
  			dbprintf( "Error: Cannot find entry %s\n", zID.c_str() );
 -			g_cWindowLock.Unlock();
  			return;
  		}
-@@ -1079,4 +1193,5 @@
+@@ -1079,4 +1198,5 @@
  	pcIcon->SetTitle( zTitle );
  
 +#ifndef CARIBE_SYLLABLE_READONLY
  	bool bDefaultIcon = true;
  	if( pcMessage->FindInt64( "icon_handle", &nHandle ) == 0 )
-@@ -1113,4 +1228,5 @@
+@@ -1113,4 +1233,5 @@
  		os::IPoint( m_pcDefaultWindowIcon->GetSize() ), m_pcDefaultWindowIcon->GetColorSpace() );
  	}
 +#endif
  		
  	bool bVisible;
-@@ -1132,5 +1248,6 @@
+@@ -1132,5 +1253,6 @@
  			
  
 -	g_cWindowLock.Unlock();
@@ -503,7 +511,7 @@
 +	       int(pcIcon->GetMsgPort()),int(pcIcon->GetMinimized()),zTitle.c_str());
  	m_pcView->Invalidate();
  	Flush();
-@@ -1159,6 +1276,11 @@
+@@ -1159,6 +1281,11 @@
  				
  	os::Application* pcApp = os::Application::GetInstance();
 -	os::Messenger( pcApp->GetServerPort() ).SendMessage( &cReq, &cReply );
@@ -516,13 +524,13 @@
 +#ifndef CARIBE_SYLLABLE_READONLY
  	/* Tell the desktop */
  	os::Event cEvent;
-@@ -1168,4 +1290,5 @@
+@@ -1168,4 +1295,5 @@
  		cEvent.PostEvent( &cDummy );
  	}
 +#endif
  }
  
-@@ -1176,8 +1299,10 @@
+@@ -1176,8 +1304,10 @@
  	m_pcDesktop = new os::Desktop();
  	
 +#ifndef CARIBE_SYLLABLE_READONLY
@@ -533,7 +541,7 @@
 +#endif
  	
  	/* Resize ourself */
-@@ -1192,5 +1317,7 @@
+@@ -1192,5 +1322,7 @@
  	UpdateWindows( &cWindows, nCount );
  	#endif
 +#ifndef CARIBE_SYLLABLE_READONLY
@@ -541,7 +549,7 @@
 +#endif
  	
  	UpdateWindowArea();
-@@ -1206,8 +1333,10 @@
+@@ -1206,8 +1338,10 @@
  	m_pcDesktop = new os::Desktop();
  	
 +#ifndef CARIBE_SYLLABLE_READONLY
@@ -552,7 +560,7 @@
 +#endif
  	
  	/* Resize ourself */
-@@ -1215,5 +1344,7 @@
+@@ -1215,5 +1349,7 @@
  	
  	
 +#ifndef CARIBE_SYLLABLE_READONLY
@@ -560,13 +568,13 @@
 +#endif
  	
  	UpdateWindowArea();
-@@ -1224,4 +1355,5 @@
+@@ -1224,4 +1360,5 @@
  
  
 +#ifndef CARIBE_SYLLABLE_READONLY
  void DockWin::SetPosition( os::alignment eAlign )
  {
-@@ -1260,14 +1392,15 @@
+@@ -1260,14 +1397,15 @@
  }
  
 +#endif
@@ -585,7 +593,7 @@
 +	caribe_session::ready(GetMsgPort());
  }
  
-@@ -1278,11 +1411,17 @@
+@@ -1278,11 +1416,17 @@
  bool DockApp::OkToQuit()
  {
 -	return( false );
@@ -604,13 +612,13 @@
 +#ifndef CARIBE_SYLLABLE_READONLY
  		case os::DOCK_GET_PLUGINS:
  		case os::DOCK_SET_PLUGINS:
-@@ -1293,4 +1432,5 @@
+@@ -1293,4 +1437,5 @@
  			break;
  		}
 +#endif
  		default:
  		{
-@@ -1305,4 +1445,8 @@
+@@ -1305,4 +1450,8 @@
  	DockApp* pcApp = new DockApp( "application/syllable-Dock" );
  	pcApp->Run();
 +	caribe_menu::reap(nullptr);

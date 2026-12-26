@@ -41,20 +41,22 @@
  						if( nCode == DR_CREATE_APP ) {
 --- a/swindow.cpp
 +++ b/swindow.cpp
-@@ -28,4 +28,5 @@
+@@ -28,4 +28,7 @@
  #include "server.h"
  #include "swindow.h"
 +#include "caribe_session.h"
++#include "caribe_tasks.h"
++#include <cstring>
  #include "layer.h"
  #include "sfont.h"
-@@ -88,5 +89,5 @@
+@@ -88,5 +91,5 @@
  	Rect cBorderFrame = cRect;
  
 -	std::unique_ptr<WndBorder> border(new WndBorder(this, NULL, "wnd_border", false));
 +	std::unique_ptr<WndBorder> border(new WndBorder(this, NULL, "wnd_border", (nFlags & WND_BACKMOST)!=0));
  	m_pcWndBorder = border.get();
  	std::unique_ptr<WindowDecorator> decorator(AppServer::GetInstance()->CreateWindowDecorator(m_pcWndBorder,nFlags));
-@@ -274,5 +275,19 @@
+@@ -274,5 +277,19 @@
  		Layer *pcParent = m_pcWndBorder->GetParent();
  
 -		remove_window_from_desktop( this );
@@ -75,11 +77,12 @@
 +		}
  		if( pcParent != NULL )
  		{
-@@ -1242,8 +1257,19 @@
+@@ -1242,8 +1259,21 @@
  }
  
 +// Single-level system popups own the entire click, including dismissal.
 +static unsigned s_nPopupButtons;
++static port_id s_nPanelCapture[4];
  void SrvWindow::HandleMouseDown( const Point & cMousePos, int nButton, Message * pcEvent )
  {
  	SrvWindow *pcActiveWindow = NULL;
@@ -87,6 +90,7 @@
 +
 +	const unsigned button = nButton >= 1 && nButton <= 3 ? 1U << nButton : 0;
 +	s_nPopupButtons &= ~button;
++	if (button) s_nPanelCapture[nButton]=0;
 +	pcActiveWindow = get_active_window(false);
 +	if (pcActiveWindow && (pcActiveWindow->GetFlags() & WND_SYSTEM)) {
 +		s_nPopupButtons |= button;
@@ -95,10 +99,38 @@
 +	}
  
  
-@@ -1312,4 +1338,11 @@
+@@ -1261,4 +1291,19 @@
+ 			nCurTime = get_system_time();
+ 		}
++		// A passive widget in the registered Dock must not take keyboard
++		// focus or forward either half of the click to the active application.
++		if (button && pcMouseWnd==caribe_tasks::attached_dock()) {
++			Layer *view=pcMouseWnd->GetClientView();
++			Point pos=cMousePos-pcMouseWnd->m_pcWndBorder->GetLeftTop();
++			while (view) {
++				if (!std::strcmp(view->GetName(), "dock_clock")) {
++					s_nPanelCapture[nButton]=pcMouseWnd->GetMsgPort();
++					pcMouseWnd->MouseDown(pcEvent);
++					return;
++				}
++				pos-=view->GetLeftTop();
++				view=view->GetChildAt(pos);
++			}
++		}
+ 		pcMouseWnd->MakeFocus( true );
+ 
+@@ -1312,4 +1357,19 @@
  
  	SrvWindow *pcActiveWindow = get_active_window( false );
 +	const unsigned button = nButton >= 1 && nButton <= 3 ? 1U << nButton : 0;
++	if (button && s_nPanelCapture[nButton]) {
++		const port_id target=s_nPanelCapture[nButton];
++		s_nPanelCapture[nButton]=0;
++		SrvWindow *dock=caribe_tasks::attached_dock();
++		if (dock && dock->GetMsgPort()==target)
++			dock->MouseUp(pcEvent,dock==s_pcLastMouseWindow);
++		return;
++	}
 +	if (s_nPopupButtons & button) {
 +		s_nPopupButtons &= ~button;
 +		if (pcActiveWindow && (pcActiveWindow->GetFlags() & WND_SYSTEM))

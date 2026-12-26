@@ -149,14 +149,17 @@ proc_id get_process_id(const char *name)
     if (name) return unsupported();
     return call(&r)?-1:(proc_id)r.owner;
 }
-bigtime_t get_system_time(void)
+static bigtime_t clock_us(unsigned low)
 {
     struct caribe_thread_request r=request(CARIBE_THREAD_CLOCK);
     uint64_t ns;
     if (call(&r)) return -1;
-    ns=(uint64_t)r.reserved[CARIBE_THREAD_TIME_LOW] | ((uint64_t)r.reserved[CARIBE_THREAD_TIME_HIGH]<<32);
+    ns=(uint64_t)r.reserved[low] | ((uint64_t)r.reserved[low+1]<<32);
+    if (!ns && low==CARIBE_THREAD_UTC_LOW) { errno=ENODATA; return -1; }
     return (bigtime_t)(ns/1000U);
 }
+bigtime_t get_system_time(void) { return clock_us(CARIBE_THREAD_TIME_LOW); }
+bigtime_t get_real_time(void) { return clock_us(CARIBE_THREAD_UTC_LOW); }
 status_t snooze(bigtime_t timeout)
 {
     struct caribe_thread_request self=request(CARIBE_THREAD_SELF);

@@ -61,6 +61,8 @@ bool publish(Task &item) {
 }
 }
 
+SrvWindow *attached_dock() { return dock; }
+
 void observe(SrvWindow &window,bool closing) {
     if(!owner) return;
     if(window.GetApp()->GetOwner()==owner) {

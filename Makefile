@@ -1016,12 +1016,13 @@ build/jobctl_wait.elf: build/jobctl_wait.o $(MUSL_SYSROOT)/usr/lib/libc.a
 	  $< -L$(MUSL_SYSROOT)/usr/lib -lc -lgcc \
 	  $(MUSL_SYSROOT)/usr/lib/crtn.o -o $@
 
-build/cpu1_probe.o build/exec_banks.o build/exec_frame.o build/pty_probe.o build/caribe_tools.o build/desktop_abi_probe.o: build/%.o: userland/%.c $(MUSL_SYSROOT)/usr/lib/libc.a
+build/clock_probe.o: include/uapi/caribe_thread.h
+build/cpu1_probe.o build/exec_banks.o build/exec_frame.o build/pty_probe.o build/caribe_tools.o build/desktop_abi_probe.o build/clock_probe.o build/date.o: build/%.o: userland/%.c $(MUSL_SYSROOT)/usr/lib/libc.a
 	@mkdir -p $(dir $@)
 	$(CC32) $(CFLAGS32) -nostdinc -I$(MUSL_SYSROOT)/usr/include \
 	  -ffunction-sections -fdata-sections -c $< -o $@
 
-build/cpu1_probe.elf build/exec_banks.elf build/exec_frame.elf build/pty_probe.elf build/caribe_tools.elf build/desktop_abi_probe.elf: build/%.elf: build/%.o $(MUSL_SYSROOT)/usr/lib/libc.a
+build/cpu1_probe.elf build/exec_banks.elf build/exec_frame.elf build/pty_probe.elf build/caribe_tools.elf build/desktop_abi_probe.elf build/clock_probe.elf build/date.elf: build/%.elf: build/%.o $(MUSL_SYSROOT)/usr/lib/libc.a
 	$(CC32) -march=$(ARCH32) -mabi=ilp32 -nostdlib -static \
 	  -Wl,--gc-sections -Wl,--no-relax -Wl,-e,_start \
 	  $(MUSL_SYSROOT)/usr/lib/crt1.o $(MUSL_SYSROOT)/usr/lib/crti.o \
@@ -1123,7 +1124,11 @@ CARIBE_TOOLS := ls cat wc head uname clear printenv id sleep tty
 build/caribe-tools.elf: build/caribe_tools.elf
 	$(OBJCOPY32) --strip-all $< $@
 
-build/initrd-tools.img: Makefile build/initrd.img build/caribe-tools.elf build/desktop_abi_probe.elf
+build/date-utc.elf: build/date.elf
+	$(OBJCOPY32) --strip-all $< $@
+
+build/initrd-tools.img build/initrd-terminal.img build/initrd-studio.img: build/date-utc.elf
+build/initrd-tools.img: Makefile build/initrd.img build/caribe-tools.elf build/desktop_abi_probe.elf build/clock_probe.elf
 build/initrd-pty.img: build/initrd.img build/pty_probe.elf
 build/initrd-pool.img: build/initrd.img build/exec_banks.elf build/exec_frame.elf
 build/initrd-studio.img: build/syllable-apps/session/AEdit-session.elf
@@ -1156,7 +1161,8 @@ build/initrd-tools.img build/initrd-limits.img build/initrd-pool.img build/initr
 	  $(if $(filter build/initrd-type.img,$@),system/config/appserver=ports/syllable/server-native/appserver.conf bin/appserver=build/syllable-server-type/appserver.elf bin/syllable-peer-probe=build/syllable-server-type/syllable-peer-probe.elf bin/syllable-app-probe=build/syllable-server-type/syllable-app-probe.elf bin/syllable-type-probe=build/syllable-server-type/syllable-type-probe.elf app-test/Settings/System/Locale=build/syllable-server-type/locale.fixture $(foreach font,Vera.ttf VeraBd.ttf VeraMono.ttf COPYRIGHT.TXT,system/fonts/$(font)=third_party/ttf-bitstream-vera-1.10/$(font))) \
 	  $(if $(filter build/initrd-window.img,$@),system/config/appserver=ports/syllable/server-native/appserver.conf bin/appserver=build/syllable-server-window/appserver.elf bin/syllable-peer-probe=build/syllable-server-window/syllable-peer-probe.elf bin/syllable-app-probe=build/syllable-server-window/syllable-app-probe.elf bin/syllable-type-probe=build/syllable-server-window/syllable-type-probe.elf bin/syllable-window-probe=build/syllable-server-window/syllable-window-probe.elf app-test/Settings/System/Locale=build/syllable-server-window/locale.fixture $(foreach font,Vera.ttf VeraBd.ttf VeraMono.ttf COPYRIGHT.TXT,system/fonts/$(font)=third_party/ttf-bitstream-vera-1.10/$(font))) \
 	  $(if $(filter build/initrd-widget.img,$@),system/config/appserver=ports/syllable/server-native/appserver.conf bin/appserver=build/syllable-server-widget/appserver.elf bin/syllable-peer-probe=build/syllable-server-widget/syllable-peer-probe.elf bin/syllable-app-probe=build/syllable-server-widget/syllable-app-probe.elf bin/syllable-type-probe=build/syllable-server-widget/syllable-type-probe.elf bin/syllable-window-probe=build/syllable-server-widget/syllable-window-probe.elf bin/syllable-widget-probe=build/syllable-server-widget/syllable-widget-probe.elf app-test/Settings/System/Locale=build/syllable-server-widget/locale.fixture $(foreach font,Vera.ttf VeraBd.ttf VeraMono.ttf COPYRIGHT.TXT,system/fonts/$(font)=third_party/ttf-bitstream-vera-1.10/$(font))) \
-	  $(if $(filter build/initrd-tools.img,$@),tests/desktop-abi=build/desktop_abi_probe.elf) \
+	  $(if $(filter build/initrd-tools.img,$@),tests/desktop-abi=build/desktop_abi_probe.elf tests/clock=build/clock_probe.elf) \
+	  $(if $(filter build/initrd-tools.img build/initrd-studio.img build/initrd-terminal.img,$@),bin/date=build/date-utc.elf) \
 	  $(if $(filter build/initrd-tools.img build/initrd-studio.img build/initrd-terminal.img,$@),$(foreach tool,$(CARIBE_TOOLS),bin/$(tool)=build/caribe-tools.elf)) \
 	  $(if $(filter build/initrd-limits.img,$@),tests/limits=build/native-limits-probe.elf bin/native-sync-probe=build/native-sync-probe.elf) \
 	  $(if $(filter build/initrd-pty.img,$@),tests/pty=build/pty_probe.elf) \

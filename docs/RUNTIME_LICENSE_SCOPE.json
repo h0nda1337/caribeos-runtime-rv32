@@ -29,6 +29,11 @@
                               "scripts/syllable_apps.py",
                               "scripts/syllable_session.py",
                               "scripts/test-syllable-heap.py",
+                              "scripts/syllable_panel.py",
+                              "scripts/test-syllable-clock.py",
+                              "tests/test_syllable_clock.py",
+                              "userland/clock_probe.c",
+                              "userland/date.c",
                               "scripts/syllable_editor_edge.py",
                               "scripts/syllable_editor.py",
                               "ports/syllable/server-native/caribe_clipboard.cpp",
@@ -392,6 +397,11 @@
                               }
                           ],
     "reviewedNonCodeBoundaries":  [
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-clock.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Adaptations of Syllable DockClock retain its GPL-2.0-or-later terms, not runtime BSD."
+                                      },
                                       {
                                           "path": "ports/syllable/server-patches/desktop-editor.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",
