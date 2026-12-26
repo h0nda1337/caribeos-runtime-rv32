@@ -13,12 +13,14 @@ BUILD=ROOT/"build"
 
 
 @contextmanager
-def guest(disk,smp,bios,dest,display,visible=False,*,summarize=True):
+def guest(disk,smp,bios,dest,display,visible=False,*,summarize=True,native_heap=True):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1",0))
         listener.listen()
         port=listener.getsockname()[1]
-        flags=(["smp-start","smp-gate-f"] if smp==2 else [])+["native-threads","native-futex","native-heap","process-gate-11"]
+        flags=(["smp-start","smp-gate-f"] if smp==2 else [])+["native-threads","native-futex"]
+        if native_heap: flags.append("native-heap")
+        flags.append("process-gate-11")
         if display: flags.append("native-surfaces")
         if summarize: flags.append("cbx-blk-summary")
         cmd=["qemu-system-riscv32","-M","virt","-cpu","rv32,f=false,d=false,h=false,zfa=false","-m","256",

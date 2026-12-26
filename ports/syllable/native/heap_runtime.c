@@ -10,7 +10,14 @@
 #include "libc.h"
 
 static int ready,previous_locks;
+static uintptr_t controller_tp;
 static unsigned cancelled_results;
+static inline uintptr_t thread_pointer(void)
+{
+    uintptr_t tp;
+    __asm__ volatile("mv %0, tp":"=r"(tp));
+    return tp;
+}
 static int raw(struct caribe_thread_request *r)
 {
     register uintptr_t a0 __asm__("a0")=(uintptr_t)r;
@@ -24,28 +31,47 @@ static struct caribe_thread_request request(unsigned operation)
 }
 static int scope(unsigned operation,unsigned acknowledge)
 {
-    struct caribe_thread_request r=request(CARIBE_THREAD_SELF);
-    int result;
+    struct caribe_thread_request r;
     if (!ready) return 0;
-    result=raw(&r);
-    if (result<0) return result;
-    if (r.id==r.owner) return 0;
+    /* THREAD_CREATE rejects the controller's tp. Worker scope transitions
+       still go through XNU, including cancellation at the outermost leave. */
+    if (controller_tp) {
+        if (thread_pointer()==controller_tp) return 0;
+    } else {
+        int result;
+        r=request(CARIBE_THREAD_SELF);
+        result=raw(&r);
+        if (result<0) return result;
+        if (r.id==r.owner) return 0;
+    }
     r=request(operation); r.status=acknowledge; return raw(&r);
 }
 int caribe_heap_scope_enter(void) { return scope(CARIBE_THREAD_HEAP_ENTER,0); }
 int caribe_heap_scope_leave(void) { return scope(CARIBE_THREAD_HEAP_LEAVE,CARIBE_THREAD_HEAP_CANCEL_ACK); }
 unsigned caribe_heap_cancelled_results(void) { return __atomic_load_n(&cancelled_results,__ATOMIC_SEQ_CST); }
+static int busy(const struct caribe_thread_request *r)
+{
+    /* Older kernels report global totals only. Remain conservative there. */
+    if (!(r->reserved[CARIBE_THREAD_HEAP_FEATURE]&CARIBE_THREAD_HAS_LOCAL_STATS)) return r->live!=0;
+    return r->reserved[CARIBE_THREAD_LOCAL_LIVE] || r->reserved[CARIBE_THREAD_LOCAL_HEAP_ACTIVE];
+}
 int caribe_heap_init(void)
 {
     struct caribe_thread_request r=request(CARIBE_THREAD_SELF);
     int result=raw(&r);
+    uintptr_t tp=r.tp;
     if (result<0) { errno=-result; return -1; }
     if (r.id!=r.owner || r.cpu) { errno=EPERM; return -1; }
     r=request(CARIBE_THREAD_STATS); result=raw(&r);
     if (result<0) { errno=-result; return -1; }
-    if (r.live) { errno=EBUSY; return -1; }
+    if (busy(&r)) { errno=EBUSY; return -1; }
     if (!(r.reserved[CARIBE_THREAD_HEAP_FEATURE]&CARIBE_THREAD_HEAP_ENABLED)) { errno=ENOTSUP; return -1; }
-    if (!ready) { previous_locks=libc.need_locks; __atomic_store_n(&libc.need_locks,1,__ATOMIC_SEQ_CST); ready=1; }
+    if (!ready) {
+        controller_tp=tp==thread_pointer()?tp:0;
+        previous_locks=libc.need_locks;
+        __atomic_store_n(&libc.need_locks,1,__ATOMIC_SEQ_CST);
+        ready=1;
+    }
     return 0;
 }
 int caribe_heap_shutdown(void)
@@ -56,8 +82,8 @@ int caribe_heap_shutdown(void)
     if (r.id!=r.owner || r.cpu) { errno=EPERM; return -1; }
     r=request(CARIBE_THREAD_STATS); result=raw(&r);
     if (result<0) { errno=-result; return -1; }
-    if (r.live) { errno=EBUSY; return -1; }
-    if (ready) { ready=0; __atomic_store_n(&libc.need_locks,previous_locks,__ATOMIC_SEQ_CST); }
+    if (busy(&r)) { errno=EBUSY; return -1; }
+    if (ready) { ready=0; controller_tp=0; __atomic_store_n(&libc.need_locks,previous_locks,__ATOMIC_SEQ_CST); }
     return 0;
 }
 extern void *__real_malloc(size_t);

@@ -63,6 +63,8 @@ def session_receipt(serial,smp,secure,live=False,*,dock=False):
         if not committed or committed.pop(0)!=(pid,1): raise RuntimeError("missing exec: "+app)
         if pid in pids.values(): raise RuntimeError("duplicate client pid")
         pids[app if app not in pids else f"{app}:{pid}"]=pid
+        if trace.count(f"[gui-heap] pid={pid} musl locks enabled before first worker")!=1:
+            raise RuntimeError("missing allocator guard: "+app)
         markers=[f"child pid={pid} parent={owner} affinity=cpu0",f"fork child pid={pid} entered U-mode cpu=0"]
         if app=="AppServer":
             markers.append(f"[session] verified AppServer pid={pid} port={ports[0]}")
@@ -188,11 +190,9 @@ class SessionBuild(Build):
         for name in ("Dock.cpp","DockMenu.cpp","Dock.h","DockMenu.h"):
             self.fetch("dock",name)
         self.apply("dock")
-        for name in ("menu.cpp","pixmaps/submenu.hex"):
-            self.source("system/sys/appserver/libsyllable/gui/"+name,"session/"+name)
-        self.apply("menu")
         objects=[self.compile(DESK/"dock"/name) for name in ("Dock.cpp","DockMenu.cpp")]
-        objects.append(self.compile(DESK/"menu.cpp"))
+        check(OUT/"menu.o",self.base["units"]["menu.cpp"]["objectSha256"])
+        objects.append(OUT/"menu.o")
         check(OUT/"font.o",self.base["units"]["font.cpp"]["objectSha256"])
         self.link("Dock",[*objects,OUT/"font.o"],archive)
         self.link("About",[self.compile(ROOT/"userland/syllable_about.cpp"),OUT/"font.o"])

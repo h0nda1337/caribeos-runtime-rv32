@@ -13,7 +13,7 @@ with patch.object(sys,"path",[str(SCRIPTS),*sys.path]):
     from syllable_dock import session_receipt as dock_receipt
 
 
-def lifecycle(dock=False,apps=("FileBrowser","About")):
+def lifecycle(dock=False,apps=("FileBrowser","About"),stacked=False):
     lines=["OpenSBI v1.9-securesbi", "dual-processor kernel scheduler and RV32A locks PASS",
            "HFS+ native boot via virtio-blk","MMU Sv32","config=read-only-initrd; pid=4",
            "[AppServer] native request port 66 ready","[session] verified AppServer pid=5 port=66",
@@ -36,9 +36,26 @@ def lifecycle(dock=False,apps=("FileBrowser","About")):
         lines.append(f"[linux-exec] execve path=/bin/{image} transactional commit pid={pid} generation={gen} type=EXEC PASS")
         if pid==4: continue
         name="AppServer" if pid==5 else image
+        lines.append(f"[gui-heap] pid={pid} musl locks enabled before first worker")
         lines.extend([f"child pid={pid} parent=4 affinity=cpu0",f"fork child pid={pid} entered U-mode cpu=0",
-                      f"[session] started {name} pid={pid}",f"[session] reaped {name} pid={pid} exit=0"])
+                      f"[session] started {name} pid={pid}"])
+        if stacked and name in apps:
+            lines.append(f"[session] registered {name} pid={pid}")
+            continue
+        lines.append(f"[session] reaped {name} pid={pid} exit=0")
         if pid!=5: lines.append(f"[AppServer] joined app worker owner={pid}")
+    if stacked:
+        lines.extend(["[AppServer] frame acknowledged pid=10 border=273,150,781,560",
+                      "[AppServer] frame acknowledged pid=11 border=60,306,415,493",
+                      "[syllable-label] paint=47 epoch=1",
+                      "[FileBrowser] layout generation=2 path=/usr/lib icons=3 error=0"])
+        for entry in ("caribe.note","process-fd-fixture","bash-smoke.sh"):
+            lines.append("[FileBrowser] entry generation=2 type=f name="+entry)
+        for pid,name in enumerate(apps,10):
+            lines.extend([f"[session] stop {name} pid={pid} via M_QUIT",
+                          f"[AppServer] joined app worker owner={pid}",
+                          f"[session] reaped {name} pid={pid} exit=0"])
+        lines.append("[syllable-label] decoration-close=0 detached=1 joined=1 PASS")
     for entry in ("CaribeOS","Documents"):
         lines.append(f"[Desktop] entry generation=1 type=d name={entry}")
     for entry in (("d name=lib","d name=bin") if dock else ("f name=os-release","f name=caribe-release")):
@@ -79,6 +96,16 @@ class DesktopGuards(unittest.TestCase):
                 live=dock_receipt(lifecycle(True,apps),2,True,True)
                 self.assertEqual(len(live["pids"]),4+len(apps))
 
+    def test_workspace_requires_owned_moves_input_and_managed_exit(self):
+        trace=lifecycle(True,stacked=True)
+        self.assertEqual(dock_receipt(trace,2,True,stacked=True)["pids"]["About"],11)
+        for old,new in ((b"pid=10 border",b"pid=11 border"),(b"60,306",b"60,310"),
+                        (b"paint=47 epoch=1",b"paint=46 epoch=1"),(b"caribe.note",b"other"),
+                        (b"path=/usr/lib",b"path=/usr/bin"),(b"decoration-close=0",b"decoration-close=1"),
+                        (b"via M_QUIT",b"via M_QUIT_NACK"),(b"registered About",b"unregistered About")):
+            with self.subTest(marker=old),self.assertRaises(RuntimeError):
+                dock_receipt(trace.replace(old,new,1),2,True,stacked=True)
+
     def test_untrusted_or_incomplete_dock_receipt(self):
         trace=lifecycle(True)
         for old,new in ((b"registered Dock pid=8",b"registered Dock pid=9"),
@@ -87,6 +114,7 @@ class DesktopGuards(unittest.TestCase):
                         (b"[menu] window worker joined PASS",b"menu left open"),
                         (b"reaped About pid=11",b"reaped About pid=10"),
                         (b"paint=47",b"paint=48"),
+                        (b"[gui-heap] pid=5",b"[gui-heap] pid=17"),
                         (b"[Dock] window worker joined PASS",b"input event loss")):
             with self.subTest(marker=old),self.assertRaises(RuntimeError):
                 dock_receipt(trace.replace(old,new,1),2,True)

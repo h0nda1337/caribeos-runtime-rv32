@@ -152,7 +152,16 @@ static void gate_a()
     r.stack_size=16384; r.tp=(uint32_t)tp;
     require(raw(CARIBE_THREAD_ECALL,(uintptr_t)&r)==-EINVAL,"unaligned stack creation rejected");
     r.stack_base-=16;
+    __asm__ volatile("mv %0, tp":"=r"(r.tp));
+    require(r.tp && raw(CARIBE_THREAD_ECALL,(uintptr_t)&r)==-EBUSY,"worker cannot alias controller TLS");
+    r.tp=(uint32_t)tp;
     require(raw(CARIBE_THREAD_ECALL,(uintptr_t)&r)==0,"page-aligned real native stack create"); uint32_t id=r.id;
+    caribe_thread_request local=stats();
+    require((local.reserved[CARIBE_THREAD_HEAP_FEATURE]&CARIBE_THREAD_HAS_LOCAL_STATS) &&
+            local.reserved[CARIBE_THREAD_LOCAL_LIVE]==1 &&
+            !local.reserved[CARIBE_THREAD_LOCAL_HEAP_ACTIVE] &&
+            caribe_heap_shutdown()==-1 && errno==EBUSY && caribe_heap_init()==-1 && errno==EBUSY,
+            "suspended local worker prevents a heap mode change");
     r={}; r.abi=CARIBE_THREAD_ABI; r.operation=CARIBE_THREAD_START; r.id=id;
     require(raw(CARIBE_THREAD_ECALL,(uintptr_t)&r)==0,"partial-page worker start");
     r={}; r.abi=CARIBE_THREAD_ABI; r.operation=CARIBE_THREAD_JOIN; r.id=id; r.timeout_us=5000000;
@@ -162,13 +171,28 @@ static void gate_a()
 static void gate_b()
 {
     Worker *workers[16];
+    caribe_thread_request before=stats();
     for(unsigned i=0;i<16;i++) workers[i]=new Worker(1,i);
     errno=123;
     for(unsigned i=0;i<16;i++) workers[i]->Start();
-    bigtime_t deadline=get_system_time()+180000000;
-    while(__atomic_load_n(&done,__ATOMIC_SEQ_CST)!=16) { require(!failure && get_system_time()<deadline,"genuine allocator progress"); yield(); }
+    bigtime_t start=get_system_time(), deadline=start+180000000;
+    while(__atomic_load_n(&done,__ATOMIC_SEQ_CST)!=16) {
+        if(failure || get_system_time()>=deadline) {
+            fprintf(stderr,"[native-heap] timeout/fault cycles=%u messages=%u done=%u\n",
+                    __atomic_load_n(&allocation_cycles,__ATOMIC_SEQ_CST),
+                    __atomic_load_n(&message_cycles,__ATOMIC_SEQ_CST),__atomic_load_n(&done,__ATOMIC_SEQ_CST));
+            require(false,"genuine allocator progress");
+        }
+        yield();
+    }
     for(unsigned i=0;i<16;i++) { workers[i]->WaitFor(); delete workers[i]; }
     require(!failure && allocation_cycles==160000 && message_cycles==10000 && errno==123,"exact malloc/Message counters and controller errno");
+    caribe_thread_request after=stats();
+    unsigned scopes=after.reserved[CARIBE_THREAD_HEAP_ENTERS]-before.reserved[CARIBE_THREAD_HEAP_ENTERS];
+    require(scopes>=5*allocation_cycles &&
+            scopes==after.reserved[CARIBE_THREAD_HEAP_LEAVES]-before.reserved[CARIBE_THREAD_HEAP_LEAVES] &&
+            !after.reserved[CARIBE_THREAD_LOCAL_HEAP_ACTIVE],"worker allocations retain balanced XNU scopes");
+    printf("[native-heap] stress elapsed-ms=%u worker-scopes=%u\n",unsigned((get_system_time()-start)/1000),scopes);
     for(unsigned i=0;i<16;i++) for(unsigned j=0;j<i;j++) require(tcbs[i]!=tcbs[j],"independent worker TCBs");
     printf("[native-heap-gate-B] workers=16 calloc/realloc/aligned/free cycles=160000 genuine worker Message decode/Queue cycles=10000 independent TCBs cpu=0 PASS\n");
 }

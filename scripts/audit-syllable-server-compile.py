@@ -20,6 +20,17 @@ PREFIX = "system/sys/appserver/appserver/server/"
 REV = "579e480a005321cc320e7e355e8dff398b689be8"
 
 
+GUI_LINK_GUARDS=("-Wl,--wrap=spawn_thread,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,"
+                 "--wrap=posix_memalign,--wrap=aligned_alloc,--wrap=_Unwind_Find_FDE,"
+                 "--wrap=__cxa_guard_acquire,--wrap=__cxa_guard_release,--wrap=__cxa_guard_abort")
+
+
+def check_gui_heap(symbols):
+    defined={row.split()[-1] for row in symbols.splitlines() if " T " in row}
+    missing={"caribe_heap_init","__wrap_spawn_thread","__wrap_malloc","__wrap_free"}-defined
+    if missing: raise RuntimeError("missing GUI heap guards: "+", ".join(sorted(missing)))
+
+
 def gui_flags(OUT,widget,label,png):
     cxx = ROOT / "build/cxx-rv32-sysroot/usr/include/c++/15.1.0"
     includes = [OUT, OUT / "include", ROOT / "ports/syllable/server-native", cxx, cxx / "riscv32-unknown-linux-musl", ROOT / "build/syllable-variant/include",
@@ -90,7 +101,9 @@ def link_server(out, units, cxx_cmd, env, nm, extra=()):
                 ("variant", "messenger", "looper", "queue", "thread", "string", "locker", "native")]
     archives.append("build/freetype-rv32-sysroot/usr/lib/libfreetype.a")
     target = out / "appserver.candidate.elf"
-    command = [*cxx_cmd, *map(str, inputs), "-Wl,--gc-sections", "-Wl,--start-group", *archives,
+    guarded=out/"caribe_gui_threads.o" in inputs
+    command = [*cxx_cmd, *map(str, inputs), "-Wl,--gc-sections", *([GUI_LINK_GUARDS] if guarded else []),
+               "-Wl,--start-group", *archives,
                "-Lbuild/cxx-rv32-sysroot/usr/lib/rv32imac/ilp32", "-lstdc++", "-Wl,--end-group", "-o", str(target)]
     result = subprocess.run(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     (out / "appserver-link.txt").write_bytes(result.stdout)
@@ -101,6 +114,7 @@ def link_server(out, units, cxx_cmd, env, nm, extra=()):
                        for p in [*inputs, *(ROOT / a for a in archives)]]}
     if not result.returncode:
         syms = subprocess.check_output([nm, "-C", str(target)], text=True)
+        if guarded: check_gui_heap(syms)
         if " T AppServer::Run()" not in syms or " T main" not in syms or subprocess.check_output([nm, "-u", str(target)]).strip():
             raise RuntimeError("not a fully linked original AppServer")
         info["elfSha256"] = hashlib.sha256(target.read_bytes()).hexdigest()
@@ -431,6 +445,11 @@ def main():
                 extra = []
                 if args.native_session:
                     extra.append(OUT / "caribe_input.o")
+                    guard=OUT/"caribe_gui_threads.o"
+                    built=compile_unit([*cxx_cmd, "-c", str(driver_dir/"caribe_gui_threads.cpp"), "-o", str(guard)])
+                    (OUT/"native-heap-compile.txt").write_bytes(built.stdout)
+                    built.check_returncode()
+                    extra.append(guard)
                     result = compile_unit([*cxx_cmd, "-c", str(driver_dir / "caribe_input.cpp"), "-o", str(extra[0])])
                     (OUT / "native-input-compile.txt").write_bytes(result.stdout)
                     result.check_returncode()
@@ -464,7 +483,7 @@ def main():
                     command = record["entryLink"]["command"]
                     linklibs = command[command.index("-Wl,--gc-sections"):-2]
                     query_src = "userland/syllable_peer_query.cpp" if args.peer_session else "userland/syllable_server_query.cpp"
-                    client_libs = [*map(str, peer_objects), str(OUT / "dbprintf.o"),
+                    client_libs = [*map(str, peer_objects), str(OUT / "dbprintf.o"), str(guard),
                            "build/native-cxx-context/eh_globals.o", "build/native-cxx-context/eh_alloc.o",
                            "build/syllable_cxx_context.o", "build/syllable_heap_runtime.o", *linklibs]
                     cmd = [*cxx_cmd, query_src, *client_libs, "-o", str(query)]

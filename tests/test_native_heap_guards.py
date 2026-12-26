@@ -25,6 +25,7 @@ class HeapGuards(unittest.TestCase):
     def setUp(self):
         self.text=("HOST ONLY FIXTURE NOT A BOOT\n"
           "[native-heap-gate-A] genuine musl VM; anonymous RW only; execute/file/PROT_NONE/mremap unsupported; stacks/TCB protected; Linux worker VM/FD denied PASS\n"
+          "[native-heap] stress elapsed-ms=16700 worker-scopes=1220000\n"
           "[native-heap-gate-B] workers=16 calloc/realloc/aligned/free cycles=160000 genuine worker Message decode/Queue cycles=10000 independent TCBs cpu=0 PASS\n"
           "[native-heap-gate-C] genuine worker ReadPort typed messages=10000; actual allocator futex cancellations=64 unreturned results freed=64; critical faults=8 owner exits=8 whole-process cleanup PASS\n"
           "[native-heap] created=reaped=163 cancelled=72 expected-faults=8 aborted-scopes=16 active=0 waiters=0 pool released PASS\n"
@@ -34,6 +35,11 @@ class HeapGuards(unittest.TestCase):
     def test_host_fixture(self): self.assertEqual(len(runner.validate_heap_log(self.text,"C")),3)
     def test_missing_gate(self): self.reject("[native-heap-gate-B]","absent")
     def test_worker_count(self): self.reject("workers=16","workers=15")
+    def test_missing_scope_sample(self): self.reject("stress elapsed-ms","no metric")
+    def test_insufficient_scope_transitions(self): self.reject("worker-scopes=1220000","worker-scopes=799999")
+    def test_duplicate_scope_sample(self):
+        with self.assertRaises(RuntimeError):
+            runner.validate_heap_log(self.text+"[native-heap] stress elapsed-ms=1 worker-scopes=1220000\n","C")
     def test_partial_allocator(self): self.reject("cycles=160000","cycles=159999")
     def test_partial_Message(self): self.reject("cycles=10000","cycles=9999")
     def test_wrong_cpu(self): self.reject("cpu=0","cpu=1")

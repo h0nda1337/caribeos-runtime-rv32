@@ -33,6 +33,10 @@
 #define CARIBE_THREAD_HEAP_WAITERS 7U
 #define CARIBE_THREAD_HEAP_ABORTED 8U
 #define CARIBE_THREAD_HEAP_ACTIVE 9U
+/* STATS output only. CLOCK uses the same words for its 64-bit timestamp. */
+#define CARIBE_THREAD_LOCAL_LIVE 0U
+#define CARIBE_THREAD_LOCAL_HEAP_ACTIVE 1U
+#define CARIBE_THREAD_HAS_LOCAL_STATS 2U
 /* CLOCK output only: reserved[0:1] contain monotonic nanoseconds, low/high.
    All reserved words must still be zero on input for every operation. */
 #define CARIBE_THREAD_TIME_LOW 0U

@@ -23,6 +23,8 @@ int main(int argc, char **argv) {
     if (!stat("/bin/SyllableSession", &st) && S_ISREG(st.st_mode)) {
         sessions[0].program = "/bin/SyllableSession";
         sessions[0].status = "native AppServer + Desktop + FileBrowser";
+        if (!stat("/bin/Dock", &st) && S_ISREG(st.st_mode))
+            sessions[0].status = "native AppServer + Desktop + Dock + FileBrowser";
     }
     if (argc == 2 && !strcmp(argv[1], "--list")) {
         for (i = 0; i < sizeof(sessions) / sizeof(sessions[0]); i++)

@@ -98,12 +98,17 @@ def main():
     p.add_argument("--smp",type=int,choices=(1,2),default=1)
     p.add_argument("--rebuild",action="store_true")
     p.add_argument("--dock",action="store_true")
+    p.add_argument("--stacked",action="store_true")
     args=p.parse_args()
-    profile="dock" if args.dock else "desktop"
-    initrd=BUILD/("initrd-"+profile+".img")
+    if args.stacked and args.live: p.error("use --dock --live for an interactive session")
+    profile="workspace" if args.stacked else "dock" if args.dock else "desktop"
+    initrd=BUILD/("initrd-"+("dock" if args.stacked else profile)+".img")
     run_session=session
-    if args.dock:
+    if args.dock or args.stacked:
         from syllable_dock import session as run_session
+        if args.stacked:
+            from functools import partial
+            run_session=partial(run_session,stacked=True)
     report=BUILD/("syllable-"+profile+("-gates" if args.matrix else "-live" if args.live else "-dev"))
     report.mkdir(exist_ok=True)
     result=report/"verification.json"
@@ -148,7 +153,7 @@ def main():
 if __name__=="__main__":
     try: main()
     except Exception as exc:
-        profile="dock" if "--dock" in sys.argv else "desktop"
+        profile="workspace" if "--stacked" in sys.argv else "dock" if "--dock" in sys.argv else "desktop"
         report=BUILD/("syllable-"+profile+("-gates" if "--matrix" in sys.argv else "-live" if "--live" in sys.argv else "-dev"))
         if report.exists():
             (report/"verification.json").write_text(json.dumps({"result":"FAIL","errorType":type(exc).__name__})+"\n")

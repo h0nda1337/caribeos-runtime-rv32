@@ -50,7 +50,8 @@ def prepare():
         archive=FB/"png-libs"/("lib"+lib+"-rv32.a")
         check(archive,frontier["png"]["dependencies"][lib]["archiveSha256"])
         archives.append(archive)
-    runtime=[BASE/n for n in ("peer-caribe_peer.o","peer-messenger.o","peer-message.o","dbprintf.o")]
+    runtime=[BASE/n for n in ("peer-caribe_peer.o","peer-messenger.o","peer-message.o","dbprintf.o",
+                              "caribe_gui_threads.o")]
     runtime+=[ROOT/"build"/n for n in ("native-cxx-context/eh_globals.o","native-cxx-context/eh_alloc.o",
                                        "syllable_cxx_context.o","syllable_heap_runtime.o")]
     native=[ROOT/"build"/("libcaribe-syllable-"+u+".a") for u in
@@ -59,7 +60,7 @@ def prepare():
     hashes={r["path"]:r["sha256"] for r in audit["link"]["inputs"]}
     for path in [*runtime,*native]:
         check(path,hashes[path.relative_to(ROOT).as_posix()])
-    return [*runtime,"-Wl,--gc-sections","-Wl,--start-group",FB/"libsyllable.a",*native,
+    return [*runtime,"-Wl,--gc-sections",AUDIT["GUI_LINK_GUARDS"],"-Wl,--start-group",FB/"libsyllable.a",*native,
             "-Lbuild/cxx-rv32-sysroot/usr/lib/rv32imac/ilp32","-lstdc++",*archives,"-lm","-Wl,--end-group"]
 
 
@@ -90,14 +91,16 @@ class Build:
         self.record["sources"][name]=sha(path)
         return path
 
-    def patch(self,name):
-        patch=PATCHES/("browser-"+name+".patch")
+    def patch(self,name,prefix="browser"):
+        patch=PATCHES/(prefix+"-"+name+".patch")
         subprocess.run(["git","apply","--directory="+OUT.relative_to(ROOT).as_posix(),patch],cwd=ROOT,check=True)
         self.record["patches"][patch.name]=sha(patch)
 
     def run(self,inputs,output):
         p=subprocess.run([*self.compiler,*inputs,"-o",output],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
         output.with_suffix(".log").write_bytes(p.stdout)
+        if not p.returncode and output.suffix==".elf" and output.stem!="session":
+            AUDIT["check_gui_heap"](subprocess.check_output(["riscv64-unknown-elf-nm",output],text=True))
         return p
 
     def unit(self,src):
@@ -121,6 +124,7 @@ class Build:
             shutil.copyfile(BASE/unit,OUT/unit)
         self.patch("metrics")
         self.patch("font-query")
+        self.patch("display")
 
     def server(self,folder=OUT,overrides=None):
         # Reuse audited objects except the explicitly rebuilt protocol units.
@@ -151,7 +155,7 @@ class Build:
             else: raise ValueError("unexpected input")
         if objects.count(folder/"caribe_window_service.o")!=1: raise ValueError("wrong service inventory")
         server=folder/"appserver.elf"
-        self.run([*objects,"-Wl,--gc-sections","-Wl,--start-group",*archives,
+        self.run([*objects,"-Wl,--gc-sections",AUDIT["GUI_LINK_GUARDS"],"-Wl,--start-group",*archives,
                   "-Lbuild/cxx-rv32-sysroot/usr/lib/rv32imac/ilp32","-lstdc++","-Wl,--end-group"],server).check_returncode()
         self.record["server"]={"elfSha256":sha(server),"adapterSha256":sha(service),
                                "inputsSha256":sha(BASE/"entry-summary.json")}
@@ -167,6 +171,9 @@ class Build:
         (OUT/"result.json").write_text('{"linked":false}\n')
         for name in ("nodemonitor.h","operations.h","registrar.h","volumes.h"):
             self.source("system/sys/include/storage/"+name,"include/storage/"+name)
+        for name in ("menu.cpp","pixmaps/submenu.hex"):
+            self.source(LIB+"gui/"+name,name)
+        self.patch("menu","desktop")
         gui=("button","imagebutton","popupmenu","iconview","icondirview")
         files=[*("gui/"+n+".cpp" for n in gui),"storage/memfile.cpp"]
         for name in files+["gui/pixmaps/"+n for n in ("cd.h","disk.h","file.h","floppy.h","folder.h","arrow.hex")]:
@@ -184,7 +191,7 @@ class Build:
         shutil.copyfile(FB/"resources/FileBrowser.h",OUT/"filebrowser/resources/FileBrowser.h")
         self.patch("application")
         self.metrics()
-        inputs=[OUT/"font.cpp",*(OUT/name for name in files),ROOT/"ports/syllable/server-native/caribe_directory.cpp",
+        inputs=[OUT/"font.cpp",OUT/"menu.cpp",*(OUT/name for name in files),ROOT/"ports/syllable/server-native/caribe_directory.cpp",
                 *(OUT/"filebrowser"/n for n in app)]
         objs=[self.unit(src) for src in inputs]
         target=OUT/"FileBrowser.elf"

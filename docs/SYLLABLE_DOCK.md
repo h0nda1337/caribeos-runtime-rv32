@@ -1,6 +1,6 @@
 # Syllable Dock on XNU RV32
 
-Use the development branch of both repositories, XNU at 2b5114b or
+Use the development branch of both repositories, XNU at f068fed or
 newer, with its self-image kernel built. The [minimal Desktop](SYLLABLE_DESKTOP.md)
 and [FileBrowser](SYLLABLE_BROWSER.md) prerequisites apply. A host C++17
 compiler (g++) is also needed to build Syllable's keymap converter.
@@ -16,6 +16,25 @@ Click the Syllable icon at the top left. Select FileBrowser to open /usr,
 or double-click a desktop directory. Close windows with their top-left
 button. About opens the CaribeOS About client. Quit ends the guest session.
 The test uses a private copy of the boot disk. No guest settings persist.
+
+## Overlapping windows
+
+Run `.\testproject.ps1 -Mode workspace-check` for the two-application
+matrix. FileBrowser and About run as separate processes at the same time.
+Clicking a window raises it. Dragging either title bar goes through the
+Syllable decorator and WR_WND_MOVE_REPLY; AppServer verifies the owner,
+pending state and final frame. The gate clicks the moved About label,
+opens /usr/lib in the moved browser, checks the guest directory listing,
+then selects Quit without closing either window. The supervisor sends
+M_QUIT to registered application ports and waits for each child.
+
+Each [reference image](evidence/syllable-dock-20261226/workspace-scanouts.json)
+is a full 800x600 RGB digest checked twice in succession. The
+[run record](evidence/syllable-dock-20261226/workspace-verification.json)
+also captures process IDs, resource samples and UART hashes. See
+`build/syllable-workspace-gates/` for local logs and PNGs. Resource peaks
+are sampled; final counts must equal the baseline. See the focused
+[allocator check](SYLLABLE_NATIVE_HEAP.md) for worker synchronization.
 
 ## Disk Tracing
 

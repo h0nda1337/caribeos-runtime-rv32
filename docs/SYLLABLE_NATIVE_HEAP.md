@@ -109,7 +109,27 @@ rebuild, unchanged v0.14 userland and snapshot, and fresh process regression
 before retention. Short QMP temporary paths avoid Windows screendump limits
 without dropping full case identities, screenshots or pixel validation.
 
-## Remaining desktop requirements
+## Multiple clients on the self-image kernel
+
+With XNU f068fed or newer, THREAD_STATS reports worker and heap counts for
+the calling process as well as global totals. The controller may only change
+allocator mode with no local workers, even suspended ones. An older kernel
+falls back conservatively to the global count. The first GUI spawn enables
+musl locks before publishing a worker. Heap wrappers cache the controller
+TLS identity after checking it against THREAD_SELF; worker creation with
+that same tp is rejected. A missing or inconsistent tp uses the previous
+identity query. The kernel still processes every worker scope transition.
+
+Run `python scripts/test-syllable-heap.py` after building the CBX ELF and
+self-image kernel. It uses a private HFS+ copy and runs disabled SMP2,
+OpenSBI UP and SMP2, and SecureSBI SMP2. The enabled cases must pass A-C
+including 160,000 allocation cycles, 10,000 Message cycles, balanced worker
+scopes, deferred cancellations and the original 180 s stress deadline.
+Per-boot logs and measured (not portable) timings are in
+`build/syllable-heap-self-image/`. This focused check does not supersede
+the full graphics and process suites.
+
+## Remaining desktop requirements at v0.15
 
 Genuine Handler/Looper, worker-safe stdio and GNU threading/exception/TLS,
 AppServer protocols, window management and Desktop/Dock/FileBrowser remain

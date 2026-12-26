@@ -287,6 +287,12 @@ def validate_heap_log(text, gate, disabled=False):
         raise RuntimeError("missing native heap VM boundary")
     if gate >= "B" and "workers=16 calloc/realloc/aligned/free cycles=160000 genuine worker Message decode/Queue cycles=10000 independent TCBs cpu=0 PASS" not in text:
         raise RuntimeError("missing genuine worker allocator and Message stress")
+    if gate >= "B":
+        stress = re.findall(r"^\[native-heap\] stress elapsed-ms=([0-9]+) worker-scopes=([0-9]+)\r?$", text, re.M)
+        if len(stress) != 1 or int(stress[0][1]) < 5 * 160000:
+            raise RuntimeError("missing or incomplete worker allocator scopes")
+        elapsed, scopes = stress[0]
+        checked["gate-native-heap-B.txt"] += f"elapsed-ms={elapsed} worker-scopes={scopes}\n"
     if gate >= "C" and "genuine worker ReadPort typed messages=10000; actual allocator futex cancellations=64 unreturned results freed=64; critical faults=8 owner exits=8 whole-process cleanup PASS" not in text:
         raise RuntimeError("missing actual ReadPort/deferred cancellation/owner cleanup")
     count = 163 if gate >= "C" else 18 if gate >= "B" else 2

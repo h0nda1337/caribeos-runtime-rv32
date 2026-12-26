@@ -16,6 +16,9 @@
 #include <unistd.h>
 #include "thread_runtime.h"
 #include "looper_runtime.h"
+#ifdef CARIBE_SYLLABLE_DESKTOP
+#include "caribe_session.h"
+#endif
 
 using namespace os;
 namespace {
@@ -92,6 +95,13 @@ int run() {
     add_label(*win,std::move(detail),12,Color32_s(17,81,91),Color32_s(248,250,247));
     win->Show();
     const auto worker=win->GetThread();
+    bool supervised=false;
+#ifdef CARIBE_SYLLABLE_DESKTOP
+    if(caribe_session::listener()>0) {
+        caribe_session::ready(app->GetMsgPort());
+        supervised=true;
+    }
+#endif
     if (trace) {
         printf("[syllable-label] client=%d server=%d worker=%d machine=%s\n",
                int(getpid()),int(server.pi_owner),int(worker),info.machine); fflush(stdout);
@@ -99,10 +109,11 @@ int run() {
     app.release()->Run(); // Run owns the Application.
     caribe_looper_flush_debug();
     port_info gone{};
-    if (Application::GetInstance() || close_requests!=1 || detaches!=1 ||
+    int clicks=close_requests.load();
+    if (Application::GetInstance() || (clicks!=1 && !(supervised && !clicks)) || detaches!=1 ||
         get_port_info(events,&gone)!=-1 || errno!=ENOENT || caribe_syllable_threads_shutdown()) return 3;
     if (verify && receipts!=3) return 4;
-    if (trace) puts("[syllable-label] decoration-close=1 detached=1 joined=1 PASS");
+    if (trace) printf("[syllable-label] decoration-close=%d detached=1 joined=1 PASS\n",clicks);
     return 0;
 }
 }

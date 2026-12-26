@@ -69,6 +69,17 @@ class Display:
             self.qmp.call("input-send-event",events=[{"type":"key","data":{
                 "down":down,"key":{"type":"qcode","data":name}}}])
             time.sleep(.085)
+    def drag(self,x,y,dx,dy,steps=4):
+        self.pointer(x,y)
+        self.qmp.call("input-send-event",events=[{"type":"btn","data":{"down":True,"button":"left"}}])
+        try:
+            time.sleep(.15)
+            for i in range(1,steps+1):
+                self.pointer(x+dx*i//steps,y+dy*i//steps)
+        finally:
+            self.qmp.call("input-send-event",events=[{"type":"btn","data":{"down":False,"button":"left"}}])
+        time.sleep(.15)
+        self.pointer(0,0)
     def capture(self,name):
         time.sleep(.65)
         path=self.path(self.dest.name,name)
@@ -79,6 +90,18 @@ class Display:
         if img.size!=(800,600): raise RuntimeError("incorrect scanout geometry")
         img.save(self.dest/(name+".png"))
         return img
+    def stable(self,name,expected,box=None):
+        # M_PAINT can precede the final virtio-gpu flush. Verify two consecutive
+        # scanouts, retaining the last one for diagnosis on failure.
+        deadline=time.monotonic()+7
+        matches=0
+        while True:
+            image=self.capture(name)
+            region=image if box is None else image.crop(tuple(box))
+            digest=hashlib.sha256(region.tobytes()).hexdigest()
+            matches=matches+1 if digest==expected else 0
+            if matches==2: return image,digest
+            if time.monotonic()>=deadline: raise RuntimeError("unstable "+name+" scanout "+digest)
     def begin(self):
         self.qmp=self.open(self.port)
         self.pointer(0,0)

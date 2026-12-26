@@ -63,6 +63,9 @@ def gallery_receipts(lines):
             pids[m[1]]=int(m[2])
     if len(set(pids.values()))!=2 or lines.count(f"[AppServer] joined app worker owner={pids['syllable-gallery']}")!=1:
         raise RuntimeError("missing independent application or server worker join")
+    for pid in pids.values():
+        if lines.count(f"[gui-heap] pid={pid} musl locks enabled before first worker")!=1:
+            raise RuntimeError("missing allocator initialization")
     return {"markers":got,"pids":pids,"objectCount":8,"sharedPages":10,"views":16}
 
 

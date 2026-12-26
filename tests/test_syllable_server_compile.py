@@ -20,6 +20,17 @@ def auditor():
 
 
 class ServerCompilationGuards(unittest.TestCase):
+    def test_gui_links_cannot_drop_worker_or_heap_guards(self):
+        mod=auditor()
+        guards=("caribe_heap_init","__wrap_spawn_thread","__wrap_free","__wrap_malloc")
+        symbols="\n".join("0001abcd T "+item for item in guards)
+        mod.check_gui_heap(symbols)
+        for name in guards:
+            with self.subTest(symbol=name), self.assertRaises(RuntimeError):
+                mod.check_gui_heap(symbols.replace("T "+name,"U "+name))
+        for name in ("spawn_thread","malloc","free","_Unwind_Find_FDE","__cxa_guard_acquire"):
+            self.assertIn("--wrap="+name,mod.GUI_LINK_GUARDS.split(","))
+
     def test_png_requires_each_complete_pixel_receipt_in_order(self):
         spec = importlib.util.spec_from_file_location("png_gate",ROOT/"scripts/test-syllable-resources.py")
         mod = importlib.util.module_from_spec(spec)
@@ -38,6 +49,8 @@ class ServerCompilationGuards(unittest.TestCase):
         spec.loader.exec_module(mod)
         lines=["execve path=/bin/appserver transactional commit pid=3 ok",
                "execve path=/bin/syllable-gallery transactional commit pid=4 ok",
+               "[gui-heap] pid=3 musl locks enabled before first worker",
+               "[gui-heap] pid=4 musl locks enabled before first worker",
                "[syllable-gallery] per-process views isolated from server lifetime PASS",
                "[syllable-gallery] ownership, size, single clone and release checks PASS",
                "[syllable-gallery] 1x1 shared, two views, last release reclaimed page PASS",
@@ -45,7 +58,7 @@ class ServerCompilationGuards(unittest.TestCase):
                "[syllable-gallery] decoration close, bitmap cleanup and worker join PASS",
                "[AppServer] joined app worker owner=4"]
         self.assertEqual(mod.gallery_receipts(lines)["pids"],{"appserver":3,"syllable-gallery":4})
-        for bad in (lines[1:],lines[:-1],lines[:2]+lines[3:],lines+lines[-1:],lines+["forgot to delete"],
+        for bad in (lines[1:],lines[:-1],lines[:2]+lines[3:],lines[:4]+lines[5:],lines+lines[-1:],lines+["forgot to delete"],
                     [lines[0].replace("pid=3","pid=4"),*lines[1:]]):
             with self.assertRaises(RuntimeError): mod.gallery_receipts(bad)
 

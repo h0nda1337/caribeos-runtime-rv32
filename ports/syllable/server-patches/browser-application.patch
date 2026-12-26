@@ -17,10 +17,12 @@
  };
 --- a/filebrowser/application.cpp
 +++ b/filebrowser/application.cpp
-@@ -20,14 +20,26 @@
+@@ -20,14 +20,30 @@
  #include <iostream>
  #include "application.h"
 +#include "caribe_directory.h"
++#include "caribe_menu.h"
++#include "caribe_session.h"
 +#include <translation/translator.h>
 +#include <stdexcept>
  #include "mainwindow.h"
@@ -36,10 +38,12 @@
 +	m_cDirectory=window->DirectoryTarget();
  	m_pcMainWindow->Show();
  	m_pcMainWindow->MakeFocus();
++	if(caribe_session::listener()>0) caribe_session::ready(GetMsgPort());
  }
  
 +void App::HandleMessage(os::Message *message)
 +{
++	if(caribe_menu::dispatch(this,message)) return;
 +	if(!os_priv::DirKeeper::Dispatch(message,m_cDirectory))
 +		os::Application::HandleMessage(message);
 +}
@@ -159,12 +163,13 @@
  }
 --- a/filebrowser/main.cpp
 +++ b/filebrowser/main.cpp
-@@ -19,13 +19,22 @@
+@@ -19,13 +19,23 @@
   
  #include <sys/stat.h>
 +#include "thread_runtime.h"
 +#include "looper_runtime.h"
 +#include "caribe_surface.h"
++#include "caribe_menu.h"
 +#include <cstdio>
 +#include <exception>
  #include "application.h"
@@ -175,7 +180,7 @@
  	const char *pzHome = getenv( "HOME" );
 +	if(!pzHome || *pzHome!='/') pzHome="/";
 +	caribe_area_request before{},after{};
-+	if(caribe_surface::stats(before)) return 2;
++	if(caribe_surface::local_stats(before)) return 2;
  	App* pcApp = NULL;
  	struct stat sStat;
  	
@@ -184,12 +189,13 @@
 +	if(argc>1)
  	{
  		pcApp = new App( argv[1] );
-@@ -36,5 +45,14 @@
+@@ -36,5 +46,15 @@
  	}
  	pcApp->Run();
++	caribe_menu::reap(nullptr);
 +	caribe_looper_flush_debug();
 +	if(os::Application::GetInstance() || caribe_syllable_threads_shutdown() ||
-+	   caribe_surface::stats(after) || before.objects!=after.objects ||
++	   caribe_surface::local_stats(after) || before.objects!=after.objects ||
 +	   before.views!=after.views || before.pages!=after.pages) return 4;
 +	puts("[FileBrowser] window worker joined and shared areas released PASS");
  	return( 0 );

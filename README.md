@@ -27,7 +27,9 @@ On `develop/syllable-native-v0.2`, the [native Dock session](docs/SYLLABLE_DOCK.
 starts Syllable AppServer, Desktop and Dock in separate RV32 processes.
 Run `.\testproject.ps1 -Mode dock` after building the matching XNU kernel
 and runtime. Open FileBrowser from the Dock or the desktop and select
-Quit in the Dock menu to end the session. The [minimal Desktop profile](docs/SYLLABLE_DESKTOP.md)
+Quit in the Dock menu to end the session. Run `.\testproject.ps1 -Mode workspace-check`
+to check two overlapping clients, dragging, input and teardown on all three
+boot profiles. The [minimal Desktop profile](docs/SYLLABLE_DESKTOP.md)
 remains available. Neither profile depends on X11 or Wayland.
 
 `develop/syllable-native-v0.2` additionally verifies native IPC/shared areas,

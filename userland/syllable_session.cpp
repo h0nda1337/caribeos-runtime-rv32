@@ -56,6 +56,7 @@ struct Child {
     const char *executable;
     pid_t pid=0;
     port_id events=-1;
+    bool pending() const { return pid>0 && events<0; }
     bool start(const char *argument=nullptr) {
         if(pid) return false;
         pid_t child=fork();
@@ -113,8 +114,11 @@ struct Child {
         if(!pid) return true;
         if(events>0) {
             os::Message quit(M_QUIT);
-            if(!os::Messenger(events).SendMessage(&quit,static_cast<os::Handler*>(nullptr),200000))
+            if(!os::Messenger(events).SendMessage(&quit,static_cast<os::Handler*>(nullptr),200000)) {
+                printf("[session] stop %s pid=%d via M_QUIT\n",name,pid);
+                fflush(stdout);
                 return await_exit();
+            }
         }
         fprintf(stderr,"session: could not stop %s cleanly\n",name);
         kill(pid,SIGTERM);
@@ -134,13 +138,14 @@ bool directory(const char *path,size_t length) {
 int main(int argc,char **argv) {
     struct stat st{};
     bool with_dock=!stat("/bin/Dock",&st) && S_ISREG(st.st_mode);
-    bool once=!with_dock;
+    bool once=false;
     for(int i=1;i<argc;i++) {
         if(!strcmp(argv[i],"--once")) once=true;
         else if(!strcmp(argv[i],"--dock")) with_dock=true;
         else return 1;
     }
     if(get_app_server_port()>0) return 2;
+    once=once || !with_dock;
     Resources initial,peak,final;
     if(!initial.sample()) return 2;
     initial.show("baseline");
@@ -155,8 +160,18 @@ int main(int argc,char **argv) {
     Child about{"About","/bin/About"};
     Child server{"AppServer","/bin/appserver"};
     bool ok=server.start() && server.wait_server() && (with_dock ? dock.start() : desktop.start());
-    bool closing=false;
-    while(ok && !closing) {
+    bigtime_t stop_deadline=0;
+    while(ok) {
+        // An exec can still be registering its Application port when Logout
+        // arrives. Accept registrations, but no more launches, during the drain.
+        if(stop_deadline) {
+            if(!desktop.pending() && !dock.pending() && !browser.pending() && !about.pending()) break;
+            if(get_system_time()>=stop_deadline) {
+                fprintf(stderr,"session: application registration timeout\n");
+                ok=false;
+                break;
+            }
+        }
         auto last=peak;
         if(!peak.sample()) { ok=false; break; }
         if(last.ports!=peak.ports || last.semaphores!=peak.semaphores || last.objects!=peak.objects)
@@ -173,12 +188,13 @@ int main(int argc,char **argv) {
                     printf("[session] registered %s pid=%d\n",source->name,source->pid);
                     fflush(stdout);
                     if(source==&dock) ok=desktop.start();
-                } else if(source->events>0 && !peer.events && (source==&desktop || source==&dock)) {
+                } else if(!stop_deadline && source->events>0 && !peer.events && (source==&desktop || source==&dock)) {
                     if(code==caribe_session::Open && !browser.pid && directory(bytes,size))
                         ok=browser.start(bytes);
                     if(source==&dock && code==caribe_session::About && !size && !about.pid)
                         ok=about.start("--session");
-                    if(source==&dock && code==caribe_session::Logout && !size) closing=true;
+                    if(source==&dock && code==caribe_session::Logout && !size)
+                        stop_deadline=get_system_time()+5000000;
                 }
             }
         } else if(errno!=EINTR && errno!=ETIMEDOUT && errno!=EAGAIN) {
@@ -186,7 +202,7 @@ int main(int argc,char **argv) {
         }
         int result=browser.poll();
         if(result<0 || about.poll()<0 || desktop.poll() || dock.poll() || server.poll()) ok=false;
-        if(result==1 && once) closing=true;
+        if(result==1 && once) stop_deadline=get_system_time()+5000000;
     }
     if(!browser.stop()) ok=false;
     if(!about.stop()) ok=false;

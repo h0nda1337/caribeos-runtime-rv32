@@ -18,6 +18,7 @@
 #include <memory>
 #ifdef CARIBE_SYLLABLE_APPS
 #include <cstdio>
+#include "wndborder.h"
 #endif
 
 using namespace os;
@@ -276,7 +277,7 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
                           offsetof(GRndDrawText_s,nLength)==32 && offsetof(GRndDrawText_s,zString)==caribe_label::payload &&
                           sizeof(GRndDrawText_s)==40);
             bool menu=false;
-#ifdef CARIBE_SYLLABLE_DESKTOP
+#ifdef CARIBE_SYLLABLE_APPS
             static_assert(DTF_UNDERLINES==0x200);
             menu=(win.GetFlags() & WND_SYSTEM)!=0;
 #endif
@@ -325,11 +326,15 @@ void SrvApplication::OpenNativeWindow(Message &req, const CaribePeer &peer) {
                 for(auto *win:other->m_cWindows) if(win->GetFlags()==uint32(flags)) return false;
             return true;
         }
+#endif
+#ifdef CARIBE_SYLLABLE_APPS
         if(flags==(WND_NO_BORDER|WND_SYSTEM|WND_SINGLEBUFFER) && desktops==CURRENT_DESKTOP &&
            !strcmp(title,"menu") && bounded(frame,0,0,799,599) && frame.Width()>=16 &&
            frame.Width()<=360 && frame.Height()>=12 && frame.Height()<=480 &&
            (app->GetName()=="application/syllable-Dock" ||
             app->GetName()=="application/x-vnd.syllable-FileBrowser")) return true;
+#endif
+#ifdef CARIBE_SYLLABLE_DESKTOP
         if(flags==(WND_NO_BORDER|WND_BACKMOST|WND_SINGLEBUFFER) && uint32(desktops)==ALL_DESKTOPS &&
            frame==Rect(0,0,799,599) && app->GetName()=="application/syllable-Desktop") {
             for(auto *other=s_pcFirstApp;other;other=other->m_pcNext)
@@ -397,6 +402,16 @@ void SrvApplication::PollNativeWindows(bool shutdown) {
 #ifdef CARIBE_SYLLABLE_APPS
             else if (code==WR_SET_TITLE || code==WR_MAKE_FOCUS) {
                 window_request(*win,code,&packet,len,peer);
+            }
+            else if (code==WR_WND_MOVE_REPLY && !len && !peer.events && !peer.reply &&
+                     win->GetWndBorder() && win->GetWndBorder()->HasPendingSizeEvents()) {
+                win->DispatchMessage(&packet,code);
+                if(!win->GetWndBorder()->HasPendingSizeEvents()) {
+                    const Rect frame=win->GetWndBorder()->GetFrame();
+                    printf("[AppServer] frame acknowledged pid=%d border=%d,%d,%d,%d\n",
+                           peer.pid,int(frame.left),int(frame.top),int(frame.right),int(frame.bottom));
+                    fflush(stdout);
+                }
             }
 #endif
 #endif
