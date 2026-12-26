@@ -3,7 +3,7 @@
   "runs": [
     {
       "case": "opensbi-smp1",
-      "serialSha256": "316c0d08156e69ac95e834cbd0595a93aea64ec8ce3f385056e98d71fbfd0666",
+      "serialSha256": "c0057434ab2cfe3054fba77720150d06231268f544857b3be58b8ae6474e5cc6",
       "frames": {
         "desktop": {
           "png": "79bbf9f11c9726c60ef9f651f71b032e883e7a492ab26f5dce7af300aa53433e",
@@ -81,7 +81,7 @@
       "firmware": "OpenSBI v1.7",
       "smp": 1,
       "taskTargets": {
-        "FileBrowser": 3532,
+        "FileBrowser": 85,
         "About": 90
       },
       "activations": 5,
@@ -89,7 +89,7 @@
       "menus": 3,
       "sampledHigh": {
         "ports": 26,
-        "messages": 12,
+        "messages": 11,
         "sync": 95,
         "objects": 26,
         "views": 52
@@ -97,7 +97,7 @@
     },
     {
       "case": "opensbi-smp2",
-      "serialSha256": "01120200de2c4ef0bbbaa614b6074797feeb91f66e26bffce54c1606f4bd834c",
+      "serialSha256": "00101f59380e30f952aa3469c3c2a01a8b1fbc18a1d30b555fb9a5486cf5eaa0",
       "frames": {
         "desktop": {
           "png": "79bbf9f11c9726c60ef9f651f71b032e883e7a492ab26f5dce7af300aa53433e",
@@ -182,16 +182,16 @@
       "restores": 2,
       "menus": 3,
       "sampledHigh": {
-        "ports": 26,
-        "messages": 11,
-        "sync": 94,
+        "ports": 25,
+        "messages": 12,
+        "sync": 93,
         "objects": 26,
         "views": 51
       }
     },
     {
       "case": "securesbi-smp2",
-      "serialSha256": "f9baf1eb04738f5195c939ef2043cd81019ae73ba2f917a17494da966f7de02b",
+      "serialSha256": "d5a284517bee78df3f16aa0d0a83994dcea0fcc581ac8a4c1c1164acd3d37c0a",
       "frames": {
         "desktop": {
           "png": "79bbf9f11c9726c60ef9f651f71b032e883e7a492ab26f5dce7af300aa53433e",
@@ -269,7 +269,7 @@
       "firmware": "OpenSBI v1.9-securesbi-v0.1.0-dev",
       "smp": 2,
       "taskTargets": {
-        "FileBrowser": 3532,
+        "FileBrowser": 85,
         "About": 90
       },
       "activations": 5,
@@ -280,15 +280,15 @@
         "messages": 11,
         "sync": 95,
         "objects": 26,
-        "views": 52
+        "views": 51
       }
     }
   ],
-  "kernel": "191b76630cd13ee49d1f651199101a57101bdf0a01c3985d92b421bc087befc8",
+  "kernel": "984c8f2f633ef5ef1d3ef95cef0da2e930159b4e827bbf5e5141cbcc02cdcaf4",
   "boot": "59d2024725d7066a22251575fef962fdf4930c52130fffea20e7a625feaa96cc",
   "live": false,
   "secureFirmware": "1dfef056a1771c777c77379b627d2a725e7d5c2d69d386af27c7ae712a61ad33",
-  "initrd": "66a46b7d85528a2c096899d9dc273c3642adf09db9092a5a782b48551e7bfdd0",
+  "initrd": "774a216766f0319aaaaeeeda75c99deebd69bdeadd839f7c52c0f2991f106a89",
   "build": {
     "revision": "579e480a005321cc320e7e355e8dff398b689be8",
     "librarySha256": "25228e610cc77a6af35bd0ead83a28790803cb540c8872e79f86918b75b6d38e",
@@ -477,7 +477,7 @@
       },
       {
         "path": "desktop-dock.patch",
-        "sha256": "1d81986ce4a8cbafebf4cbc2614a5a86843a9930676222362646cf38d69adbc0"
+        "sha256": "6fa294cc779357dcf14f269f0f190d230b032e2892d38aae95909e480108ed11"
       },
       {
         "path": "desktop-keymap.patch",
@@ -536,9 +536,9 @@
         "objectSha256": "e10bec6ce02a00449275f620e327b595adfe3767a992588f249c929751de9b77"
       },
       "session/dock/Dock.cpp": {
-        "sourceSha256": "a1152c322751a28a3152127f88ceb362ba68925b577a4044733a53cf16639a2d",
+        "sourceSha256": "81a0023aa8a8c035d0adbdb1a94b61f65a4f4bf7c8123684d1db5a517f751344",
         "exitCode": 0,
-        "objectSha256": "92d595f2bf6b375ebca6ab96d1961297b1697b2c8bd7a68f5cc45868eb36c3bc"
+        "objectSha256": "06960dc3b3326a0d14b50e681c74af63a3410857c5d9d3f661e11566e4136c78"
       },
       "session/dock/DockMenu.cpp": {
         "sourceSha256": "9254260c9a878cff094455b6890ef0a7d6148333ae60d2ffcabd802a30c013f4",
@@ -566,7 +566,7 @@
       "appserver.elf": "d7a4d6399c055778a4baa30010e12ead3b94397c4064e17412881310a3dcf604",
       "Desktop-session.elf": "4bc8f8b9f7ecba9ff1a6ac4ff6ba61bc1d59e833df8ce89279492b65911dd879",
       "session.elf": "0b74994337e04f3b80837bcb70bdae97dbef31d1b61f9a124a963edc43ec6bc8",
-      "Dock-session.elf": "d2ad71ec46a5f94f543a9d95d5cd277c1300e51325665083ff4dfdcaeec67826",
+      "Dock-session.elf": "4f9b2fde9142f117437727ffbfc856f4f9ecc0e0eaa83943814b6baa8922d14d",
       "About.elf": "014bc80652d2cf74c132326e8e9ea522009e87b8585b0c23c1d52301d8ab472d",
       "American": "a60daeec2082f52bb5cdf16ce0dd3178e0a3e3ce936942fc0131bb5d025ee80a"
     },
