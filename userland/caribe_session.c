@@ -12,7 +12,7 @@ struct session {
 };
 static struct session sessions[] = {
     {"syllable", "/bin/syllable-component", "AppServer decorator component only"},
-    {"wayland", NULL, "blocked: AF_UNIX/SCM_RIGHTS/shared VM/epoll"},
+    {"wayland", NULL, "blocked: compositor/shared buffers/event loop"},
     {"x11", NULL, "blocked: Wayland compositor and Xwayland port"}};
 int main(int argc, char **argv) {
     char selected[48] = "syllable", line[80];

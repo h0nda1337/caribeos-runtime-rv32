@@ -22,6 +22,21 @@ It doesn't replace the installed disk or need a graphical session. Inspect
   The program compares pages while the shell waits, not between interactive
   prompts where Bash can resize its own heap.
 
+## Descriptor transfer
+
+A second ELF tests [sendmsg](https://man7.org/linux/man-pages/man2/sendmsg.2.html)
+and [recvmsg](https://man7.org/linux/man-pages/man2/recvmsg.2.html) with SCM_RIGHTS.
+A child opens a file after fork, sends two references, advances the shared
+offset, closes it and exits before the receiver reads. Check renumbering,
+MSG_CMSG_CLOEXEC, peeking, stream barriers, partial receives, MSG_CTRUNC,
+control copy faults, and EOF on pipes held by discarded or unread messages.
+
+Up to eight rights per record and eight records per receive queue. One or
+more payload bytes are required for delivery. Only ordinary initrd files,
+null, pipes and eventfds are transferable here. No sockets (no descriptor
+cycles), native endpoints, devices or process pseudo-files. This is a
+bounded subset, not general Linux socket compatibility.
+
 This supplies a Linux ABI on XNU. It does not replace the native Syllable
 AppServer ports, install a Linux kernel or run a Wayland or X11 server.
 There are no named listeners, network sockets or datagrams in this gate.

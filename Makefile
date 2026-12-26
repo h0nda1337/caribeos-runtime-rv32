@@ -1017,12 +1017,12 @@ build/jobctl_wait.elf: build/jobctl_wait.o $(MUSL_SYSROOT)/usr/lib/libc.a
 	  $(MUSL_SYSROOT)/usr/lib/crtn.o -o $@
 
 build/clock_probe.o: include/uapi/caribe_thread.h
-build/cpu1_probe.o build/exec_banks.o build/exec_frame.o build/pty_probe.o build/caribe_tools.o build/desktop_abi_probe.o build/clock_probe.o build/local_socket_probe.o build/date.o: build/%.o: userland/%.c $(MUSL_SYSROOT)/usr/lib/libc.a
+build/cpu1_probe.o build/exec_banks.o build/exec_frame.o build/pty_probe.o build/caribe_tools.o build/desktop_abi_probe.o build/clock_probe.o build/local_socket_probe.o build/local_rights_probe.o build/date.o: build/%.o: userland/%.c $(MUSL_SYSROOT)/usr/lib/libc.a
 	@mkdir -p $(dir $@)
 	$(CC32) $(CFLAGS32) -nostdinc -I$(MUSL_SYSROOT)/usr/include \
 	  -ffunction-sections -fdata-sections -c $< -o $@
 
-build/cpu1_probe.elf build/exec_banks.elf build/exec_frame.elf build/pty_probe.elf build/caribe_tools.elf build/desktop_abi_probe.elf build/clock_probe.elf build/local_socket_probe.elf build/date.elf: build/%.elf: build/%.o $(MUSL_SYSROOT)/usr/lib/libc.a
+build/cpu1_probe.elf build/exec_banks.elf build/exec_frame.elf build/pty_probe.elf build/caribe_tools.elf build/desktop_abi_probe.elf build/clock_probe.elf build/local_socket_probe.elf build/local_rights_probe.elf build/date.elf: build/%.elf: build/%.o $(MUSL_SYSROOT)/usr/lib/libc.a
 	$(CC32) -march=$(ARCH32) -mabi=ilp32 -nostdlib -static \
 	  -Wl,--gc-sections -Wl,--no-relax -Wl,-e,_start \
 	  $(MUSL_SYSROOT)/usr/lib/crt1.o $(MUSL_SYSROOT)/usr/lib/crti.o \
@@ -1129,7 +1129,7 @@ build/date-utc.elf: build/date.elf
 
 build/initrd-tools.img build/initrd-terminal.img build/initrd-studio.img: build/date-utc.elf
 build/initrd-tools.img: Makefile build/initrd.img build/caribe-tools.elf build/desktop_abi_probe.elf build/clock_probe.elf
-build/initrd-local.img: Makefile build/initrd.img build/local_socket_probe.elf
+build/initrd-local.img: Makefile build/initrd.img build/local_socket_probe.elf build/local_rights_probe.elf
 build/initrd-pty.img: build/initrd.img build/pty_probe.elf
 build/initrd-pool.img: build/initrd.img build/exec_banks.elf build/exec_frame.elf
 build/initrd-studio.img: build/syllable-apps/session/AEdit-session.elf
@@ -1166,7 +1166,7 @@ build/initrd-local.img build/initrd-tools.img build/initrd-limits.img build/init
 	  $(if $(filter build/initrd-tools.img build/initrd-studio.img build/initrd-terminal.img,$@),bin/date=build/date-utc.elf) \
 	  $(if $(filter build/initrd-tools.img build/initrd-studio.img build/initrd-terminal.img,$@),$(foreach tool,$(CARIBE_TOOLS),bin/$(tool)=build/caribe-tools.elf)) \
 	  $(if $(filter build/initrd-limits.img,$@),tests/limits=build/native-limits-probe.elf bin/native-sync-probe=build/native-sync-probe.elf) \
-	  $(if $(filter build/initrd-local.img,$@),tests/unix=build/local_socket_probe.elf) \
+	  $(if $(filter build/initrd-local.img,$@),tests/rights=build/local_rights_probe.elf tests/unix=build/local_socket_probe.elf) \
 	  $(if $(filter build/initrd-pty.img,$@),tests/pty=build/pty_probe.elf) \
 	  $(if $(filter build/initrd-pool.img,$@),tests/exec-frame=build/exec_frame.elf tests/exec-banks=build/exec_banks.elf) \
 	  $(if $(filter build/initrd-studio.img build/initrd-terminal.img,$@),bin/Terminal=build/syllable-apps/session/Terminal.elf) \

@@ -29,6 +29,7 @@
                               "scripts/syllable_apps.py",
                               "scripts/syllable_session.py",
                               "scripts/test-syllable-heap.py",
+                              "userland/local_rights_probe.c",
                               "scripts/test-syllable-local.py",
                               "tests/test_syllable_local.py",
                               "userland/local_socket_probe.c",

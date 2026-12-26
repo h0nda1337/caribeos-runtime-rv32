@@ -53,11 +53,32 @@ class LocalReceipts(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 verify(invalid)
 
+    def test_ancillary(self):
+        trace = sample().splitlines()
+        lines = [line.replace("/tests/unix", "/tests/rights").replace("status=17", "status=23")
+                 for line in trace if not line.startswith("[unix]") and "pid=5" not in line
+                 and "status=19" not in line]
+        lines[7:7] = [
+            "[rights] sender=4 exited=23 independent fd numbers shared offset CLOEXEC PASS",
+            "[rights] barrier peek duplicate partial receive control once PASS",
+            "[rights] control short absent full-table one-slot pipe EOF PASS",
+            "[rights] malformed rollback EFAULT retry cycle refusal PASS",
+            "[rights] queue=8 x 8 drop read shutdown last-close PASS",
+            "[rights] SCM_RIGHTS PASS",
+        ]
+        check = gate["check_rights"]
+        receipt = "\n".join(lines)
+        self.assertEqual(check(receipt), [3, 4])
+        for before, after in (("sender=4", "sender=3"), ("status=23", "status=0"),
+                              ("queue=8", "queue=0"), ("EOF", "FAIL"), ("pid=4", "pid=5")):
+            with self.subTest(before=before), self.assertRaises(RuntimeError):
+                check(receipt.replace(before, after))
+
     def test_release(self):
         check = gate["check_accounting"]
         totals = dict(ofd_alloc=102, ofd_free=102, ofd_retain=30, ofd_release=132,
                       pipe_alloc=1, pipe_release=1, pmap_created=5, pmap_destroyed=5,
-                      process_created=3, process_removed=3, process_exited=3, process_reaped=3)
+                      process_created=5, process_removed=5, process_exited=5, process_reaped=5)
         baseline = dict.fromkeys(totals, 0)
         self.assertEqual(check(baseline, totals)["ofd_release"], 132)
         for key in (*totals, "fd_refs", "ofds", "pipes", "zombies", "image_loans"):
