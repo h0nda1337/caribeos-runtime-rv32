@@ -12,7 +12,35 @@ from syllable_session import guest
 ORACLE=ROOT/"docs/evidence/syllable-dock-20261226/scanouts.json"
 
 
-def session_receipt(serial,smp,secure,live=False,stacked=False):
+def verify_tasks(trace,pids,live):
+    registered=f"[tasks] registered Dock pid={pids['Dock']} supervisor={pids['SyllableSession']}"
+    server=[line for line in trace.splitlines() if line.startswith("[tasks] ")]
+    if not server or server[0]!=registered or server.count(registered)!=1:
+        raise RuntimeError("missing authenticated task sink")
+    if live: return {}
+    ids=re.findall(r"^\[tasks\] add target=([1-9]\d*) visible=1 minimized=0\r?$",trace,re.M)
+    if len(ids)!=2 or len(set(ids))!=2: raise RuntimeError("wrong task targets")
+    browser,about=ids
+    def change(target,op="update",visible=1,mini=0):
+        return f"[tasks] {op} target={target} visible={visible} minimized={mini}"
+    def activate(target,restore=0):
+        pid=pids["FileBrowser" if target==browser else "About"]
+        return f"[tasks] activate target={target} owner={pid} restore={restore} visible=1"
+    expected=[registered,change(browser,"add"),change(browser,"update",0,1),activate(browser,1),
+              change(browser),change(about,"add"),activate(browser),activate(about),
+              change(about,"update",0,1),activate(about,1),change(about),activate(browser),
+              change(browser,"remove",0),change(about,"remove",0)]
+    if server!=expected: raise RuntimeError("unexpected task ownership, activation or removal")
+    # The Window worker buffers diagnostics because only the controller has FD access.
+    updates=[line for line in trace.splitlines() if line.startswith("[Dock] task ")]
+    client=[f"[Dock] task target={target} minimized={state} title={title}"
+            for target,title in ((browser,"/usr"),(about,"Acerca de CaribeOS")) for state in (0,1,0)]
+    client.extend(f"[Dock] task removed target={target}" for target in ids)
+    if updates!=client: raise RuntimeError("Dock lost a window event")
+    return dict(taskTargets={"FileBrowser":int(browser),"About":int(about)},activations=5,restores=2)
+
+
+def session_receipt(serial,smp,secure,live=False,stacked=False,tasks=False):
     result=desktop_receipt(serial,smp,secure,live,dock=True)
     trace=serial.decode(errors="replace")
     for marker in ("[Dock] window worker joined PASS","[menu] opened by application controller"):
@@ -61,12 +89,14 @@ def session_receipt(serial,smp,secure,live=False,stacked=False):
           zip(("ports","messages","sync","objects","views"),list(zip(*samples))[1:])}
     if any(a>b for a,b in zip(peak.values(),(32,64,112,32,64))):
         raise RuntimeError("invalid resource counts")
+    if tasks: result.update(verify_tasks(trace,result["pids"],live))
     return dict(result,menus=menus,sampledHigh=peak)
 
 
-def session(disk,dest,smp,bios,live=False,stacked=False):
+def session(disk,dest,smp,bios,live=False,stacked=False,tasks=False):
     display=Display(dest)
     reference=ORACLE.with_name("workspace-scanouts.json") if stacked else ORACLE
+    if tasks: reference=ORACLE.with_name("tasks-scanouts.json")
     oracle=json.loads(reference.read_text())["sha256"]
     frames={}
     def capture(name):
@@ -76,7 +106,8 @@ def session(disk,dest,smp,bios,live=False,stacked=False):
     with guest(disk,smp,bios,dest,display,visible=live) as (uart,wait,serial):
         start=len(serial)
         display.qmp=display.open(display.port)
-        uart.sendall(b"/bin/caribe-session; echo SESSION_STATUS=$?; exit 0\n")
+        prefix=b"" if tasks else b"CARIBE_DOCK_TASKS=0 "
+        uart.sendall(prefix+b"/bin/caribe-session; echo SESSION_STATUS=$?; exit 0\n")
         def expect(pattern,mark=start,seconds=20):
             hit=wait(pattern+rb"|^SESSION_STATUS=(\d+)\r?\n",mark,seconds)
             if hit[0].startswith(b"SESSION_STATUS"): raise RuntimeError("early session termination")
@@ -105,14 +136,45 @@ def session(disk,dest,smp,bios,live=False,stacked=False):
                 expect(rb"\[FileBrowser\] layout generation=1 path=/usr icons=2 error=0",mark)
                 time.sleep(.75)
                 capture("browser")
-                if not stacked:
+                if tasks:
+                    expect(rb"\[tasks\] add target=\d+ visible=1 minimized=0",mark,6)
+                    mark=len(serial)
+                    display.click(568,96)
+                    expect(rb"\[tasks\] update target=\d+ visible=0 minimized=1",mark,6)
+                    capture("minimized")
+                    mark=len(serial)
+                    display.click(45,15)
+                    expect(rb"\[tasks\] activate target=\d+ owner=\d+ restore=1 visible=1",mark,6)
+                    capture("restored")
+                elif not stacked:
                     display.click(155,96)
                     expect(rb"\[session\] reaped FileBrowser pid=\d+ exit=0",mark)
                 mark=select("menu-about",None)
                 expect(rb"\[session\] started About pid=\d+",mark)
                 expect(rb"\[syllable-label\] paint=\d+ epoch=0\r?\n",mark)
                 capture("about")
-                if stacked:
+                if tasks:
+                    expect(rb"\[tasks\] add target=\d+ visible=1 minimized=0",mark,6)
+                    def activate(name,x,restore=0):
+                        cursor=len(serial)
+                        display.click(x,15)
+                        expect(rb"\[tasks\] activate target=\d+ owner=\d+ restore="+str(restore).encode()+rb" visible=1",cursor,6)
+                        capture(name)
+                    activate("browser-front",45)
+                    activate("about-front",75)
+                    mark=len(serial)
+                    display.click(409,116)
+                    expect(rb"\[tasks\] update target=\d+ visible=0 minimized=1",mark,6)
+                    capture("about-minimized")
+                    activate("about-restored",75,1)
+                    activate("browser-again",45)
+                    for name,x,y in (("FileBrowser",155,96),("About",150,116)):
+                        mark=len(serial)
+                        display.click(x,y)
+                        expect(rb"\[tasks\] remove target=\d+",mark,8)
+                        expect(rb"\[session\] reaped "+name.encode()+rb" pid=\d+ exit=0",mark)
+                        capture("closed-"+name)
+                elif stacked:
                     display.click(553,329)
                     capture("focus")
                     display.drag(330,96,128,64)
@@ -145,5 +207,10 @@ def session(disk,dest,smp,bios,live=False,stacked=False):
             print(serial[start:].decode(errors="replace")[-1100:],flush=True)
             raise
     if not live and frames.keys()!=oracle.keys(): raise RuntimeError("incomplete Dock scanouts")
+    if not live and tasks:
+        for original,restored in (("desktop","closed-About"),("browser","restored"),
+                                  ("about-front","about-restored"),("browser-front","browser-again")):
+            if frames[original]["rgb"]!=frames[restored]["rgb"]:
+                raise RuntimeError("did not restore "+original+" pixels")
     return {"serialSha256":sha(dest/"serial.txt"),"frames":frames,
-            **session_receipt(serial,smp,bios!="default",live,stacked)}
+            **session_receipt(serial,smp,bios!="default",live,stacked,tasks)}

@@ -179,7 +179,11 @@ class SessionBuild(Build):
         check(OUT/"sapplication.cpp",self.base["units"]["sapplication.cpp"]["sourceSha256"])
         shutil.copyfile(OUT/"sapplication.cpp",DESK/"sapplication.cpp")
         self.apply("protocol")
-        self.server(DESK,{name+".o":DESK/(name+".cpp") for name in ("sapplication","server","swindow")})
+        tasks=ROOT/"ports/syllable/server-native/caribe_tasks.cpp"
+        shutil.copyfile(tasks,DESK/tasks.name)
+        self.server(DESK,{name+".o":DESK/(name+".cpp") for name in ("sapplication","server","swindow")},
+                    [self.compile(DESK/tasks.name)])
+        self.record["taskAdapter"]={p.name:sha(p) for p in (tasks,tasks.with_suffix(".h"))}
         self.record.setdefault("images",{})["appserver.elf"]=sha(DESK/"appserver.elf")
 
     def supervisor(self):

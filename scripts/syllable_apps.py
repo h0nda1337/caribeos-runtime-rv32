@@ -126,7 +126,7 @@ class Build:
         self.patch("font-query")
         self.patch("display")
 
-    def server(self,folder=OUT,overrides=None):
+    def server(self,folder=OUT,overrides=None,extra=()):
         # Reuse audited objects except the explicitly rebuilt protocol units.
         overrides=overrides or {"sapplication.o":OUT/"sapplication.cpp"}
         shutil.copyfile(BASE/"layer.cpp",OUT/"layer.cpp")
@@ -155,7 +155,7 @@ class Build:
             else: raise ValueError("unexpected input")
         if objects.count(folder/"caribe_window_service.o")!=1: raise ValueError("wrong service inventory")
         server=folder/"appserver.elf"
-        self.run([*objects,"-Wl,--gc-sections",AUDIT["GUI_LINK_GUARDS"],"-Wl,--start-group",*archives,
+        self.run([*objects,*extra,"-Wl,--gc-sections",AUDIT["GUI_LINK_GUARDS"],"-Wl,--start-group",*archives,
                   "-Lbuild/cxx-rv32-sysroot/usr/lib/rv32imac/ilp32","-lstdc++","-Wl,--end-group"],server).check_returncode()
         self.record["server"]={"elfSha256":sha(server),"adapterSha256":sha(service),
                                "inputsSha256":sha(BASE/"entry-summary.json")}

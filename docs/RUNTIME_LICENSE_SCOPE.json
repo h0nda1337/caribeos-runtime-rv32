@@ -40,6 +40,8 @@
                               "ports/syllable/server-native/caribe_menu.h",
                               "ports/syllable/server-native/caribe_gui_threads.cpp",
                               "ports/syllable/server-native/caribe_session.h",
+                              "ports/syllable/server-native/caribe_tasks.cpp",
+                              "ports/syllable/server-native/caribe_tasks.h",
                               "ports/syllable/server-native/caribe_directory.h",
                               "ports/syllable/server-native/caribe_directory.cpp",
                               "ports/syllable/server-native/caribe_icons.h",

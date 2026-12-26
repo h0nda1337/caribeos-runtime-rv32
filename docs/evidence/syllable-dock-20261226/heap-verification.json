@@ -1,0 +1,50 @@
+{
+  "result": "PASS",
+  "runs": [
+    {
+      "case": "opensbi-smp2-off",
+      "serialSha256": "178e92442237952d7b3a6a1283258fa4d6e915a3872411c5dfa3e76c64dc9e89",
+      "gates": [
+        "gate-native-heap-off.txt"
+      ]
+    },
+    {
+      "case": "opensbi-smp1",
+      "serialSha256": "88c78599cbfbd2dea1b1ce0b548dffdc4400ad5bac3738219847e40fa1f0d206",
+      "gates": [
+        "gate-native-heap-A.txt",
+        "gate-native-heap-B.txt",
+        "gate-native-heap-C.txt"
+      ],
+      "elapsedMs": 19365,
+      "workerScopes": 1220000
+    },
+    {
+      "case": "opensbi-smp2",
+      "serialSha256": "7d793aa1a2742ca822969fedb927e2fc0d1ea8d74c50178eb85aef125e438fc8",
+      "gates": [
+        "gate-native-heap-A.txt",
+        "gate-native-heap-B.txt",
+        "gate-native-heap-C.txt"
+      ],
+      "elapsedMs": 14791,
+      "workerScopes": 1220000
+    },
+    {
+      "case": "securesbi-smp2",
+      "serialSha256": "3fc0202823d776ca5e359befbf8a139ef05caff3226c894bc135c1bbcd77658b",
+      "gates": [
+        "gate-native-heap-A.txt",
+        "gate-native-heap-B.txt",
+        "gate-native-heap-C.txt"
+      ],
+      "elapsedMs": 15984,
+      "workerScopes": 1220000
+    }
+  ],
+  "kernel": "191b76630cd13ee49d1f651199101a57101bdf0a01c3985d92b421bc087befc8",
+  "boot": "59d2024725d7066a22251575fef962fdf4930c52130fffea20e7a625feaa96cc",
+  "secureFirmware": "1dfef056a1771c777c77379b627d2a725e7d5c2d69d386af27c7ae712a61ad33",
+  "initrd": "e92b837955ff4a2e5cf3859574022f9eba7a7be282541916aeb82b3a653ef023",
+  "disk": "2c5d59dd70775c37b145a37dfbaf5523a012fb30fb4df0c479fafe44955caa9d"
+}

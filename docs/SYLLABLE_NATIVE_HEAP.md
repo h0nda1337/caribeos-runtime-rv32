@@ -125,7 +125,8 @@ self-image kernel. It uses a private HFS+ copy and runs disabled SMP2,
 OpenSBI UP and SMP2, and SecureSBI SMP2. The enabled cases must pass A-C
 including 160,000 allocation cycles, 10,000 Message cycles, balanced worker
 scopes, deferred cancellations and the original 180 s stress deadline.
-Per-boot logs and measured (not portable) timings are in
+The [four-boot results](evidence/syllable-dock-20261226/heap-verification.json)
+record the measured (not portable) timings. Per-boot logs are in
 `build/syllable-heap-self-image/`. This focused check does not supersede
 the full graphics and process suites.
 

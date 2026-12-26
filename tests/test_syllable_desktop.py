@@ -106,6 +106,44 @@ class DesktopGuards(unittest.TestCase):
             with self.subTest(marker=old),self.assertRaises(RuntimeError):
                 dock_receipt(trace.replace(old,new,1),2,True,stacked=True)
 
+    def test_task_events_require_the_registered_dock_and_real_window_owners(self):
+        events=b"""[tasks] registered Dock pid=8 supervisor=4
+[tasks] add target=201 visible=1 minimized=0
+[tasks] update target=201 visible=0 minimized=1
+[tasks] activate target=201 owner=10 restore=1 visible=1
+[tasks] update target=201 visible=1 minimized=0
+[tasks] add target=220 visible=1 minimized=0
+[tasks] activate target=201 owner=10 restore=0 visible=1
+[tasks] activate target=220 owner=11 restore=0 visible=1
+[tasks] update target=220 visible=0 minimized=1
+[tasks] activate target=220 owner=11 restore=1 visible=1
+[tasks] update target=220 visible=1 minimized=0
+[tasks] activate target=201 owner=10 restore=0 visible=1
+[tasks] remove target=201 visible=0 minimized=0
+[tasks] remove target=220 visible=0 minimized=0
+[Dock] task target=201 minimized=0 title=/usr
+[Dock] task target=201 minimized=1 title=/usr
+[Dock] task target=201 minimized=0 title=/usr
+[Dock] task target=220 minimized=0 title=Acerca de CaribeOS
+[Dock] task target=220 minimized=1 title=Acerca de CaribeOS
+[Dock] task target=220 minimized=0 title=Acerca de CaribeOS
+[Dock] task removed target=201
+[Dock] task removed target=220
+"""
+        trace=lifecycle(True)+b"\n"+events
+        proof=dock_receipt(trace,2,True,tasks=True)
+        self.assertEqual(proof["taskTargets"],{"FileBrowser":201,"About":220})
+        self.assertEqual((proof["activations"],proof["restores"]),(5,2))
+        for old,new in ((b"supervisor=4",b"supervisor=6"),(b"add target=220",b"add target=201"),
+                        (b"owner=11 restore=1",b"owner=10 restore=1"),(b"restore=1",b"restore=0"),
+                        (b"minimized=1 title=/usr",b"minimized=0 title=/usr"),
+                        (b"task removed target=201",b"missing"),(b"remove target=220",b"remove target=201")):
+            with self.subTest(marker=old),self.assertRaises(RuntimeError):
+                dock_receipt(trace.replace(old,new,1),2,True,tasks=True)
+        with self.assertRaises(RuntimeError):
+            dock_receipt(trace+b"[tasks] activate target=201 owner=10 restore=1 visible=1\n",2,True,tasks=True)
+
+
     def test_untrusted_or_incomplete_dock_receipt(self):
         trace=lifecycle(True)
         for old,new in ((b"registered Dock pid=8",b"registered Dock pid=9"),

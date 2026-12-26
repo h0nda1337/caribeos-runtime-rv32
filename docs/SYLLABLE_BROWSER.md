@@ -36,7 +36,8 @@ Directory snapshots are limited to 128 entries. The View popup now uses
 the original Menu worker to switch between List, Details and Icons.
 The extended gate navigates into lib in Details and back, then restores
 Icons. Use `python scripts/test-syllable-browser.py --matrix --repeat-views 4`
-for repeated pointer and keyboard selections. The initial six captures
+for repeated pointer and keyboard selections. The [extended run](evidence/syllable-browser-20261226/view-menu-verification.json)
+checks 20 views and 12 menus per boot. The initial six captures
 remain controls. Writing settings, launching files, symlinks, monitoring
 and clipboard operations are outside this profile. The unadapted FileBrowser dependency report
 printed during the PNG build is distinct from the subsequent read-only

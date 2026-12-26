@@ -1,6 +1,7 @@
 // Copyright (c) 2026 h0nda1337
 // SPDX-License-Identifier: BSD-2-Clause
 #include "caribe_session.h"
+#include "caribe_tasks.h"
 #include "caribe_surface.h"
 #include <atheos/messages.h>
 #include <atheos/msgport.h>
@@ -187,7 +188,16 @@ int main(int argc,char **argv) {
                     source->events=peer.events;
                     printf("[session] registered %s pid=%d\n",source->name,source->pid);
                     fflush(stdout);
-                    if(source==&dock) ok=desktop.start();
+                    if(source==&dock) {
+                        const char *tasks=getenv("CARIBE_DOCK_TASKS");
+                        if(!tasks || strcmp(tasks,"0")) {
+                            // Only the supervisor can attest this live listener as its own.
+                            const int32 pid=dock.pid;
+                            ok=!caribe_peer_send(get_app_server_port(),caribe_tasks::Attach,
+                                                  &pid,sizeof(pid),200000,listener,0);
+                        }
+                        if(ok) ok=desktop.start();
+                    }
                 } else if(!stop_deadline && source->events>0 && !peer.events && (source==&desktop || source==&dock)) {
                     if(code==caribe_session::Open && !browser.pid && directory(bytes,size))
                         ok=browser.start(bytes);

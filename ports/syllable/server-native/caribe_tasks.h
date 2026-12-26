@@ -1,0 +1,16 @@
+// Copyright (c) 2026 h0nda1337
+// SPDX-License-Identifier: BSD-2-Clause
+#pragma once
+#include "caribe_peer.h"
+
+class SrvWindow;
+
+namespace caribe_tasks {
+constexpr uint32 Attach=0x43544154;
+constexpr uint32 WindowEvent=10006; // Checked against DOCK_WINDOW_EV in Dock.cpp.
+
+// All three entry points run on the AppServer controller, never an app worker.
+bool dispatch(uint32 code,const void *data,size_t bytes,const CaribePeer &peer);
+void observe(SrvWindow &window,bool closing);
+void drain();
+}

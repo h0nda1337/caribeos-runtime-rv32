@@ -10,6 +10,9 @@
 #include "bitmap.h"
 #endif
 #include "caribe_font_wire.h"
+#ifdef CARIBE_SYLLABLE_DESKTOP
+#include "caribe_tasks.h"
+#endif
 #ifdef CARIBE_SYLLABLE_LABEL
 #include "caribe_label_wire.h"
 #endif
@@ -390,6 +393,9 @@ void SrvApplication::PollNativeWindows(bool shutdown) {
         Message close_req;
         bool ack_close = false;
         if (!close) {
+#ifdef CARIBE_SYLLABLE_DESKTOP
+            caribe_tasks::observe(*win,false);
+#endif
             CaribePeer peer; uint32 code; size_t len;
             if (caribe_peer_receive(win->GetMsgPort(),&code,&packet,sizeof(packet),0,&len,&peer)) {
                 if (errno != ENOENT) continue;
@@ -430,6 +436,9 @@ void SrvApplication::PollNativeWindows(bool shutdown) {
             }
         }
         if (close) {
+#ifdef CARIBE_SYLLABLE_DESKTOP
+            caribe_tasks::observe(*win,true);
+#endif
             { Layers lock; m_cWindows.erase(current); delete win; }
             if (ack_close) {
                 Message reply; reply.AddInt32("error",0); close_req.SendReply(&reply,(Handler*)nullptr,200000);

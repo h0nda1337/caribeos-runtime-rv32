@@ -17,6 +17,29 @@ or double-click a desktop directory. Close windows with their top-left
 button. About opens the CaribeOS About client. Quit ends the guest session.
 The test uses a private copy of the boot disk. No guest settings persist.
 
+## Window switching
+
+The interactive Dock shows an icon for each ordinary window. Click an icon
+to raise the window. The leftmost of the three buttons on the right of a
+title bar minimizes it. The Dock grays its icon; click to restore it.
+
+Run `.\testproject.ps1 -Mode tasks-check` for the
+[three-boot task test](evidence/syllable-dock-20261226/tasks-verification.json).
+It exercises the original DockWin::UpdateWindows, DockView hit testing,
+BitmapImage grayscale filter and SrvWindow::DispatchMessage(WR_ACTIVATE).
+It compares [16 full frames](evidence/syllable-dock-20261226/tasks-scanouts.json)
+per session and checks the window targets, both process owners and the
+events actually handled by the Dock worker. Logs and captures are under
+`build/syllable-tasks-gates/`. The earlier dock-check and workspace-check
+run with `CARIBE_DOCK_TASKS=0` to preserve their original controls.
+
+The event source is a bounded AppServer adapter, not the full Syllable
+event registry. The session owner attests its own listener when naming
+the Dock. AppServer sends changes to the Dock window event port. Activation
+requires the registered Dock PID and a live published target. No client
+is granted another client's command channel. Window pointers stay local
+to AppServer. System menus and desktop backgrounds are excluded.
+
 ## Overlapping windows
 
 Run `.\testproject.ps1 -Mode workspace-check` for the two-application
@@ -74,8 +97,8 @@ Local screenshots and UART logs are in build/syllable-dock-gates per boot.
 The reference frames are hashes, not upstream artwork.
 
 This is a limited native session, not all of Syllable. The Dock menu lists
-the installed browser directly, without a Registrar, plugin loader,
-task switcher or preferences. Paths refer to the guest initrd. There is
+the installed browser directly, without a Registrar, plugin loader or
+preferences. Paths refer to the guest initrd. There is
 one instance per application. No writable filesystem, arbitrary executable
 launcher, persistent desktop configuration or userspace migration to
 another hart is enabled. The original single-browser Desktop profile
