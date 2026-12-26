@@ -17,8 +17,9 @@ def verify_menu_actions(trace,actions):
     joined="[menu] window worker joined PASS"
     dispatch="[Dock] dispatched action="
     events=[line for line in trace.splitlines() if line.startswith((opened,joined,dispatch))]
+    # A client popup joins its own worker without sending a Dock action.
     expected=[event for code in actions for event in
-              (opened,joined,dispatch+code+" after menu join")]
+              ((opened,joined) if code is None else (opened,joined,dispatch+code+" after menu join"))]
     if events!=expected:
         raise RuntimeError("out-of-order menu join or action")
 

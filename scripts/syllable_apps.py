@@ -3,6 +3,7 @@
 """Link the pinned Syllable applications against the native RV32 image library."""
 import argparse
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -64,6 +65,10 @@ def prepare():
             "-Lbuild/cxx-rv32-sysroot/usr/lib/rv32imac/ilp32","-lstdc++",*archives,"-lm","-Wl,--end-group"]
 
 
+def git_blob_id(data):
+    return hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
+
+
 class Build:
     def __init__(self):
         self.libs=prepare()
@@ -72,17 +77,38 @@ class Build:
                        "-I"+str(OUT/"include"),"-I"+str(OUT),*AUDIT["gui_flags"](BASE,True,True,True),
                        "-DO_NOTRAVERSE=O_NOFOLLOW","-DCARIBE_SYLLABLE_READONLY"]
         self.blobs={}
+        self.prefetched={}
         for entry in subprocess.check_output([*GIT,"ls-tree","-rz",REV,"system/sys/include",LIB,PREFIX]).split(b"\0"):
             if entry:
                 fields,path=entry.split(b"\t",1)
                 self.blobs[path.decode()]=fields.split()[2].decode()
 
+    def prefetch(self,names):
+        # A single Git process avoids repeated cold starts on the Windows host.
+        oids=sorted({self.blobs[name] for name in names}-self.prefetched.keys())
+        if not oids: return
+        data=subprocess.check_output([*GIT,"cat-file","--batch"],input=("\n".join(oids)+"\n").encode())
+        batch=io.BytesIO(data)
+        verified={}
+        for oid in oids:
+            got,kind,size=batch.readline().split()
+            if got.decode()!=oid or kind!=b"blob" or not size.isdigit() or int(size)>len(data):
+                raise ValueError("wrong Git object "+oid)
+            blob=batch.read(int(size))
+            if len(blob)!=int(size) or batch.read(1)!=b"\n":
+                raise ValueError("short Git object "+oid)
+            if git_blob_id(blob)!=oid: raise ValueError("changed Git blob "+oid)
+            verified[oid]=blob
+        if batch.read(1): raise ValueError("extra Git object")
+        self.prefetched.update(verified)
+
     def source(self,name,local):
         if name not in self.blobs: raise ValueError("unrecognized source "+name)
         path=OUT/local
         if not path.resolve().is_relative_to(OUT.resolve()): raise ValueError("wrong destination")
-        data=subprocess.check_output([*GIT,"cat-file","blob",REV+":"+name])
-        if hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()!=self.blobs[name]:
+        data=self.prefetched.get(self.blobs[name])
+        if data is None: data=subprocess.check_output([*GIT,"cat-file","blob",REV+":"+name])
+        if git_blob_id(data)!=self.blobs[name]:
             raise ValueError("changed source "+name)
         if not name.endswith(".png"):
             data=data.replace(b"\r\n",b"\n")

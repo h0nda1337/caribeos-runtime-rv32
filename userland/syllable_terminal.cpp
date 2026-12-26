@@ -125,7 +125,8 @@ class TerminalWindow final : public Window {
     Screen *screen_;
 public:
     TerminalWindow(TermSettings *settings):
-        Window(Rect(144,119,655,470),"aterm","Terminal",WND_SINGLEBUFFER) {
+        Window(caribe_session::studio() ? Rect(264,66,775,417) : Rect(144,119,655,470),
+               "aterm","Terminal",WND_SINGLEBUFFER) {
         screen_=new Screen(GetBounds(),settings);
         AddChild(screen_);
         SetFocusChild(screen_);

@@ -304,3 +304,23 @@ retain their respective terms. The evidence inventory contains hashes, not
 the built ELFs, original assets or disk images. Review all per-file terms,
 artwork rights, corresponding source and relinking obligations before
 any binary distribution.
+
+### Studio and AEdit
+
+The same revision supplies the AEdit 2.3 sources in
+`system/apps/utils/aedit` (Kristian Van Der Vliet, 2000-2002; Jonas
+Jarvoll, 2004-2006; GPL-2.0-or-later). This profile builds the actual
+window, edit view, buffer and icon loader with a CaribeOS process adapter.
+The local patch also adapts the original libsyllable TextView, ScrollBar,
+standard bitmap and Clipboard units (Kurt Skauen, the Syllable Team and
+Rick Caudill; GNU Library GPL version 2). StatusBar's header carries the
+Syllable Team's 2005 Library GPL version 2 notice; statusbar.cpp has no
+separate file header. Do not infer independent license grants for the
+catalogs, icons or unmarked files. The Dock uses the upstream AEdit icon.
+
+The original runtime adapter, document checks, supervisor and test code
+are separate from the derived changes in `desktop-editor.patch`. The
+BSD-2-Clause grant does not relicense those changes. The build records
+source and patch digests locally; no editor binary or extracted art is
+included here. As above, check all notices, source and relinking duties
+and artwork permissions before distributing binaries or disk images.

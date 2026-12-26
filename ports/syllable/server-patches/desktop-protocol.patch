@@ -1,26 +1,28 @@
 --- a/server.cpp
 +++ b/server.cpp
-@@ -64,4 +64,5 @@
+@@ -64,4 +64,6 @@
  #include "message_io.h"
  #include "caribe_peer.h"
 +#include "caribe_tasks.h"
++#include "caribe_clipboard.h"
  #include <uapi/caribe_ipc.h>
  
-@@ -837,4 +838,5 @@
+@@ -837,4 +839,5 @@
  		SrvApplication::ReapWorkers( false );
  		InputNode::PollNativeInput();
 +		caribe_tasks::drain();
  		size_t received = 0;
  		CaribePeer peer;
-@@ -847,5 +849,6 @@
+@@ -847,5 +850,7 @@
  		{
  			// Until each legacy handler has a validated wire contract, expose only these typed calls.
-+			if( caribe_tasks::dispatch(nCode,pBuffer,received,peer) ) continue;
++			if( caribe_tasks::dispatch(nCode,pBuffer,received,peer) ||
++			    caribe_clipboard::dispatch(nCode,pBuffer,received,peer) ) continue;
 -			if( (nCode != DR_CREATE_APP && nCode != DR_GET_MOUSE_CFG && nCode != DR_GET_DEFAULT_FONT && nCode != AR_OPEN_WINDOW) ||
 +			if( (nCode != DR_CREATE_APP && nCode != DR_GET_MOUSE_CFG && nCode != DR_GET_DEFAULT_FONT && nCode != AR_OPEN_WINDOW && nCode != DR_GET_DESKTOP_MAX_WINFRAME && nCode != DR_SET_DESKTOP_MAX_WINFRAME) ||
  			    !caribe_peer_reply_matches( pBuffer, received, peer ) ) continue;
  			switch ( nCode )
-@@ -882,4 +885,16 @@
+@@ -882,4 +887,16 @@
  						if( cReq.Unflatten( pBuffer, received ) < 0 || uint32( cReq.GetCode() ) != nCode ) break;
  
 +						if(nCode==DR_GET_DESKTOP_MAX_WINFRAME || nCode==DR_SET_DESKTOP_MAX_WINFRAME) {
@@ -39,14 +41,41 @@
  						if( nCode == DR_CREATE_APP ) {
 --- a/swindow.cpp
 +++ b/swindow.cpp
-@@ -88,5 +88,5 @@
+@@ -28,4 +28,5 @@
+ #include "server.h"
+ #include "swindow.h"
++#include "caribe_session.h"
+ #include "layer.h"
+ #include "sfont.h"
+@@ -88,5 +89,5 @@
  	Rect cBorderFrame = cRect;
  
 -	std::unique_ptr<WndBorder> border(new WndBorder(this, NULL, "wnd_border", false));
 +	std::unique_ptr<WndBorder> border(new WndBorder(this, NULL, "wnd_border", (nFlags & WND_BACKMOST)!=0));
  	m_pcWndBorder = border.get();
  	std::unique_ptr<WindowDecorator> decorator(AppServer::GetInstance()->CreateWindowDecorator(m_pcWndBorder,nFlags));
-@@ -1242,8 +1242,19 @@
+@@ -274,5 +275,19 @@
+ 		Layer *pcParent = m_pcWndBorder->GetParent();
+ 
+-		remove_window_from_desktop( this );
++		const bool refocus=caribe_session::studio() && GetFlags()==WND_SINGLEBUFFER &&
++		                   get_active_window(true)==this;
++		remove_window_from_desktop( this );
++		// The launcher may be the previous focus owner. Prefer an exposed
++		// application over a non-typing panel after closing the active window.
++		auto *next=get_active_window(false);
++		if(refocus && pcParent && (!next || next->GetFlags()==(WND_NO_BORDER|WND_SINGLEBUFFER))) {
++			for(auto *layer=pcParent->GetTopChild();layer;layer=layer->GetLowerSibling()) {
++				auto *candidate=layer->GetWindow();
++				if(!candidate || candidate==this || candidate->GetFlags()!=WND_SINGLEBUFFER ||
++				   candidate->IsMinimized() || !candidate->GetClientView()->IsVisible()) continue;
++				candidate->MakeFocus(true);
++				break;
++			}
++		}
+ 		if( pcParent != NULL )
+ 		{
+@@ -1242,8 +1257,19 @@
  }
  
 +// Single-level system popups own the entire click, including dismissal.
@@ -66,7 +95,7 @@
 +	}
  
  
-@@ -1312,4 +1323,11 @@
+@@ -1312,4 +1338,11 @@
  
  	SrvWindow *pcActiveWindow = get_active_window( false );
 +	const unsigned button = nButton >= 1 && nButton <= 3 ? 1U << nButton : 0;

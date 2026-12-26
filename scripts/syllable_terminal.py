@@ -217,9 +217,10 @@ def exercise(display,expect,capture,serial):
     select(150,rb"^\[session\] stop Terminal pid=\d+ via M_QUIT","quit")
 
 
-def session(disk,dest,smp,bios,live=False):
+def drive_session(disk,dest,smp,bios,live,label,oracle,exercise,check_scanouts):
+    """Shared QEMU lifecycle for profiles with a native Terminal on a PTY."""
     display=Display(dest)
-    expected=json.loads(ORACLE.read_text())["sha256"]
+    expected={} if live else json.loads(oracle.read_text())["sha256"]
     frames={}
     def capture(name):
         _,digest=display.stable(name,expected[name])
@@ -239,7 +240,7 @@ def session(disk,dest,smp,bios,live=False):
         try:
             expect(rb"^\[Terminal\] PTY master child=\d+ sid=pgid=child")
             if live:
-                print("Syllable Terminal ready. Use Quit in the Dock to finish.",flush=True)
+                print(f"Syllable {label} ready. Use Quit in the Dock to finish.",flush=True)
             else:
                 exercise(display,expect,capture,serial)
             end=wait(status,start,86400 if live else 30)
@@ -264,6 +265,12 @@ def session(disk,dest,smp,bios,live=False):
             raise
     result=session_receipt(serial,smp,bios!="default",live=True,tasks=True,expanded=True)
     trace=serial.decode(errors="replace")
+    result.update(serialSha256=sha(dest/"serial.txt"),frames=frames,baseline=before,final=after)
+    return result,trace
+
+
+def session(disk,dest,smp,bios,live=False):
+    result,trace=drive_session(disk,dest,smp,bios,live,"Terminal",ORACLE,exercise,check_scanouts)
     shells=verify_shells(trace,result["pids"],live)
     if not live:
         verify_menu_actions(trace,("4353544d","4353544d","43534f50","43534142","43534c47"))
@@ -271,5 +278,4 @@ def session(disk,dest,smp,bios,live=False):
         if result["menus"]!=5 or trace.splitlines().count(logout)!=1:
             raise RuntimeError("incomplete menu sequence")
         result["taskTargets"]=verify_tasks(trace,shells)
-    return dict(result,serialSha256=sha(dest/"serial.txt"),frames=frames,shells=shells,
-                baseline=before,final=after)
+    return dict(result,shells=shells)

@@ -1,0 +1,1202 @@
+--- a/aedit/appwindow.h
++++ b/aedit/appwindow.h
+@@ -15,4 +15,5 @@
+ // along with this program; if not, write to the Free Software
+ // Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
++// CaribeOS RV32, 2026-12-26: one in-memory document on a read-only initrd.
+ 
+ #ifndef __APPWINDOW_H_
+@@ -20,4 +21,5 @@
+ 
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ #include "dialog.h"
+ #include "aboutdialog.h"
+@@ -26,9 +28,9 @@
+ #include "replacedialog.h"
+ #include "mytabview.h"
++#endif
+ 
+ #include <util/message.h>
+ #include <util/string.h>
+ #include <util/resources.h>
+-#include <util/settings.h>
+ 
+ #include <gui/window.h>
+@@ -36,9 +38,12 @@
+ #include <gui/image.h>
+ #include <gui/menu.h>
++#ifndef CARIBE_SYLLABLE_READONLY
+ #include <gui/checkmenu.h>
+ #include <gui/filerequester.h>
+ #include <gui/requesters.h>
+ #include <gui/toolbar.h>
++#endif
+ #include <gui/statusbar.h>
++#ifndef CARIBE_SYLLABLE_READONLY
+ #include <gui/fontrequester.h>
+ 
+@@ -48,4 +53,5 @@
+ class GotoDialog;
+ class MyTabView;
++#endif
+ class Buffer;
+ 
+@@ -55,5 +61,5 @@
+ 
+ 	public:
+-		AEditWindow( const os::Rect& cFrame );
++		AEditWindow(const os::Rect& cFrame, char* path, char* text);
+ 		~AEditWindow();
+ 		virtual void HandleMessage( os::Message* pcMessage );
+@@ -61,12 +67,5 @@
+ 		virtual void FrameSized( const os::Point& cDelta );
+ 
+-		void LoadOnStart( char* pzFilename );
+-		void SetStatus( os::String zTitle, ... );
+-		void UpdateMenuItemStatus(void);
+-		void Load( char* pzFileName );
+-		void CreateNewBuffer(void);
+-		void DragAndDrop( os::Message* pcData);
+-
+-		void SetDialog( Dialog* dialog );
++		void SetStatus(const os::String& format, int col, int row);
+ 
+ 		// Pointer to current viewed buffer. NULL if no buffer has been opened
+@@ -77,4 +76,5 @@
+ 		void _Layout();
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ 		os::LayoutView* pcAppWindowLayout;
+ 		os::VLayoutNode* pcVLayoutRoot;
+@@ -82,6 +82,8 @@
+ 		os::ToolBar* pcToolBar;
+ 		MyTabView* pcMyTabView;
++#endif
+ 		os::StatusBar *pcStatusBar;
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ 		// Button bar buttons
+ 		os::ImageButton* pcImageFileNew;
+@@ -95,8 +97,10 @@
+ 		os::ImageButton* pcImageEditRedo;
+ 
++#endif
+ 		// Menu stuff
+ 		os::Menu* pcMenuBar;
+ 		os::Menu* pcAppMenu;
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ 		// The file menu and its menuitems
+ 		os::Menu* pcFileMenu;
+@@ -110,4 +114,5 @@
+ 		os::MenuItem *pcFilePrevTab;
+ 
++#endif
+ 		// The edit menu and its menuitem
+ 		os::Menu* pcEditMenu;
+@@ -119,4 +124,5 @@
+ 		os::MenuItem* pcEditSelectAll;
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ 		// The view menu and its menuitem
+ 		os::Menu* pcViewMenu;
+@@ -158,4 +164,5 @@
+ 
+ 		os::Settings cSettings;
++#endif
+ };
+ 
+--- a/aedit/appwindow.cpp
++++ b/aedit/appwindow.cpp
+@@ -15,7 +15,9 @@
+ // along with this program; if not, write to the Free Software
+ // Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
++// CaribeOS RV32, 2026-12-26: one in-memory document on a read-only initrd.
+ 
+ #include <gui/font.h>
+-#include <gui/checkmenu.h>
++#include <atheos/messages.h>
++#include <cstdio>
+ #include <gui/textview.h>
+ #include <gui/image.h>
+@@ -30,10 +32,10 @@
+ #include "buffer.h"
+ #include "editview.h"
+-#include <fstream.h>
+ 
+ using namespace os;
+ 
+-AEditWindow::AEditWindow(const Rect& cFrame) : Window(cFrame, "main_window", AEDIT_RELEASE_STRING)
++AEditWindow::AEditWindow(const Rect& cFrame,char* path,char* text) : Window(cFrame, "main_window", AEDIT_RELEASE_STRING, WND_SINGLEBUFFER)
+ {	
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	// Load settings
+ 	cSettings.Load();
+@@ -43,7 +45,9 @@
+ 	LatestSavePath=cSettings.GetString("SavePath", "");
+ 
++#endif
+ 	// Make all menus
+ 	_SetupMenus();
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	// Create & attach the button bar
+ 	pcToolBar = new ToolBar( Rect(), "button_bar");
+@@ -85,6 +89,9 @@
+ 	AddChild( pcMyTabView );
+ 
++#endif
+ 	// Create the status bar
+-	pcStatusBar = new StatusBar( Rect(), "appwindow_status_bar" );
++	Rect status=GetBounds();
++	status.top=status.bottom-22;
++	pcStatusBar = new StatusBar(status,"appwindow_status_bar");
+ 	pcStatusBar->AddPanel( "message", "" );
+ 	AddChild( pcStatusBar );
+@@ -94,4 +101,5 @@
+ 	SetSizeLimits( Point( 300, 250 ), Point( 4096, 4096 ) );
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	// Set pointers to a well defined value
+ 	pcCurrentBuffer = NULL;
+@@ -138,12 +146,18 @@
+ 	ResizeTo( cWinSize.Width(), cWinSize.Height() );
+ 	MoveTo( cWinSize.left, cWinSize.top );
++#endif
++	pcCurrentBuffer = new Buffer(this,path,text);
+ 	_Layout();
++	AddChild(pcCurrentBuffer->GetEditView());
++	pcCurrentBuffer->GetEditView()->SetCursor(0,0,false,false);
++	pcCurrentBuffer->MakeFocus();
++	pcCurrentBuffer->Invoked(TextView::EI_CURSOR_MOVED);
+ }
+ 
+ AEditWindow::~AEditWindow()
+ {
+-	delete( pcFindDialog );
+-	delete( pcReplaceDialog );
+-	delete( pcGotoDialog );
++	extern void caribe_release_arrow_bitmap();
++	caribe_release_arrow_bitmap();
++	delete pcCurrentBuffer; // Window retains ownership of its child views.
+ }
+ 
+@@ -156,4 +170,7 @@
+ void AEditWindow::HandleMessage(Message* pcMessage)
+ {
++	const auto code=pcMessage->GetCode();
++	if(code>=M_MENU_EDIT_CUT && code<=M_MENU_EDIT_REDO && pcCurrentBuffer)
++		pcCurrentBuffer->MakeFocus();
+ 	switch(pcMessage->GetCode())	//Get the message code from the message
+ 	{
+@@ -163,4 +180,5 @@
+ 			break;
+ 		}
++#ifndef CARIBE_SYLLABLE_READONLY
+ 
+ 		case M_MENU_APP_ABOUT:
+@@ -381,4 +399,5 @@
+ 		}
+ 
++#endif
+ 		case M_MENU_EDIT_CUT:
+ 		case M_BUT_EDIT_CUT:
+@@ -428,4 +447,5 @@
+ 		}
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ 		case M_MENU_VIEW_TOOLBAR:
+ 			_Layout();
+@@ -539,4 +559,5 @@
+ 		}
+ 		
++#endif
+ 		case M_EDITOR_INVOKED:
+ 		{
+@@ -552,4 +573,5 @@
+ 		}
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ 		case M_INVOKED_TAB_CHANGED:  // User has changed the tab. Update pointer to current buffer
+ 		{
+@@ -687,4 +709,5 @@
+ 
+ 
++#endif
+ 		default:
+ 		{
+@@ -697,4 +720,5 @@
+ bool AEditWindow::OkToQuit(void)
+ {
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	if(AnyBufferNeedsToBeSaved()) // If yes display nice alert
+ 	{
+@@ -905,16 +929,17 @@
+ 
+ // Set the status bar
++#endif
+-void AEditWindow::SetStatus( String zTitle, ... )
+-{
+-	String f;
+-	va_list sArgList;
+-
+-	va_start( sArgList, zTitle.c_str() );
+-	f.Format( zTitle.c_str(), sArgList );
+-	va_end( sArgList );
+-
+-	pcStatusBar->SetText( "message", f );
+-}
++	Application::GetInstance()->PostMessage(M_QUIT);
++	return false;
++}
++
++void AEditWindow::SetStatus(const String& format, int col, int row)
++{
++	char label[96];
++	snprintf(label, sizeof(label), format.c_str(), col, row);
++	pcStatusBar->SetText("message", String("RAM   |   ") + label);
++}
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ void AEditWindow :: SetDialog( Dialog* dialog )
+ {
+@@ -935,4 +960,5 @@
+ 	_Layout();
+ }
++#endif
+ 
+ ///////////////////////////////////////////////////////////////////////////////////////////////////
+@@ -944,5 +970,4 @@
+ void AEditWindow :: _Layout()
+ {
+-	static bool first1 = true, first2 = true;
+ 
+ 	Rect cFrame = GetBounds();
+@@ -955,4 +980,5 @@
+ 	cFrame.top = menu_frame.bottom + 2;
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	// Toolbar
+ 	if( pcViewToolbar->IsChecked() )
+@@ -1015,4 +1041,12 @@
+ }
+ 
++#endif
++	Rect status=cFrame;
++	status.top=status.bottom-22;
++	pcStatusBar->SetFrame(status);
++	cFrame.bottom=status.top-2;
++	if(pcCurrentBuffer) pcCurrentBuffer->GetEditView()->SetFrame(cFrame);
++}
++
+ void AEditWindow::_SetupMenus()
+ {
+@@ -1025,4 +1059,5 @@
+ 	pcAppMenu=new Menu(Rect(),MSG_MENU_APPLICATION,ITEMS_IN_COLUMN);
+ 	pcAppMenu->AddItem(MSG_MENU_APPLICATION_QUIT,new Message(M_MENU_APP_QUIT), "Ctrl+Q", GetStockIcon(STOCK_EXIT, STOCK_SIZE_MENUITEM));
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	pcAppMenu->AddItem(new MenuSeparator());
+ 	pcAppMenu->AddItem(MSG_MENU_APPLICATION_ABOUT,new Message(M_MENU_APP_ABOUT));
+@@ -1049,4 +1084,5 @@
+ 	pcFileMenu->AddItem(pcFilePrevTab);
+ 
++#endif
+ 	pcEditMenu=new Menu(Rect(),MSG_MENU_EDIT,ITEMS_IN_COLUMN);
+ 	pcEditCut=new MenuItem(MSG_MENU_EDIT_CUT,new Message(M_MENU_EDIT_CUT), "Ctrl+X", GetStockIcon(STOCK_CUT, STOCK_SIZE_MENUITEM));
+@@ -1065,4 +1101,5 @@
+ 	pcEditMenu->AddItem(pcEditRedo);
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	// Tab view submenu
+ 	pcTabsMenu = new Menu( Rect(), MSG_MENU_VIEW_TABS, ITEMS_IN_COLUMN );
+@@ -1107,11 +1144,8 @@
+ 	pcSettingsMenu->AddItem(MSG_MENU_SETTINGS_RESET, new Message(M_MENU_SETTINGS_RESET));
+ 
++#endif
+ 	// Attach the menus.  Attach the menu bar to the window
+ 	pcMenuBar->AddItem( pcAppMenu );
+-	pcMenuBar->AddItem( pcFileMenu );
+ 	pcMenuBar->AddItem( pcEditMenu );
+-	pcMenuBar->AddItem( pcViewMenu );
+-	pcMenuBar->AddItem( pcFindMenu );
+-	pcMenuBar->AddItem( pcSettingsMenu );
+ 	AddChild( pcMenuBar );
+ 	pcMenuBar->SetTargetForItems( this );
+--- a/aedit/buffer.h
++++ b/aedit/buffer.h
+@@ -15,9 +15,10 @@
+ // Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
+ 
++// CaribeOS RV32, 2026-12-26: one in-memory document on a read-only initrd.
+ #ifndef __BUFFER_H_
+ #define __BUFFER_H_
+ 
+ #include <string.h>
+-#include <list.h>
++#include <list>
+ #include "editview.h"
+ #include "appwindow.h"
+--- a/aedit/buffer.cpp
++++ b/aedit/buffer.cpp
+@@ -15,6 +15,7 @@
+ // Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
+ 
++// CaribeOS RV32, 2026-12-26: one in-memory document on a read-only initrd.
+ #include <list>
+-#include <fstream.h>
++#include <cstdio>
+ #include <string>
+ 
+@@ -43,5 +44,7 @@
+ 
+ 	// Create EditView for this buffer
+-	pcEditView=new EditView(Rect(0,0,0,0), pcTar);
++	pcEditView=new EditView(Rect(0,0,511,280), pcTar);
++	pcEditView->SetMaxLength(4096);
++	pcEditView->SetMaxUndoSize(8192);
+ 	pcEditView->SetTarget(pcTarget);
+ 	pcEditView->SetMultiLine(true);
+@@ -112,6 +115,4 @@
+ 		if(*iter==this)
+ 		{
+-			// remove tab
+-			pcTarget->pcMyTabView->DeleteTab(icounter);
+ 			// remove buffer from list
+ 			pcBufferList.erase(iter);
+@@ -120,4 +121,5 @@
+ 	}
+ 	
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	// Set current buffer
+ 	if(pcTarget->pcMyTabView->GetTabCount()>0)
+@@ -130,4 +132,5 @@
+ 	
+ 	delete pcEditView;
++#endif
+ }
+ 
+@@ -143,5 +146,5 @@
+ 
+ 	// Otherwise we create one (this must be done in a nicer way how??)
+-	sprintf(zTitle, MSG_BUFFER_UNTITLED.c_str(), iEmptyBufferNumber);
++	snprintf(zTitle,sizeof(zTitle),MSG_BUFFER_UNTITLED.c_str(),iEmptyBufferNumber);
+ 	zTitle2=zTitle;
+ 
+@@ -225,4 +228,10 @@
+ 		pcEditView->GetCursor(&x, &y);
+ 
++		// AEdit stores the cursor as a UTF-8 byte offset, not a column.
++		const auto &line=pcEditView->GetBuffer()[y];
++		int columns=0;
++		for(int i=0;i<x && size_t(i)<line.size();++i)
++			if((static_cast<unsigned char>(line[i])&0xc0)!=0x80) ++columns;
++		x=columns;
+ 		// We start counting from 1 and not from 0
+ 		x++;
+@@ -246,9 +255,8 @@
+ void Buffer::ContentChanged(bool iContent)
+ {
+-	std::list<Buffer *>::iterator iter;
+-	int icounter;
+ 
+ 	bContentChanged=iContent;
+ 	
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	// Change name of tab by go through list to find matching buffer
+ 	for(iter=pcTarget->pcCurrentBuffer->pcBufferList.begin(), icounter=0; iter!=pcTarget->pcCurrentBuffer->pcBufferList.end(); iter++, icounter++)
+@@ -258,12 +266,12 @@
+ 	}
+ 	
++#endif
+ 	// Change name of window if it is the current one
+ 	if(pcTarget->pcCurrentBuffer==this)
+ 		MakeCurrent();
+ 
+-	// Also update the "Save" menu
+-	pcTarget->UpdateMenuItemStatus();
+ }
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ // Tries to save the buffer. Returns FALSE is anything wrong
+ bool Buffer::Save(void)
+@@ -310,4 +318,5 @@
+ 
+ // Move the cursor to a specified line number
++#endif
+ void Buffer::GotoLine(int32 iLineNo)
+ {
+@@ -439,4 +448,5 @@
+ }
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ ///////////////////////////////////////////////////////////////////
+ // Friends: 
+@@ -525,2 +535,3 @@
+ 	return -1;
+ }
++#endif
+--- a/aedit/editview.h
++++ b/aedit/editview.h
+@@ -15,4 +15,5 @@
+ // Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
+ 
++// CaribeOS RV32, 2026-12-26: one in-memory document on a read-only initrd.
+ #ifndef __EDITVIEW_H_
+ #define __EDITVIEW_H_
+@@ -31,4 +32,6 @@
+ 	public:
+ 		EditView(const Rect& cFrame, AEditWindow* pcMain);
++		~EditView() override;
++		bool Invoked(os::Message*) override;
+ 		void AttachedToWindow(void);
+ 		void MouseDown(const Point& cPosition, uint32 nButtons);
+--- a/aedit/editview.cpp
++++ b/aedit/editview.cpp
+@@ -15,4 +15,5 @@
+ // Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
+ 
++// CaribeOS RV32, 2026-12-26: one in-memory document on a read-only initrd.
+ #include "editview.h"
+ #include "messages.h"
+@@ -40,4 +41,16 @@
+ }
+ 
++EditView::~EditView() { delete pcContextMenu; }
++
++// The Invoker and its only target already share this Window's dispatch thread.
++// A synchronous self-send could block behind its own pending input and paints.
++bool EditView::Invoked(Message* message)
++{
++	if(TextView::Invoked(message) && GetWindow()==pcMainWindow &&
++	   message->GetCode()==M_EDITOR_INVOKED)
++		pcMainWindow->HandleMessage(message);
++	return false;
++}
++
+ void EditView::AttachedToWindow(void)
+ {
+@@ -56,8 +69,5 @@
+ void EditView::MouseUp(const Point& cPosition, uint32 nButtons, Message* pcData)
+ {
+-	if(pcData!=NULL)
+-		pcMainWindow->DragAndDrop(pcData);
+-	else
+-		TextView::MouseUp(cPosition, nButtons, pcData);
++	TextView::MouseUp(cPosition, nButtons, pcData);
+ }
+ 
+@@ -70,4 +80,5 @@
+ // also where you create the menuitem.
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	if((nQualifiers & QUAL_CTRL) && (nQualifiers & QUAL_SHIFT) && !(nQualifiers & QUAL_ALT) )
+ 	{
+@@ -165,4 +176,15 @@
+ 
+ 	}
++#endif
++	if((nQualifiers & QUAL_CTRL) && !(nQualifiers & (QUAL_ALT|QUAL_SHIFT)) && pzRawString[0]) {
++		int key=tolower((unsigned char)pzRawString[0]);
++		if(key=='a' || key=='q') {
++			if(!(nQualifiers & QUAL_REPEAT)) {
++				Message action(key=='a' ? M_MENU_EDIT_SELECT_ALL : M_MENU_APP_QUIT);
++				pcMainWindow->HandleMessage(&action);
++			}
++			return;
++		}
++	}
+ 	TextView::KeyDown(pzString,pzRawString,nQualifiers);
+ }
+--- a/aedit/icons.cpp
++++ b/aedit/icons.cpp
+@@ -15,4 +15,5 @@
+ // Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
+ 
++// CaribeOS RV32, 2026-12-26: one in-memory document on a read-only initrd.
+ #include <gui/image.h>
+ #include <util/resources.h>
+@@ -42,8 +43,9 @@
+ 	os::Resources cRes( get_image_id() );
+ 	os::ResStream * pcStream = cRes.GetResourceStream( cRealStockName.c_str() );
+-	if( pcStream == NULL )
+-		return NULL;
++	if (!pcStream) { delete pcImage; return nullptr; }
+ 	
+-	pcImage->Load( pcStream );
++	status_t status=pcImage->Load(pcStream);
++	delete pcStream;
++	if(status < 0) { delete pcImage; return nullptr; }
+ 	return pcImage;	
+ }
+--- a/editor/include/util/clipboard.h
++++ b/editor/include/util/clipboard.h
+@@ -105,4 +105,5 @@
+     void	Clear();
+     void	Commit();
++    bool CommitChecked(); // CaribeOS: acknowledge before destructive cut.
+   
+     Message* GetData();
+--- a/editor/util/clipboard.cpp
++++ b/editor/util/clipboard.cpp
+@@ -19,4 +19,6 @@
+  */
+ 
++// CaribeOS RV32, 2026-12-26: a single complete value over an owner-bound reply port.
++#include "caribe_clipboard.h"
+ #include <atheos/kernel.h>
+ #include <atheos/msgport.h>
+@@ -47,6 +49,6 @@
+ 			
+ 		m_cBuffer		=	Message(0);
+-		m_hReplyPort	=	create_port("app_reply",DEFAULT_PORT_SIZE);
+-		m_hServerPort	=	get_app_server_port();
++		m_hServerPort = get_app_server_port();
++		m_hReplyPort = caribe_peer_reply_port(m_hServerPort);
+ 		m_bCleared		=	false;
+ 		
+@@ -85,5 +87,5 @@
+ Clipboard::~Clipboard()
+ {
+-	delete_port( m->m_hReplyPort );
++	if(m->m_hReplyPort>0) delete_port( m->m_hReplyPort );
+ 	delete m;
+ }
+@@ -181,5 +183,7 @@
+ Message *Clipboard::GetData()
+ {
+-	uint8* pBuffer = NULL;
++#ifndef CARIBE_SYLLABLE_READONLY
++	uint8* pBuffer = NULL;
++#endif
+ 	//if we are clear then
+ 	if( m->m_bCleared == true )
+@@ -192,4 +196,11 @@
+ 	else
+ 	{
++#ifdef CARIBE_SYLLABLE_READONLY
++		if(m->m_cName!=caribe_clipboard::name ||
++		   !caribe_clipboard::exchange(m->m_hServerPort,m->m_hReplyPort,m->m_cBuffer,false)) {
++			dbprintf("Clipboard: read failed\n");
++			m->m_cBuffer.MakeEmpty();
++		}
++#else
+ 		
+ 		//these are defined in include/appserver
+@@ -263,10 +274,13 @@
+ 			m->m_bCleared = false;
+ 		}
++#endif
+ 	}
+ 	return ( &m->m_cBuffer );
+ 	
++#ifndef CARIBE_SYLLABLE_READONLY
+ 	error:
+ 	if( pBuffer ) delete[] pBuffer;
+ 	return ( NULL );
++#endif
+ }
+ 
+@@ -292,6 +306,16 @@
+  * \author	Rick Caudill(rick@syllable.org)
+  *****************************************************************************/
++bool Clipboard::CommitChecked()
++{
++	return m->m_cName==caribe_clipboard::name &&
++	       caribe_clipboard::exchange(m->m_hServerPort,m->m_hReplyPort,m->m_cBuffer,true);
++}
++
+ void Clipboard::Commit()
+ {
++#ifdef CARIBE_SYLLABLE_READONLY
++	if(!CommitChecked())
++		dbprintf("Clipboard: write failed\n");
++#else
+ 	//defined in include/appserver
+ 	DR_SetClipboardData_s sReq;
+@@ -362,4 +386,5 @@
+ 		delete[]pBuffer;
+ 	}
++#endif
+ }
+ 
+--- a/editor/gui/textview.cpp
++++ b/editor/gui/textview.cpp
+@@ -19,5 +19,7 @@
+  */
+ 
++// CaribeOS RV32, 2026-12-26: render directly into native, bounded child views.
+ #include <stdio.h>
++#include "caribe_document.h"
+ #include <assert.h>
+ #include <ctype.h>
+@@ -109,8 +111,9 @@
+ 		IPoint GetMaxPreferredSize() const;
+ 
+-		void GetRegion( IPoint cStart, IPoint cEnd, String *pcBuffer, bool bAddToClipboard = true ) const;
++		bool GetRegion( IPoint cStart, IPoint cEnd, String *pcBuffer, bool bAddToClipboard = true ) const;
+-		void GetRegion( String *pcBuffer, bool bAddToClipboard = true ) const;
++		bool GetRegion( String *pcBuffer, bool bAddToClipboard = true ) const;
+ 		void MakeCsrVisible();
+ 		void InsertString( IPoint * pcPos, const char *pzBuffer, bool bMakeUndo = true );
++		void ReplaceSelection(const char *text);
+ 		void Delete( IPoint cStart, IPoint cEnd, bool bMakeUndo = true );
+ 		void Delete();
+@@ -168,5 +171,5 @@
+ 		float GetPixelPosY( int y );
+ 		int GetCharPosX( const String &cString, float vPos );
+-		void MaybeDrawString( View * pcView, float vHOffset, const char *pzString, int nLength );
++		float LayoutRun(const char*,int,float,float,View*,float=0,int* =nullptr);
+ 		void RenderLine( View * pcView, int y, float vHOffset, float vVOffset, bool bClear = true );
+ 		void InsertChar( char nChar );
+@@ -185,4 +188,5 @@
+ 		font_height m_sFontHeight;
+ 		float m_vGlyphHeight;
++		float m_ascii[95]{};
+ 		IPoint m_cCsrPos;
+ 		IPoint m_cPrevCursorPos;
+@@ -782,5 +786,5 @@
+ 	String cBuffer;
+ 
+-	m_pcEditor->GetRegion( &cBuffer );
++	if(!m_pcEditor->GetRegion(&cBuffer)) return;
+ 	m_pcEditor->Delete();
+ 	if( bSendNotify )
+@@ -809,5 +813,5 @@
+ 	if( nError == 0 )
+ 	{
+-		m_pcEditor->InsertString( NULL, pzBuffer );
++		m_pcEditor->ReplaceSelection( pzBuffer );
+ 		if( bSendNotify )
+ 		{
+@@ -1075,4 +1079,6 @@
+ void TextEdit::UpdateBackBuffer()
+ {
++	// The native window is already backed; ACCEPT_VIEWS is not available.
++	return;
+ 	Rect cBounds = GetBounds();
+ 	int w = int ( ceil( cBounds.Width() ) ) + 1;
+@@ -1195,36 +1201,6 @@
+ 		nChar = cString.size();
+ 	}
+-	float x = LEFT_BORDER;
+-
+-	int nStart = 0;
+-
+-	for( int i = 0; i <= nChar; ++i )
+-	{
+-		if( i == nChar || cString[i] == '\t' )
+-		{
+-			int nLen = i - nStart;
+-
+-			if( m_bPassword )
+-			{
+-				x += GetStringWidth( "*", 1 ) * nLen;
+-			}
+-			else
+-			{
+-				x += GetStringWidth( cString.c_str() + nStart, nLen );
+-			}
+-			nStart = i + 1;
+-			if( i != nChar )
+-			{
+-				int nSkip = TAB_STOP - int ( x ) % TAB_STOP;
+-
+-				if( nSkip < 2 )
+-				{
+-					nSkip = TAB_STOP;
+-				}
+-				x += nSkip;
+-			}
+-		}
+-	}
+-	return ( x );
++	if(m_bPassword) return LEFT_BORDER+GetStringWidth("*",1)*nChar;
++	return LayoutRun(cString.c_str(),nChar,LEFT_BORDER,0,nullptr);
+ }
+ 
+@@ -1236,41 +1212,7 @@
+ int TextEdit::GetCharPosX( const String &cString, float vPos )
+ {
+-	int nStart = 0;
+-	float vWidth = 0.0f;
+-	int nLength = cString.size();
+-
+-	for( int i = nStart; i <= nLength; ++i )
+-	{
+-		if( i == nLength || cString[i] == '\t' )
+-		{
+-			int nLen = i - nStart;
+-
+-			float vCurWidth = GetStringWidth( cString.c_str() + nStart, nLen );
+-
+-			if( vWidth + vCurWidth > vPos || i == nLength )
+-			{
+-				return ( nStart + GetStringLength( cString.c_str() + nStart, nLen, vPos - vWidth, false ) );
+-			}
+-			vWidth += vCurWidth;
+-			nStart = i + 1;
+-			if( cString[i] == '\t' )
+-			{
+-				float x = vWidth;
+-				int nSkip = TAB_STOP - int ( x ) % TAB_STOP;
+-
+-				if( nSkip < 2 )
+-				{
+-					nSkip = TAB_STOP;
+-				}
+-				vWidth += nSkip;
+-			}
+-			if( vWidth > vPos || i == nLength )
+-			{
+-				return ( i );
+-			}
+-
+-		}
+-	}
+-	return ( 0 );
++	int result=cString.size();
++	LayoutRun(cString.c_str(),result,0,0,nullptr,vPos,&result);
++	return result;
+ }
+ 
+@@ -1313,4 +1255,17 @@
+ void TextEdit::FontChanged( Font * pcNewFont )
+ {
++	// SFontInstance sums integral glyph advances. Batch the exact advances
++	// on font changes instead of querying AppServer per caret/paint operation.
++	for(int off=0;off<95;off+=32) {
++		const int count=off==64 ? 31 : 32;
++		char chars[32][2]{};
++		const char *text[32]; int sizes[32];
++		for(int i=0;i<count;++i) {
++			chars[i][0]=char(32+off+i);
++			text[i]=chars[i];
++			sizes[i]=1;
++		}
++		pcNewFont->GetStringWidths(text,sizes,count,m_ascii+off);
++	}
+ 	m_pcBgView->SetFont( pcNewFont );
+ 	m_bEnforceBackBuffer = true;
+@@ -1596,4 +1551,23 @@
+ }
+ 
++// AEdit's private document has a byte budget, not a character budget.
++// Check the result before deleting a selection or creating an undo entry.
++void TextEdit::ReplaceSelection(const char *text)
++{
++	if(!text || !*text || m_bReadOnly) return;
++	const size_t incoming=strlen(text);
++	if(!caribe_document::valid(text,incoming)) return;
++	size_t used=m_cBuffer.empty() ? 0 : m_cBuffer.size()-1;
++	for(const auto &line:m_cBuffer) used+=line.size();
++	String selection;
++	bool selected=GetRegion(&selection,false);
++	if(used-selection.size()+incoming>caribe_document::limit) {
++		m_nPendingEvents|=TextView::EI_MAX_SIZE_REACHED;
++		return;
++	}
++	if(selected) Delete();
++	InsertString(nullptr,text);
++}
++
+ void TextEdit::InsertString( IPoint * pcPos, const char *pzBuffer, bool bMakeUndo )
+ {
+@@ -1735,5 +1709,5 @@
+ }
+ 
+-void TextEdit::GetRegion( IPoint cStart, IPoint cEnd, String *pcBuffer, bool bAddToClipboard ) const
++bool TextEdit::GetRegion( IPoint cStart, IPoint cEnd, String *pcBuffer, bool bAddToClipboard ) const
+ {
+ 	IPoint cRegStart;
+@@ -1793,13 +1767,15 @@
+ 		Message *pcData = cClipboard.GetData();
+ 
+-		pcData->AddString( "text/plain", *pcBuffer );
+-		cClipboard.Commit();
++		bool ok=!pcData->AddString("text/plain", *pcBuffer) && cClipboard.CommitChecked();
+ 		cClipboard.Unlock();
++		return ok;
+ 	}
++	return !bAddToClipboard;
+ }
+ 
+-void TextEdit::GetRegion( String *pcBuffer, bool bAddToClipboard ) const
++bool TextEdit::GetRegion( String *pcBuffer, bool bAddToClipboard ) const
+ {
+-	GetRegion( m_cRegionStart, m_cRegionEnd, pcBuffer, bAddToClipboard );
++	if(!m_bRegionActive || m_cRegionStart==m_cRegionEnd) return false;
++	return GetRegion(m_cRegionStart,m_cRegionEnd,pcBuffer,bAddToClipboard);
+ }
+ 
+@@ -1911,4 +1887,5 @@
+ 		break;
+ 	}
++	CommitEvents();
+ }
+ 
+@@ -1936,4 +1913,5 @@
+ 		break;
+ 	}
++	CommitEvents();
+ }
+ 
+@@ -2177,5 +2155,5 @@
+ 
+ 			pcView->SetFgColor( m_sCurFgColor );
+-			pcView->SetDrawingMode( DM_INVERT );
++			pcView->SetDrawingMode( DM_COPY );
+ 			pcView->DrawLine( Point( vCsrPos, vTop ), Point( vCsrPos, vBottom ) );
+ 			vCsrPos += 1.0f;
+@@ -2186,61 +2164,59 @@
+ }
+ 
+-void TextEdit::MaybeDrawString( View * pcView, float vHOffset, const char *pzString, int nLength )
+-{
+-	if( m_bPassword )
+-	{
+-		while( nLength > 0 )
+-		{
+-			int nCurLen = std::min( nLength, 32 );
+-
+-			pcView->DrawString( "********************************", nCurLen );
+-			nLength -= nCurLen;
+-		}
+-	}
+-	else
+-	{
+-		int nStart = 0;
+-
+-		if( pzString[0] == '\t' )
+-		{
+-			pcView->Sync();
+-			float x = pcView->GetPenPosition().x - vHOffset;
+-			int nSkip = TAB_STOP - int ( x ) % TAB_STOP;
+-
+-			if( nSkip < 2 )
+-			{
+-				nSkip = TAB_STOP;
+-			}
+-			pcView->MovePenBy( nSkip, 0 );
+-			nStart = 1;
+-		}
+-
+-		for( int i = nStart; i <= nLength; ++i )
+-		{
+-			if( i == nLength || pzString[i] == '\t' )
+-			{
+-				int nLen = i - nStart;
+-
+-				pcView->DrawString( pzString + nStart, nLen );
+-				nStart = i + 1;
+-				if( i != nLength && pzString[i] == '\t' )
+-				{
+-					pcView->Sync();
+-					float x = pcView->GetPenPosition().x - vHOffset;
+-					int nSkip = TAB_STOP - int ( x ) % TAB_STOP;
+-
+-					if( nSkip < 2 )
+-					{
+-						nSkip = TAB_STOP;
+-					}
+-					pcView->MovePenBy( nSkip, 0 );
+-				}
+-			}
+-		}
+-	}
+-}
++// Measure, hit-test and render exactly the same UTF-8 runs. Syllable sums
++// glyph advances. Never split a character or transmit tabs/control bytes.
++float TextEdit::LayoutRun(const char *data,int n,float x,float baseline,View *view,float hit,int *found)
++{
++	String hidden;
++	if(m_bPassword) {
++		hidden=std::string(n,'*');
++		data=hidden.c_str();
++	}
++	for(int start=0;start<n;) {
++		if(data[start]=='\t') {
++			int skip=TAB_STOP-int(x)%TAB_STOP;
++			x+=skip<2 ? TAB_STOP : skip;
++			if(found && x>hit) { *found=start; return x; }
++			++start;
++			continue;
++		}
++		int end=start;
++		while(end<n && data[end]!='\t') {
++			int bytes=utf8_char_length(data[end]);
++			if(bytes<=0 || end+bytes>n) return x;
++			if(end+bytes-start>512) break;
++			end+=bytes;
++		}
++		const char *run=data+start;
++		int len=end-start;
++		float width=0;
++		for(int j=0;j<len;++j) {
++			const unsigned char c=run[j];
++			if(c<32 || c>=127 || m_ascii[c-32]<=0) {
++				width+=GetStringWidth(run+j,len-j);
++				break;
++			}
++			width+=m_ascii[c-32];
++		}
++		if(found && x+width>hit) {
++			*found=start+(hit<=x ? 0 : GetStringLength(run,len,hit-x,false));
++			return x;
++		}
++		if(view && x<=view->GetBounds().right && x+width>=view->GetBounds().left) {
++			view->MovePenTo(x,baseline);
++			view->DrawString(run,len);
++		}
++		x+=width;
++		start=end;
++	}
++	return x;
++}
+ 
+ void TextEdit::RenderLine( View * pcView, int y, float vHOffset, float vVOffset, bool bClear )
+ {
++	auto fill=[pcView](const Rect& area) {
++		Rect clipped = area & pcView->GetBounds();
++		if(clipped.IsValid()) pcView->FillRect(clipped);
++	};
+ 	Rect cBounds = GetBounds();
+ 
+@@ -2255,6 +2231,6 @@
+ 
+ 		pcView->SetFgColor( m_sCurBgColor );
+-		pcView->FillRect( Rect( cBounds.left + vHOffset, cBounds.top, cBounds.right + vHOffset, cBounds.top + vTop - 1.0f ) );
++		fill( Rect( cBounds.left + vHOffset, cBounds.top, cBounds.right + vHOffset, cBounds.top + vTop - 1.0f ) );
+-		pcView->FillRect( Rect( cBounds.left + vHOffset, cBounds.top + vBottom + 1, cBounds.right + vHOffset, cBounds.bottom ) );
++		fill( Rect( cBounds.left + vHOffset, cBounds.top + vBottom + 1, cBounds.right + vHOffset, cBounds.bottom ) );
+ 	}
+ 
+@@ -2325,5 +2301,5 @@
+ 			if( bClear )
+ 			{
+-				pcView->FillRect( Rect( x + vHOffset, vTop, nTmp + vHOffset, vBottom ) );
++				fill( Rect( x + vHOffset, vTop, nTmp + vHOffset, vBottom ) );
+ 			}
+ 			x = nTmp;
+@@ -2334,5 +2310,5 @@
+ 			float nTmp = GetPixelPosX( m_cBuffer[y], l1 + l2 );
+ 
+-			pcView->FillRect( Rect( x + vHOffset, vTop, nTmp + vHOffset, vBottom ) );
++			fill( Rect( x + vHOffset, vTop, nTmp + vHOffset, vBottom ) );
+ 			x = nTmp;
+ 		}
+@@ -2340,5 +2316,5 @@
+ 		if( bClear )
+ 		{
+-			pcView->FillRect( Rect( x + vHOffset, vTop, cBounds.right + vHOffset, vBottom ) );
++			fill( Rect( x + vHOffset, vTop, cBounds.right + vHOffset, vBottom ) );
+ 		}
+ 	}
+@@ -2348,10 +2324,11 @@
+ 		{
+ 			pcView->SetFgColor( m_sCurBgColor );
+-			pcView->FillRect( Rect( cBounds.left + vHOffset, vTop, cBounds.right + vHOffset, vBottom ) );
++			fill( Rect( cBounds.left + vHOffset, vTop, cBounds.right + vHOffset, vBottom ) );
+ 		}
+ 	}
+ 	if( y >= 0 && y < int ( m_cBuffer.size() ) && m_cBuffer[y].empty(  ) == false )
+ 	{
+-		pcView->MovePenTo( LEFT_BORDER + vHOffset, floor( vTop + m_sFontHeight.ascender + m_sFontHeight.line_gap - 1.0f ) );
++		float pen=LEFT_BORDER+vHOffset;
++		const float baseline=floor(vTop+m_sFontHeight.ascender+m_sFontHeight.line_gap-1.0f);
+ 
+ 		if( bRegionActive )
+@@ -2361,5 +2338,5 @@
+ 				pcView->SetBgColor( m_sCurBgColor );
+ 				pcView->SetFgColor( m_sCurFgColor );
+-				MaybeDrawString( pcView, vHOffset, m_cBuffer[y].c_str(), l1 );
++				pen=LayoutRun(m_cBuffer[y].c_str(), l1,pen,baseline,pcView);
+ 			}
+ 			if( l2 > 0 )
+@@ -2367,5 +2344,5 @@
+ 				pcView->SetBgColor( m_sCurFgColor );
+ 				pcView->SetFgColor( m_sCurBgColor );
+-				MaybeDrawString( pcView, vHOffset, m_cBuffer[y].c_str() + nStart, l2 );
++				pen=LayoutRun(m_cBuffer[y].c_str() + nStart, l2,pen,baseline,pcView);
+ 			}
+ 			if( l3 > 0 )
+@@ -2373,5 +2350,5 @@
+ 				pcView->SetBgColor( m_sCurBgColor );
+ 				pcView->SetFgColor( m_sCurFgColor );
+-				MaybeDrawString( pcView, vHOffset, m_cBuffer[y].c_str() + nEnd, l3 );
++				pen=LayoutRun(m_cBuffer[y].c_str() + nEnd, l3,pen,baseline,pcView);
+ 			}
+ 		}
+@@ -2380,5 +2357,5 @@
+ 			pcView->SetBgColor( m_sCurBgColor );
+ 			pcView->SetFgColor( m_sCurFgColor );
+-			MaybeDrawString( pcView, vHOffset, m_cBuffer[y].c_str(), m_cBuffer[y].size(  ) );
++			pen=LayoutRun(m_cBuffer[y].c_str(), m_cBuffer[y].size(  ),pen,baseline,pcView);
+ 		}
+ 	}
+@@ -2397,6 +2374,8 @@
+ 
+ 		SetFgColor( m_sCurBgColor );
+-		FillRect( Rect( cUpdateRect.left, 0, cUpdateRect.right, TOP_BORDER - 1 ) );
+-		FillRect( Rect( 0, cUpdateRect.top, LEFT_BORDER - 1, cUpdateRect.bottom ) );
++		Rect top=Rect(cUpdateRect.left,0,cUpdateRect.right,TOP_BORDER-1) & GetBounds();
++		Rect side=Rect(0,cUpdateRect.top,LEFT_BORDER-1,cUpdateRect.bottom) & GetBounds();
++		if(top.IsValid()) FillRect(top);
++		if(side.IsValid()) FillRect(side);
+ 
+ 
+@@ -2733,5 +2712,5 @@
+ 					String cBuffer;
+ 
+-					GetRegion( &cBuffer );
++					if(!GetRegion(&cBuffer)) return true;
+ 					Delete();
+ 					CommitEvents();
+@@ -2752,9 +2731,5 @@
+ 					if( nError == 0 )
+ 					{
+-						if( m_bRegionActive )
+-						{
+-							Delete();
+-						}
+-						InsertString( NULL, pzBuffer );
++						ReplaceSelection( pzBuffer );
+ 					}
+ 					cClipboard.Unlock();
+@@ -2796,9 +2771,5 @@
+ 				if( nError == 0 )
+ 				{
+-					if( m_bRegionActive )
+-					{
+-						Delete();
+-					}
+-					InsertString( NULL, pzBuffer );
++					ReplaceSelection( pzBuffer );
+ 				}
+ 				cClipboard.Unlock();
+@@ -2827,9 +2798,5 @@
+ 			if( m_pcParent->FilterKeyStroke( &cStr ) )
+ 			{
+-				if( m_bRegionActive )
+-				{
+-					Delete();
+-				}
+-				InsertString( NULL, cStr.c_str() );
++				ReplaceSelection( cStr.c_str() );
+ 				m_vCsrGfxPos = -1.0f;
+ 			}
+@@ -2951,5 +2918,5 @@
+ 			String cBuffer;
+ 
+-			GetRegion( &cBuffer );
++			if(!GetRegion(&cBuffer)) return true;
+ 		}
+ 		Delete();
+@@ -2963,9 +2930,5 @@
+ 			if( ( m_bMultiLine || m_bNumeric == false ) || isdigit( cStr[0] ) || ( cStr[0] == '.' && int ( m_cBuffer[0].str().find( '.' ) ) == -1 )||( toupper( cStr[0] ) == 'E' && int ( m_cBuffer[0].str(  ).find( 'e' ) ) == -1 && int ( m_cBuffer[0].str(  ).find( 'E' ) ) == -1 )||( ( m_cCsrPos.x == 0 || toupper( m_cBuffer[0][m_cCsrPos.x - 1] ) == 'E' ) && ( cStr[0] == '+' || cStr[0] == '-' ) ) )
+ 			{
+-				if( m_bRegionActive )
+-				{
+-					Delete();
+-				}
+-				InsertString( NULL, cStr.c_str() );
++				ReplaceSelection( cStr.c_str() );
+ 				m_vCsrGfxPos = -1.0f;
+ 			}
+--- a/editor/gui/stdbitmaps.cpp
++++ b/editor/gui/stdbitmaps.cpp
+@@ -19,4 +19,5 @@
+  */
+ 
++// CaribeOS RV32, 2026-12-26: original arrow rasters on the shared RGB32 surface.
+ #include <assert.h>
+ 
+@@ -74,4 +75,5 @@
+ static Bitmap *g_pcBitmap = NULL;
+ 
++void caribe_release_arrow_bitmap() { delete g_pcBitmap; g_pcBitmap=nullptr; }
+ 
+ Bitmap *os::get_std_bitmap( int nBitmap, int nColor, Rect * pcRect )
+@@ -95,8 +97,8 @@
+ 		}
+ 
+-		g_pcBitmap = new Bitmap( nWidth, nHeight, CS_CMAP8, Bitmap::SHARE_FRAMEBUFFER );
++		g_pcBitmap = new Bitmap( nWidth, nHeight, CS_RGB32, Bitmap::SHARE_FRAMEBUFFER );
+ 
+-		uint8 *pRaster = g_pcBitmap->LockRaster();
+-		int nPitch = g_pcBitmap->GetBytesPerRow();
++		uint32 *pRaster = (uint32*)g_pcBitmap->LockRaster();
++		int nPitch = g_pcBitmap->GetBytesPerRow()/sizeof(uint32);
+ 
+ 		for( int i = 0; g_asBitmapDescs[i].w > 0; ++i )
+@@ -107,29 +109,15 @@
+ 			assert( w * h < MAX_BM_SIZE );
+ 
+-			for( int y = 0; y < h; ++y )
+-			{
+-				for( int x = 0; x < w; ++x )
+-				{
+-					*pRaster++ = g_asBitmapDescs[i].anRaster[y * w + x];	// Black
+-				}
+-				pRaster += nPitch - w;
+-			}
+-			for( int y = 0; y < h; ++y )
+-			{
+-				for( int x = 0; x < w; ++x )
+-				{
+-					*pRaster++ = ( g_asBitmapDescs[i].anRaster[y * w + x] == 0xff ) ? 0xff : 14;	// Gray
+-				}
+-				pRaster += nPitch - w;
+-			}
+-			for( int y = 0; y < h; ++y )
+-			{
+-				for( int x = 0; x < w; ++x )
+-				{
+-					*pRaster++ = ( g_asBitmapDescs[i].anRaster[y * w + x] == 0xff ) ? 0xff : 63;	// White
+-				}
+-				pRaster += nPitch - w;
+-			}
++			// The Syllable RGB32 DM_OVER key is 0xffffffff.
++			const uint32 ink[]={0xff000000u,0xff888888u,0x00ffffffu};
++			for(auto color:ink) {
++				for(int y=0;y<h;++y) {
++					for(int x=0;x<w;++x)
++						pRaster[x]=g_asBitmapDescs[i].anRaster[y*w+x]==0xff ? 0xffffffffu : color;
++					pRaster+=nPitch;
++				}
++			}
+ 		}
++		g_pcBitmap->UnlockRaster();
+ 	}
+ //    int nIndex = nBitmap * 3 + nColor;
+--- a/editor/gui/scrollbar.cpp
++++ b/editor/gui/scrollbar.cpp
+@@ -19,4 +19,5 @@
+  */
+ 
++// CaribeOS RV32, 2026-12-26: integral blits; skip empty scrollbar tracks.
+ #include <assert.h>
+ #include <atheos/types.h>
+@@ -757,5 +758,5 @@
+ 		cFrame.bottom = cKnobFrame.top - 1.0f;
+ 	}
+-	FillRect( cFrame );
++	if(cFrame.IsValid()) FillRect( cFrame );
+ 
+ 	cFrame = m->m_cKnobArea;
+@@ -768,5 +769,5 @@
+ 		cFrame.top = cKnobFrame.bottom + 1.0f;
+ 	}
+-	FillRect( cFrame );
++	if(cFrame.IsValid()) FillRect( cFrame );
+ 	if( m->m_nOrientation == HORIZONTAL )
+ 	{
+@@ -804,5 +805,7 @@
+ 			SetDrawingMode( DM_OVER );
+ 
+-			DrawBitmap( pcBitmap, cBmRect, cBmRect.Bounds() + Point( ( m->m_acArrowRects[i].Width(  ) + 1.0f ) * 0.5 - ( cBmRect.Width(  ) + 1.0f ) * 0.5, ( m->m_acArrowRects[i].Height(  ) + 1.0f ) * 0.5 - ( cBmRect.Height(  ) + 1.0f ) * 0.5 ) + m->m_acArrowRects[i].LeftTop(  ) );
++			Rect target=cBmRect.Bounds() + Point( ( m->m_acArrowRects[i].Width(  ) + 1.0f ) * 0.5 - ( cBmRect.Width(  ) + 1.0f ) * 0.5, ( m->m_acArrowRects[i].Height(  ) + 1.0f ) * 0.5 - ( cBmRect.Height(  ) + 1.0f ) * 0.5 ) + m->m_acArrowRects[i].LeftTop(  );
++			target.Floor();
++			DrawBitmap(pcBitmap,cBmRect,target);
+ 
+ 			SetDrawingMode( DM_COPY );

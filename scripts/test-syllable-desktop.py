@@ -84,14 +84,18 @@ def session(disk,dest,smp,bios,live=False):
 
 
 
-def build_receipt(record):
+def build_receipt(record,profile):
+    if profile=="studio" and not {"AEdit-session.elf","Terminal.elf"}<=record["images"].keys():
+        raise RuntimeError("unverified Studio applications: run studio-check")
+    if profile=="terminal" and "Terminal.elf" not in record["images"]:
+        raise RuntimeError("unverified Terminal: run terminal-check")
     # Separate file names from their digests in the published inventory.
     return {**record,**{key:[{"path":name,"sha256":digest} for name,digest in record[key].items()]
                         for key in ("sources","patches")}}
 
 
 def profile_name(argv):
-    for option,profile in (("--terminal","terminal"),("--tasks","tasks"),("--stacked","workspace"),("--dock","dock")):
+    for option,profile in (("--studio","studio"),("--terminal","terminal"),("--tasks","tasks"),("--stacked","workspace"),("--dock","dock")):
         if option in argv: return profile
     return "desktop"
 
@@ -107,13 +111,16 @@ def main():
     suite.add_argument("--dock",action="store_true")
     suite.add_argument("--stacked",action="store_true")
     suite.add_argument("--tasks",action="store_true")
+    suite.add_argument("--studio",action="store_true")
     suite.add_argument("--terminal",action="store_true")
     args=p.parse_args()
     if (args.stacked or args.tasks) and args.live: p.error("use --dock --live for an interactive session")
     profile=profile_name(sys.argv[1:])
-    initrd=BUILD/("initrd-"+(profile if profile in ("desktop","terminal") else "dock")+".img")
+    initrd=BUILD/("initrd-"+(profile if profile in ("desktop","terminal","studio") else "dock")+".img")
     run_session=session
-    if args.terminal:
+    if args.studio:
+        from syllable_studio import session as run_session
+    elif args.terminal:
         from syllable_terminal import session as run_session
     elif profile!="desktop":
         from functools import partial
@@ -134,12 +141,14 @@ def main():
     if not provider["linked"] or provider["missing"]: raise RuntimeError("missing FileBrowser providers")
     check(OUT/"FileBrowser-session.elf",provider["imageSha256"])
     if (browser or not (DESK/"result.json").exists() or
-            (args.terminal and not (DESK/"Terminal.elf").exists())):
+            ((args.studio or args.terminal) and not (DESK/"Terminal.elf").exists()) or
+            (args.studio and not (DESK/"AEdit-session.elf").exists())):
         run([sys.executable,"scripts/syllable_desktop.py"])
     record=json.loads((DESK/"result.json").read_text())
     if not record.get("linked") or record.get("browserBuild")!=sha(OUT/"result.json"):
         raise RuntimeError("stale desktop providers: run desktop-check")
     for name,digest in record["images"].items(): check(DESK/name,digest)
+    inventory=build_receipt(record,profile)
     run(["make",initrd.relative_to(ROOT).as_posix(),"PYTHON="+Path(sys.executable).as_posix()])
     if initrd.stat().st_size>16*1024*1024: raise RuntimeError("CaribeBootX initrd limit")
     inputs={"kernel":KERNEL,"boot":BUILD/"caribe_rv32.elf","initrd":initrd}
@@ -151,16 +160,24 @@ def main():
         updater=[sys.executable,ROOT/"scripts/update-hfs-kernel.py",disk]
         run([*updater,KERNEL,"--allow-grow"])
         run([*updater,initrd,"--path","/initrd.img","--allow-grow"])
+        if args.studio and args.matrix:
+            from syllable_editor_edge import make_fixture, session as edge_session
+            fixture=Path(t)/"editor-edge.img"
+            make_fixture(initrd,fixture)
+            digests["editorEdgeInitrd"]=sha(fixture)
         cases=[(1,"default"),(2,"default"),(2,str(SECURE))]
         for smp,bios in cases if args.matrix else [(args.smp,"default")]:
             name=("opensbi" if bios=="default" else "securesbi")+f"-smp{smp}"
             dest=report/name
             dest.mkdir(exist_ok=True)
             runs.append(dict(case=name,**run_session(disk,dest,smp,bios,args.live)))
+            if args.studio and args.matrix:
+                check(fixture,digests["editorEdgeInitrd"])
+                runs[-1]["edge"]=edge_session(KERNEL,fixture,dest/"edge",smp,bios)
             print(name,"PASS",flush=True)
     for name,path in inputs.items(): check(path,digests[name])
     result.write_text(json.dumps({"result":"PASS","runs":runs,"live":args.live,
-                                  "secureFirmware":None,**digests,"build":build_receipt(record)},indent=2)+"\n")
+                                  "secureFirmware":None,**digests,"build":inventory},indent=2)+"\n")
 
 
 if __name__=="__main__":

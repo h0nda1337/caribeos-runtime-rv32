@@ -23,6 +23,13 @@ an authentic Syllable AppServer decorator running in userspace. See
 [graphics commands and boundaries](docs/GRAPHICS_V0_1.md). This is not yet a
 complete Syllable Desktop; Wayland and X11 remain unavailable.
 
+For the [Studio profile](docs/SYLLABLE_STUDIO.md), run
+`.\testproject.ps1 -Mode studio -Smp 2` from this directory on the matching
+development branch. Use the Syllable Dock to open FileBrowser, then
+double-click `lib` and `caribe.note` to open the actual AEdit 2.3 alongside
+Terminal. Edits are in memory only. Use Quit in the Dock to end the session.
+`-Mode studio-check` rebuilds the providers and tests the three boot profiles.
+
 On `develop/syllable-native-v0.2`, the [native Dock session](docs/SYLLABLE_DOCK.md)
 starts Syllable AppServer, Desktop and Dock in separate RV32 processes.
 Run `.\testproject.ps1 -Mode dock` after building the matching XNU kernel

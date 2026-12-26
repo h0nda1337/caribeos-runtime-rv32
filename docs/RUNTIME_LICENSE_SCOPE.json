@@ -29,6 +29,14 @@
                               "scripts/syllable_apps.py",
                               "scripts/syllable_session.py",
                               "scripts/test-syllable-heap.py",
+                              "scripts/syllable_editor_edge.py",
+                              "scripts/syllable_editor.py",
+                              "ports/syllable/server-native/caribe_clipboard.cpp",
+                              "ports/syllable/server-native/caribe_clipboard.h",
+                              "ports/syllable/server-native/caribe_document.h",
+                              "userland/syllable_editor.cpp",
+                              "scripts/syllable_studio.py",
+                              "tests/test_syllable_studio.py",
                               "scripts/test-syllable-tools.py",
                               "tests/test_syllable_tools.py",
                               "userland/desktop_abi_probe.c",
@@ -384,6 +392,11 @@
                               }
                           ],
     "reviewedNonCodeBoundaries":  [
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-editor.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Adaptations of the AEdit and libsyllable sources retain the Syllable notices and upstream per-file terms."
+                                      },
                                       {
                                           "path": "ports/syllable/server-patches/desktop-terminal.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",

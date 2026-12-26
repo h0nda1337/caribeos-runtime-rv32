@@ -1,6 +1,7 @@
 // Copyright (c) 2026 h0nda1337
 // SPDX-License-Identifier: BSD-2-Clause
 #include "caribe_session.h"
+#include "caribe_document.h"
 #include "caribe_tasks.h"
 #include "caribe_surface.h"
 #include <atheos/messages.h>
@@ -19,7 +20,7 @@
 #include <unistd.h>
 
 // This process never creates windows, threads or bitmap mappings. Only this
-// single-threaded session owner launches GUI clients. A client supplies a directory,
+// single-threaded session owner launches GUI clients. A client supplies a path,
 // never an executable name or a shell command.
 namespace {
 struct Resources {
@@ -168,8 +169,11 @@ int main(int argc,char **argv) {
     Child desktop{"Desktop","/bin/Desktop"},dock{"Dock","/bin/Dock"},browser{"FileBrowser","/bin/FileBrowser"};
     Child about{"About","/bin/About"};
     Child terminal{"Terminal","/bin/Terminal"};
+    Child editor{"AEdit","/bin/AEdit"};
     struct stat image{};
     const bool has_terminal=with_dock && !stat(terminal.executable,&image) && S_ISREG(image.st_mode);
+    const bool has_editor=with_dock && !stat(editor.executable,&image) && S_ISREG(image.st_mode);
+    if(has_editor && setenv("CARIBE_STUDIO","1",1)) return 3;
     Child server{"AppServer","/bin/appserver"};
     bool ok=server.start() && server.wait_server() && (with_dock ? dock.start() : desktop.start());
     bigtime_t stop_deadline=0;
@@ -177,7 +181,8 @@ int main(int argc,char **argv) {
         // An exec can still be registering its Application port when Logout
         // arrives. Accept registrations, but no more launches, during the drain.
         if(stop_deadline) {
-            if(!desktop.pending() && !dock.pending() && !browser.pending() && !about.pending() && !terminal.pending()) break;
+            if(!desktop.pending() && !dock.pending() && !browser.pending() && !about.pending() &&
+               !terminal.pending() && !editor.pending()) break;
             if(get_system_time()>=stop_deadline) {
                 fprintf(stderr,"session: application registration timeout\n");
                 ok=false;
@@ -194,7 +199,7 @@ int main(int argc,char **argv) {
         if(!caribe_peer_receive(listener,&code,bytes,sizeof(bytes),100000,&size,&peer)) {
             Child *source=peer.pid==desktop.pid ? &desktop : peer.pid==dock.pid ? &dock :
                           peer.pid==browser.pid ? &browser : peer.pid==about.pid ? &about :
-                          peer.pid==terminal.pid ? &terminal : nullptr;
+                          peer.pid==terminal.pid ? &terminal : peer.pid==editor.pid ? &editor : nullptr;
             if(source && source->pid>0 && !peer.reply) {
                 if(code==caribe_session::Ready && !size && peer.events>0 && source->events==-1) {
                     // XNU attests the sending PID and ownership of the event endpoint.
@@ -212,6 +217,14 @@ int main(int argc,char **argv) {
                         if(ok) ok=desktop.start();
                     } else if(source==&desktop && has_terminal && !stop_deadline && !terminal.pid) {
                         ok=terminal.start();
+                    }
+                } else if(!stop_deadline && source->events>0 && !peer.events &&
+                          code==caribe_session::Edit && has_editor && !editor.pid) {
+                    if(source==&dock && !size) ok=editor.start();
+                    if(source==&browser && size) {
+                        static caribe_document::Buffer document;
+                        if(caribe_document::load(bytes,size,document)>=0) ok=editor.start(bytes);
+                        else puts("[session] declined unsupported document");
                     }
                 } else if(!stop_deadline && source->events>0 && !peer.events && (source==&desktop || source==&dock)) {
                     if(code==caribe_session::Open && !browser.pid && directory(bytes,size))
@@ -231,9 +244,11 @@ int main(int argc,char **argv) {
             perror("session: receive"); ok=false;
         }
         int result=browser.poll();
-        if(result<0 || about.poll()<0 || terminal.poll()<0 || desktop.poll() || dock.poll() || server.poll()) ok=false;
+        if(result<0 || about.poll()<0 || terminal.poll()<0 || editor.poll()<0 ||
+           desktop.poll() || dock.poll() || server.poll()) ok=false;
         if(result==1 && once) stop_deadline=get_system_time()+5000000;
     }
+    if(!editor.stop()) ok=false;
     if(!terminal.stop()) ok=false;
     if(!browser.stop()) ok=false;
     if(!about.stop()) ok=false;

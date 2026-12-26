@@ -10,11 +10,13 @@ import subprocess
 import tempfile
 from pathlib import Path
 from syllable_apps import BASE, FB, GIT, OUT, PATCHES, REV, ROOT, Build, check, sha
+from syllable_editor import AEDIT, editor as build_editor
 from syllable_filebrowser import catalog_header, catalog_ids, encode_catalog, resource_bytes, undefined_symbols
 
 DESK=OUT/"session"
 SRC="system/apps/desktop/"
 ATERM="system/apps/utils/aterm"
+PARTS=("services","desktop","supervisor","dock","keymap","terminal","editor")
 KEYMAP={"system/apps/utils/keymapconv/keymapconv.cpp":"keymapconv.cpp",
         "system/sys/include/appserver/keymap.h":"appserver/keymap.h",
         "system/other/keymaps/American.map":"American.map"}
@@ -54,7 +56,7 @@ def session_receipt(serial,smp,secure,live=False,*,dock=False):
     if dock and not live: children.extend(["FileBrowser","About"])
     elif not dock: children.append("FileBrowser")
     else:
-        children.extend(re.findall(r"^\[session\] started (FileBrowser|About|Terminal) pid=\d+\r?$",trace,re.M))
+        children.extend(re.findall(r"^\[session\] started (FileBrowser|About|Terminal|AEdit) pid=\d+\r?$",trace,re.M))
     starts=re.findall(r"^\[session\] started (\S+) pid=(\d+)\r?$",trace,re.M)
     exits=re.findall(r"^\[session\] reaped (\S+) pid=(\d+) exit=0\r?$",trace,re.M)
     if [name for name,_ in starts]!=children or sorted(starts)!=sorted(exits):
@@ -73,13 +75,15 @@ def session_receipt(serial,smp,secure,live=False,*,dock=False):
             markers.append(f"[session] verified AppServer pid={pid} port={ports[0]}")
         else:
             markers.append(f"[AppServer] joined app worker owner={pid}")
-        if app in ("Dock","Desktop","Terminal"): markers.append(f"[session] registered {app} pid={pid}")
+        if app in ("Dock","Desktop","Terminal","AEdit"): markers.append(f"[session] registered {app} pid={pid}")
         if not all(re.search(re.escape(m)+r"\r?$",trace,re.M) for m in markers):
             raise RuntimeError("bad process lifecycle: "+app)
-    if any(images.get(name) for name in ("appserver","Desktop","Dock","FileBrowser","About","Terminal")):
+    if any(images.get(name) for name in ("appserver","Desktop","Dock","FileBrowser","About","Terminal","AEdit")):
         raise RuntimeError("unaccounted image")
     if trace.count("[FileBrowser] window worker joined and shared areas released PASS")!=children.count("FileBrowser"):
         raise RuntimeError("missing FileBrowser teardown")
+    if trace.count("[AEdit] window worker joined PASS")!=children.count("AEdit"):
+        raise RuntimeError("missing AEdit teardown")
     if not live:
         expected=["d:bin","d:lib"] if dock else ["f:caribe-release","f:os-release"]
         for client,names in (("Desktop",["d:CaribeOS","d:Documents"]),("FileBrowser",expected)):
@@ -98,7 +102,7 @@ class SessionBuild(Build):
         if not self.base.get("linked") or self.base.get("revision")!=REV: raise ValueError("need browser build")
         check(OUT/"FileBrowser-session.elf",self.base["imageSha256"])
         check(FB/"libsyllable.a",self.base["librarySha256"])
-        for entry in subprocess.check_output([*GIT,"ls-tree","-rz",REV,SRC+"desktop",SRC+"dock",ATERM,*KEYMAP]).split(b"\0"):
+        for entry in subprocess.check_output([*GIT,"ls-tree","-rz",REV,SRC+"desktop",SRC+"dock",ATERM,AEDIT,*KEYMAP]).split(b"\0"):
             if entry:
                 fields,path=entry.split(b"\t",1)
                 self.blobs[path.decode()]=fields.split()[2].decode()
@@ -117,10 +121,11 @@ class SessionBuild(Build):
         locales=re.search(r"(?m)^CATALOGS = (.+)$",make)[1].split()
         items={}
         if unit=="dock":
-            icon=self.source(ATERM+"/icon48x48.png","session/aterm/icon48x48.png").read_bytes()
-            if icon[:8]!=b"\x89PNG\r\n\x1a\n" or struct.unpack_from(">II",icon,16)!=(48,48):
-                raise ValueError("invalid upstream Terminal icon")
-            items["terminal.png"]=icon
+            for key,source in (("terminal",ATERM+"/icon48x48.png"),("editor",AEDIT+"pixmaps/icon48x48.png")):
+                icon=self.source(source,"session/dock/"+key+".png").read_bytes()
+                if icon[:8]!=b"\x89PNG\r\n\x1a\n" or struct.unpack_from(">II",icon,16)!=(48,48):
+                    raise ValueError("invalid upstream "+key+" icon")
+                items[key+".png"]=icon
         for image in images:
             data=self.fetch(unit,image).read_bytes()
             if not data.startswith(b"\x89PNG\r\n\x1a\n"): raise ValueError(image)
@@ -188,11 +193,15 @@ class SessionBuild(Build):
         check(OUT/"sapplication.cpp",self.base["units"]["sapplication.cpp"]["sourceSha256"])
         shutil.copyfile(OUT/"sapplication.cpp",DESK/"sapplication.cpp")
         self.apply("protocol")
-        tasks=ROOT/"ports/syllable/server-native/caribe_tasks.cpp"
-        shutil.copyfile(tasks,DESK/tasks.name)
+        adapters=[]
+        for name in ("caribe_tasks","caribe_clipboard"):
+            source=ROOT/"ports/syllable/server-native"/(name+".cpp")
+            shutil.copyfile(source,DESK/source.name)
+            adapters.append(self.compile(DESK/source.name))
+            key="taskAdapter" if name=="caribe_tasks" else "clipboardAdapter"
+            self.record[key]={p.name:sha(p) for p in (source,source.with_suffix(".h"))}
         self.server(DESK,{name+".o":DESK/(name+".cpp") for name in ("sapplication",*units)},
-                    [self.compile(DESK/tasks.name)])
-        self.record["taskAdapter"]={p.name:sha(p) for p in (tasks,tasks.with_suffix(".h"))}
+                    adapters)
         self.record.setdefault("images",{})["appserver.elf"]=sha(DESK/"appserver.elf")
 
     def supervisor(self):
@@ -216,10 +225,16 @@ class SessionBuild(Build):
             self.source(ATERM+"/"+name,"session/aterm/"+name)
         self.apply("terminal")
         self.compiler.append("-I"+str(DESK/"aterm"))
-        objects=[self.compile(DESK/"aterm"/name) for name in names]
-        objects.append(self.compile(ROOT/"userland/syllable_terminal.cpp"))
+        try:
+            objects=[self.compile(DESK/"aterm"/name) for name in names]
+            objects.append(self.compile(ROOT/"userland/syllable_terminal.cpp"))
+        finally:
+            self.compiler.pop()
         check(OUT/"font.o",self.base["units"]["font.cpp"]["objectSha256"])
         self.link("Terminal",[*objects,OUT/"font.o"])
+
+    def editor(self):
+        build_editor(self)
 
     def keymap(self):
         folder=DESK/"keymap"
@@ -253,8 +268,7 @@ class SessionBuild(Build):
                 raise ValueError("run the full session build after changing the base or another failed part")
         self.record["browserBuild"]=browser
         self.record["linked"]=False
-        parts=("services","desktop","supervisor","dock","keymap","terminal")
-        pending=list(parts) if part is None else self.record.get("pending",[part])
+        pending=list(PARTS) if part is None else self.record.get("pending",[part])
         for i,name in enumerate(pending):
             self.record["inProgress"]=name
             self.record["pending"]=pending[i:]
@@ -268,5 +282,5 @@ class SessionBuild(Build):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
-    parser.add_argument("--part",choices=("services","desktop","supervisor","dock","keymap","terminal"))
+    parser.add_argument("--part",choices=PARTS)
     SessionBuild().make(parser.parse_args().part)
