@@ -411,10 +411,15 @@ Only a local build requests two wallpapers from that revision under
 `system/apps/utils/Builder/resources/wallpapers/`: `Adrian/Syllable Curve.png`
 and `Dmitry/Syllable-dark-RGB.png`. Directory names are provenance, not
 license grants. Their redistribution rights have not been established.
-The source tree includes SHA-256 checks, not the files, rendered copies
-or a redistributable image. Do not publish the resulting initrd, disk
-or captures as release assets. The decoder uses the existing libpng and
-zlib providers under their original terms.
+The README documents one guest session with an unedited
+[QEMU screenshot](docs/screenshots/syllable-desktop-rv32.png). It shows
+Syllable's icons and part of Syllable Curve behind the application windows.
+The frame is `opensbi-smp2/work/saved.png` from `graphical-check`; see the
+[RGB reference](docs/evidence/syllable-work-20261227/graphical-work.json).
+This illustration is not a standalone wallpaper or a grant to reuse the
+artwork under the runtime license. No source wallpapers are included.
+Do not publish the initrd, disk or captures as release assets. The decoder
+uses the existing libpng and zlib providers under their original terms.
 
 ### Work File Drag and Drop
 

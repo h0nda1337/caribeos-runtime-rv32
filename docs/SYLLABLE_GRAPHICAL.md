@@ -55,8 +55,9 @@ change, each document loads in AEdit, and each session releases its
 processes, descriptors, shared views and private buffers. The
 [15 RGB states](evidence/syllable-work-20261227/workstation.json) include
 two identical relaunches. Local data is kept under
-`build/syllable-workstation-gates/`. Neither the virtual disk nor
-third-party artwork is part of this repository.
+`build/syllable-workstation-gates/`. The virtual disk and source wallpaper
+files stay local. The [README screenshot](../README.md) shows the separate
+graphical Work test.
 
 ## Run without the runner
 

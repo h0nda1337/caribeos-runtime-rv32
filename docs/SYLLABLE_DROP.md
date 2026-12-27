@@ -60,5 +60,5 @@ case checks two successive RGB matches per state, PID-bound delivery,
 PTY traffic, file contents from a separate Bash, buffer reclamation and
 shutdown. OpenSBI runs both on one and two harts; SecureSBI runs both on
 two. Inspect `build/syllable-drop-gates/verification.json` and the local
-per-boot PNGs and serial logs. No disk, screenshots or vendor assets are
-distributed here.
+per-boot PNGs and serial logs. The README illustrates the separate direct
+boot test. The disk and the isolated drop-check captures stay local.
