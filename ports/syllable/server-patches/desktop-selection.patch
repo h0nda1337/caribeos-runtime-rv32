@@ -1,0 +1,438 @@
+--- a/aterm/tview.h
++++ b/aterm/tview.h
+@@ -32,6 +32,7 @@
+ 
+ void caribe_terminal_key(const char *bytes, int count);
+ void caribe_terminal_size(int columns,int rows);
++const char *caribe_terminal_paste(const char *text);
+ 
+ #define	ATTR_FG_MASK	0x000f
+ #define ATTR_BG_MASK	0x00f0
+@@ -89,6 +90,9 @@
+ 	virtual void AttachedToWindow( void );
+ 	virtual void Paint( const Rect & cUpdateRect );
+ 	virtual void KeyDown( const char *pzString, const char *pzRawString, uint32 nQualifiers );
++	void MouseDown(const Point &point, uint32 buttons) override;
++	void MouseUp(const Point &point, uint32 buttons, Message *data) override;
++	void MouseMove(const Point &point, int code, uint32 buttons, Message *data) override;
+ 	void FrameSized( const Point & cDelta );
+ 
+ 	// From TermView:
+@@ -115,6 +119,8 @@
+ 	Color32_s GetAttrBgColor( int nAttrib );
+ 	uint GetStartBoundary( TextLine * pcLineBuf, uint pos );
+ 	uint GetEndBoundary( TextLine * pcLineBuf, uint pos );
++	Point SelectionCell(Point p) const;
++	void ClearSelection();
+ 	void SortSelection( IPoint * pcPnt1, IPoint * pcPnt2 );
+ 	void HighlightSelection();
+ 	void RemoveSelection();
+--- a/aterm/tview.cpp
++++ b/aterm/tview.cpp
+@@ -18,6 +18,7 @@
+  */
+ 
+ // CaribeOS RV32 port, 2026-12-26: PTY via the application controller.
++// CaribeOS RV32, 2026-12-27: bounded selection and acknowledged Syllable clipboard.
+ #include <algorithm>
+ #include <stdio.h>
+ #include <string.h>
+@@ -32,6 +33,9 @@
+ #include <util/application.h>
+ #include <gui/window.h>
+ #include <util/message.h>
++#include <util/clipboard.h>
++#include <atheos/time.h>
++#include "caribe_document.h"
+ #include "tview.h"
+ 
+ #include <string>
+@@ -215,6 +219,8 @@
+ 	m_bIsSelecting = false;
+ 	m_bIsSelectingWords = false;
+ 	m_bIsSelRangeValid = false;
++	m_bIsSelRangeRect = false;
++	m_cSelectStart = m_cSelectEnd = Point(0,0);
+ 	m_nLastClickTime = 0;
+ 	m_bAlternateCursorKeys = false;
+ 
+@@ -391,6 +397,7 @@
+ {
+ 	Rect cBounds = GetBounds();
+ 	if(m_cCharSize.x < 1 || m_cCharSize.y < 1) return;
++	ClearSelection();
+ 
+ 	int nWidth  = std::max( 10,(int)((cBounds.Width() + 1.0f ) / m_cCharSize.x));
+ 	int nHeight = (int)((cBounds.Height() + 1.0f ) / m_cCharSize.y);
+@@ -420,7 +427,22 @@
+ }
+ 
+ 
+-#ifndef CARIBE_SYLLABLE_READONLY
++// The selection is a pair of visible cells in the scrollback buffer.
++Point TermView::SelectionCell(Point p) const
++{
++	const int x = std::clamp(int(p.x/m_cCharSize.x),0,m_cCurCharMapSize.x-1);
++	const int y = std::clamp(int(p.y/m_cCharSize.y),0,m_cCurCharMapSize.y-1);
++	// Keep a half-cell margin for SortSelection's inclusive right boundary.
++	return Point((x+0.625f)*m_cCharSize.x,(y-m_nScrollPos+0.5f)*m_cCharSize.y);
++}
++
++void TermView::ClearSelection()
++{
++	if(m_bIsSelRangeValid) RemoveSelection();
++	m_bIsSelRangeValid=m_bIsSelecting=m_bIsSelectingWords=false;
++	m_nLastClickTime=0;
++}
++
+ /**
+  * Copy selection to clipboard
+  *
+@@ -481,7 +503,7 @@
+ 			}
+ 			else
+ 			{
+-				nMaxX = pcLineBuf->m_nMaxLength - 1;
++				nMaxX = m_cCurCharMapSize.x - 1;
+ 			}
+ 		}
+ 
+@@ -502,19 +524,18 @@
+ 			nMaxX = pcLineBuf->m_nMaxLength - 1;
+ 		}
+ 
+-		for( int x = nMaxX; x >= nMinX; --x )
+-		{
+-			if( !isspace( pcLineBuf->m_pCharMap[x] ) )
+-			{
+-				nMaxX = x;
+-				break;
+-			}
+-		}
++		// A TextLine has spare columns. Never copy hidden cells or padding.
++		nMaxX=std::min(nMaxX,m_cCurCharMapSize.x-1);
++		while(nMaxX>=nMinX && pcLineBuf->m_pCharMap[nMaxX]==' ') --nMaxX;
+ 		for( int q = nMinX; q < nMaxX + 1; q++ )
+ 		{
+ 			char bfr[8];
+ 			uint nLen = unicode_to_utf8( bfr, pcLineBuf->m_pCharMap[q] );
+ 
++			if(!nLen || nLen>4 || cBuffer.size()+nLen>caribe_document::limit) {
++				GetWindow()->SetTitle("Terminal : Selection too long");
++				return;
++			}
+ 			cBuffer.append( bfr, nLen );
+ 		}
+ 		if( y != cPnt2.y )
+@@ -522,21 +543,18 @@
+ 			cBuffer += '\n';
+ 		}
+ 	}
++	if(cBuffer.empty() || !caribe_document::valid(cBuffer.data(),cBuffer.size())) return;
+ 	Clipboard cClipboard;
+ 
+ 	cClipboard.Lock();
+ 	cClipboard.Clear();
+ 	Message *pcData = cClipboard.GetData();
+ 
+-	pcData->AddString( "text/plain", cBuffer.c_str() );
+-	cClipboard.Commit();
+-	cClipboard.Unlock();
+-
+-	RemoveSelection();
+-	m_bModified = true;
+-
+-	m_bIsSelecting = false;
+-	m_bIsSelRangeValid = false;
++	const bool saved=pcData && !pcData->AddString("text/plain",cBuffer.c_str()) &&
++	                 cClipboard.CommitChecked();
++	cClipboard.Unlock();
++	if(saved) ClearSelection();
++	else GetWindow()->SetTitle("Terminal : Copy failed");
+ }
+ 
+ 
+@@ -547,21 +565,21 @@
+ void TermView::Paste()
+ {
+ 	const char *pzBuffer;
+-	int nError;
+ 	Clipboard cClipboard;
+ 
+ 	cClipboard.Lock();
+ 	Message *pcData = cClipboard.GetData();
+ 
+-	nError = pcData->FindString( "text/plain", &pzBuffer );
++	// Never submit a command on paste or write from the window looper.
++	const char *error="Terminal : Clipboard empty";
++	if(pcData && !pcData->FindString("text/plain",&pzBuffer))
++		error=caribe_terminal_paste(pzBuffer);
+ 	cClipboard.Unlock();
+ 
+-	if( nError == 0 )
+-	{
+-		write( g_nMasterPTY, pzBuffer, strlen( pzBuffer ) );
+-	}
+-}
++	if(error) GetWindow()->SetTitle(error);
++}
+ 
++#ifndef CARIBE_SYLLABLE_READONLY
+ /**
+  * General message handle
+  *
+@@ -619,8 +637,11 @@
+  *
+  ****************************************************************************/
+ 
++#endif
+ void TermView::MouseDown( const Point & cPosition, uint32 nButtons )
+ {
++	if(m_cCharSize.x<1 || m_cCharSize.y<1) return;
++	if(GetWindow()->GetTitle()!="Terminal") GetWindow()->SetTitle("Terminal");
+ 	bigtime_t nCurTime;
+ 	Point nNewPosition;
+ 
+@@ -637,33 +658,17 @@
+ 
+ 		nCurTime = get_system_time();
+ 
+-		nNewPosition = cPosition - Point( 0, m_nScrollPos * m_cCharSize.y );
+-
+-		if( nNewPosition == m_cSelectStart && nCurTime - m_nLastClickTime < 500000 )
+-		{
+-			/* User is performing a double click */
+-			m_bIsSelectingWords = true;
+-			if( m_bIsSelRangeValid == true )
+-			{
+-				HighlightSelection();
+-				m_bModified = true;
+-			}
+-		}
+-		else
+-		{
+-			m_bIsSelectingWords = false;
+-		}
++		nNewPosition = SelectionCell(cPosition);
++		m_bIsSelectingWords=m_nLastClickTime>0 && nCurTime>=m_nLastClickTime &&
++		    nCurTime-m_nLastClickTime<500000 && nNewPosition==m_cSelectStart;
+ 		m_bIsSelecting = true;
+-		m_bIsSelRangeValid = true;
++		m_bIsSelRangeValid = m_bIsSelectingWords;
+ 		m_cSelectStart = nNewPosition;
+ 		m_cSelectEnd = m_cSelectStart;
+ 
+ 		m_nLastClickTime = nCurTime;
++		if(m_bIsSelRangeValid) HighlightSelection();
+ 		break;
+-	case 2:
+-		m_pcMenu->Open( ConvertToScreen( cPosition ) );
+-		m_pcMenu->SetTargetForItems( this );
+-		break;
+ 
+ 	default:
+ 		View::MouseDown( cPosition, nButtons );
+@@ -688,35 +693,10 @@
+ 
+ void TermView::MouseUp( const Point & cPosition, uint32 nButtons, Message * pcData )
+ {
+-	m_bIsSelecting = false;
+-
+-	if( pcData == NULL )
+-	{
+-		return;
+-	}
+-	const char *pzStr;
+-	int i;
+-
+-	for( i = 0; pcData->FindString( "file/path", &pzStr, i ) == 0; ++i )
+-	{
+-
+-		std::string cBuffer;
+-
+-		for( int j = 0; pzStr[j] != '\0'; j++ )
+-		{
+-			if( pzStr[j] == ' ' )
+-			{
+-				cBuffer += '\\';
+-			}
+-			cBuffer += pzStr[j];
+-		}
+-		cBuffer += ' ';
+-		write( g_nMasterPTY, cBuffer.c_str(), cBuffer.size(  ) );
+-	}
+-	if( i > 0 )
+-	{
+-		GetWindow()->MakeFocus(  );
+-	}
++	if(nButtons!=1 || !m_bIsSelecting) return;
++	// A short drag can end without a separate move event.
++	MouseMove(cPosition,0,1,nullptr);
++	m_bIsSelecting=false;
+ }
+ 
+ 
+@@ -748,13 +728,13 @@
+ 		new_pos = pcLineBuf->m_nMaxLength - 1;
+ 	}
+ 
+-	while( !isspace( pcLineBuf->m_pCharMap[new_pos] ) )
++	while( pcLineBuf->m_pCharMap[new_pos] != ' ' )
+ 	{
+ 		if( new_pos == 0 )
+ 			break;
+ 		new_pos--;
+ 	}
+-	while( isspace( pcLineBuf->m_pCharMap[new_pos] ) )
++	while( pcLineBuf->m_pCharMap[new_pos] == ' ' )
+ 	{
+ 		if( new_pos == ( uint )pcLineBuf->m_nMaxLength - 1 )
+ 			break;
+@@ -793,13 +773,13 @@
+ 		new_pos = pcLineBuf->m_nMaxLength - 1;
+ 	}
+ 
+-	while( !isspace( pcLineBuf->m_pCharMap[new_pos] ) )
++	while( pcLineBuf->m_pCharMap[new_pos] != ' ' )
+ 	{
+ 		if( new_pos == ( uint )pcLineBuf->m_nMaxLength - 1 )
+ 			break;
+ 		new_pos++;
+ 	}
+-	while( isspace( pcLineBuf->m_pCharMap[new_pos] ) )
++	while( pcLineBuf->m_pCharMap[new_pos] == ' ' )
+ 	{
+ 		if( new_pos == 0 )
+ 			break;
+@@ -953,7 +933,7 @@
+ 			}
+ 			else
+ 			{
+-				nMaxX = pcLineBuf->m_nMaxLength - 1;
++				nMaxX = m_cCurCharMapSize.x - 1;
+ 			}
+ 		}
+ 
+@@ -980,6 +960,10 @@
+ 		}
+ 		InvalidateLine( y + m_nScrollPos );
+ 	}
++	m_bModified=true;
++	Invalidate(Rect(0,(cPnt1.y+m_nScrollPos)*m_cCharSize.y,GetBounds().right,
++	                (cPnt2.y+m_nScrollPos+1)*m_cCharSize.y-1));
++	Flush();
+ }
+ 
+ void TermView::HighlightSelection()
+@@ -1031,7 +1015,7 @@
+ 			}
+ 			else
+ 			{
+-				nMaxX = pcLineBuf->m_nMaxLength - 1;
++				nMaxX = m_cCurCharMapSize.x - 1;
+ 			}
+ 		}
+ 
+@@ -1058,43 +1042,27 @@
+ 		}
+ 		InvalidateLine( y + m_nScrollPos );
+ 	}
++	m_bModified=true;
++	Invalidate(Rect(0,(cPnt1.y+m_nScrollPos)*m_cCharSize.y,GetBounds().right,
++	                (cPnt2.y+m_nScrollPos+1)*m_cCharSize.y-1));
++	Flush();
+ }
+ 
+ void TermView::MouseMove( const Point & cNewPos, int nCode, uint32 nButtons, Message * pcData )
+ {
+-	if( nCode == MOUSE_ENTERED )
+-	{
+-		if( m_pcSettings->GetIBeam() )
+-		{
+-			Application::GetInstance()->PushCursor( MPTR_MONO, g_anMouseImg2, POINTER2_WIDTH, POINTER2_HEIGHT, IPoint( POINTER2_WIDTH / 2, POINTER2_HEIGHT / 2 ) );
+-		}
+-		else
+-		{
+-			Application::GetInstance()->PushCursor( MPTR_MONO, g_anMouseImg1, POINTER1_WIDTH, POINTER1_HEIGHT, IPoint( POINTER1_WIDTH / 2, POINTER1_HEIGHT / 2 ) );
+-		}
+-	}
+-	else if( nCode == MOUSE_EXITED )
+-	{
+-		Application::GetInstance()->PopCursor(  );
+-	}
++	if(!(nButtons & 1)) m_bIsSelecting=false;
+ 	if( m_bIsSelecting == false )
+ 	{
+ 		return;
+ 	}
+-	RemoveSelection();
+-	if( View::GetQualifiers() & QUAL_ALT )
+-	{
+-		m_bIsSelRangeRect = true;
+-	}
+-	else
+-	{
+-		m_bIsSelRangeRect = false;
+-	}
+-	m_cSelectEnd = cNewPos - Point( 0, m_nScrollPos * m_cCharSize.y );
+-	HighlightSelection();
++	const Point next=SelectionCell(cNewPos);
++	if(next==m_cSelectEnd) return;
++	if(m_bIsSelRangeValid) RemoveSelection();
++	m_cSelectEnd=next;
++	m_bIsSelRangeValid=m_bIsSelectingWords || next!=m_cSelectStart;
++	if(m_bIsSelRangeValid) HighlightSelection();
+ 	m_bModified = true;
+ }
+-#endif
+ 
+ /**
+  * Paint event
+@@ -2474,6 +2442,7 @@
+  */
+ int TermView::Write( const char *zBuf, int nSize )
+ {
++	if(nSize>0) ClearSelection();
+ 	for( int i = 0; i < nSize; )
+ 	{
+ 		DEBUG( 6, "%03d '%c'\n", zBuf[i], ( zBuf[i] < 32 ) ? '.' : zBuf[i] );
+@@ -2514,6 +2483,7 @@
+  */
+ void TermView::ScrollBack( int nPos )
+ {
++	ClearSelection();
+ 	m_nScrollPos = m_nTotLineCnt - nPos - m_cCurCharMapSize.y;
+ 
+ 	if( m_nScrollPos < 0 )
+@@ -2539,13 +2509,24 @@
+ 		return;
+ 	}
+ 
+-#ifndef CARIBE_SYLLABLE_READONLY
++	// Pure modifiers have no raw character. Never clear a selection or
++	// emit a NUL while the user is still holding a shortcut chord.
++	if(!*pzRawString && !*pzString) return;
++	if(GetWindow()->GetTitle()!="Terminal") GetWindow()->SetTitle("Terminal");
++	if((nQualifiers & QUAL_CTRL) && (nQualifiers & QUAL_SHIFT)) {
++		if(*pzRawString=='c' || *pzRawString=='C') { Copy(); return; }
++		if(*pzRawString=='v' || *pzRawString=='V') { Paste(); return; }
++	}
++	if((nQualifiers & QUAL_CTRL) && *pzRawString==VK_INSERT) {
++		Copy();
++		return;
++	}
+ 	if( ( nQualifiers & QUAL_SHIFT ) && pzRawString[0] == VK_INSERT )
+ 	{
+ 		Paste();
+ 		return;
+ 	}
+-#endif
++	ClearSelection();
+ 
+ 	nChar = utf8_to_unicode( pzString );
+ 
+ 
+ 
+ 
+ 
+ 

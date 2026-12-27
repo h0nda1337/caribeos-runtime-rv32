@@ -21,7 +21,7 @@ SWITCHER_INPUTS={
     "images/back.png":"5841709df9c907602207d25fb80e8b6efdc4147caebc433e6d9dbecadd739fcf",
     "images/forward.png":"538b23179fd6194450db023f3096ace51f05a1ef7a7519caa49397e45c5f699c"}
 ATERM="system/apps/utils/aterm"
-PARTS=("services","desktop","supervisor","dock","keymap","terminal","editor","entries")
+PARTS=("services","desktop","supervisor","dock","keymap","editor","terminal","entries")
 KEYMAP={"system/apps/utils/keymapconv/keymapconv.cpp":"keymapconv.cpp",
         "system/sys/include/appserver/keymap.h":"appserver/keymap.h",
         "system/other/keymaps/American.map":"American.map"}
@@ -270,14 +270,21 @@ class SessionBuild(Build):
         for name in (*names,"settings.h","tview.h"):
             self.source(ATERM+"/"+name,"session/aterm/"+name)
         self.apply("terminal")
-        self.compiler.append("-I"+str(DESK/"aterm"))
+        self.apply("selection")
+        # Use AEdit's adapted libsyllable Clipboard, including CommitChecked.
+        shared=OUT/"session/editor"
+        clipboard=shared/"util/clipboard.o"
+        check(clipboard,self.record["units"]["session/editor/util/clipboard.cpp"]["objectSha256"])
+        flags=list(self.compiler)
         try:
+            self.compiler[2:2]=["-I"+str(shared/"include"),"-I"+str(DESK/"aterm")]
             objects=[self.compile(DESK/"aterm"/name) for name in names]
             objects.append(self.compile(ROOT/"userland/syllable_terminal.cpp"))
         finally:
-            self.compiler.pop()
+            self.compiler=flags
         check(OUT/"font.o",self.base["units"]["font.cpp"]["objectSha256"])
-        self.link("Terminal",[*objects,OUT/"font.o"])
+        self.link("Terminal",[*objects,clipboard,OUT/"font.o"])
+        self.record["terminalClipboard"]=sha(clipboard)
 
     def editor(self):
         build_editor(self)

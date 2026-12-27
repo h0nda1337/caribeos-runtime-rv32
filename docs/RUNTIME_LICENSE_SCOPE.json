@@ -73,6 +73,8 @@
                               "scripts/syllable_logout.py",
                               "scripts/syllable_spaces.py",
                               "scripts/syllable_reveal.py",
+                              "scripts/syllable_transfer.py",
+                              "tests/test_syllable_transfer.py",
                               "tests/test_syllable_spaces.py",
                               "tests/test_syllable_logout.py",
                               "tests/test_syllable_entries.py",
@@ -433,6 +435,11 @@
                               }
                           ],
     "reviewedNonCodeBoundaries":  [
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-selection.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "The selection changes to Syllable aterm tview.cpp and tview.h retain their original GPL-2.0-or-later notices."
+                                      },
                                       {
                                           "path": "ports/syllable/server-patches/desktop-spaces.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",

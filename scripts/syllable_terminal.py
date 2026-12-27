@@ -44,8 +44,9 @@ def verify_shells(trace,pids,live=False):
         shells.append(dict(pid=pid,owner=owner,worker=worker,keys=keys,paints=paints,
                            exit=int(end[1]),signal=int(end[2]),decoration=bool(closed)))
     if not live:
+        # Each Ctrl+C contributes exactly one ETX. A modifier is not a NUL.
         if ([(s["exit"],s["signal"],s["decoration"],s["keys"]) for s in shells]!=
-                [(0,0,False,91),(-1,1,True,55),(-1,1,False,144)]):
+                [(0,0,False,90),(-1,1,True,54),(-1,1,False,143)]):
             raise RuntimeError("wrong input, exit, hangup or decoration")
         once(rf"\[session\] stop Terminal pid={controllers[-1]} via M_QUIT")
         commands=matches(r"\[linux-exec\] execve path=/bin/(tty|uname|ls|cat|wc|head|sleep|clear|caribectl)"

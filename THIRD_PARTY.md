@@ -369,3 +369,13 @@ before redistributing the plugin, a linked Dock or an image.
 Library GPL version 2 terms. The original session protocol and tests are
 separate; the runtime BSD license does not relicense the patches, plugin,
 artwork, linked programs or other Syllable files.
+
+### Terminal selection
+
+`desktop-selection.patch` adapts the existing selection, word expansion,
+highlighting, Copy and Paste paths of the pinned Syllable aterm TermView.
+The tview.cpp and tview.h notices remain in force (Kurt Skauen,
+GPL-2.0-or-later). Terminal links the same modified upstream libsyllable
+Clipboard object as AEdit, not a replacement host clipboard. Its GNU
+Library GPL v2 terms still apply. The original PTY queue and the test
+driver are separate from both upstream components.

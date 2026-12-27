@@ -85,6 +85,17 @@ def session(disk,dest,smp,bios,live=False):
 
 
 def build_receipt(record,profile,provider=None):
+    if profile=="clipboard":
+        required=("desktop-terminal.patch","desktop-editor.patch","desktop-selection.patch")
+        units=record.get("units",{})
+        if (any(record["patches"].get(name)!=sha(PATCHES/name) for name in required) or
+                units.get("native/syllable_terminal.cpp",{}).get("sourceSha256")!=
+                sha(ROOT/"userland/syllable_terminal.cpp") or
+                any(not units.get(unit,{}).get("objectSha256") for unit in
+                    ("session/editor/util/clipboard.cpp","session/aterm/tview.cpp")) or
+                record.get("terminalClipboard")!=units["session/editor/util/clipboard.cpp"]["objectSha256"]):
+            raise RuntimeError("unverified Terminal clipboard: run clipboard-check")
+        profile="spaces"
     if profile=="spaces":
         from syllable_desktop import SWITCHER, SWITCHER_INPUTS
         required=("desktop-spaces.patch","desktop-switcher.patch","desktop-switcher-local.patch","desktop-clock.patch")
@@ -116,7 +127,8 @@ def build_receipt(record,profile,provider=None):
 
 
 def profile_name(argv):
-    for option,profile in (("--spaces","spaces"),("--writer","writer"),("--panel","panel"),("--studio","studio"),("--terminal","terminal"),
+    for option,profile in (("--clipboard","clipboard"),("--spaces","spaces"),("--writer","writer"),
+                           ("--panel","panel"),("--studio","studio"),("--terminal","terminal"),
                            ("--tasks","tasks"),("--stacked","workspace"),("--dock","dock")):
         if option in argv: return profile
     return "desktop"
@@ -136,17 +148,22 @@ def main():
     suite.add_argument("--studio",action="store_true")
     suite.add_argument("--writer",action="store_true")
     suite.add_argument("--spaces",action="store_true")
+    suite.add_argument("--clipboard",action="store_true")
     suite.add_argument("--panel",action="store_true")
     suite.add_argument("--terminal",action="store_true")
     args=p.parse_args()
     if (args.stacked or args.tasks) and args.live: p.error("use --dock --live for an interactive session")
     if args.panel and args.live: p.error("use --studio --live for the host-clock session")
+    if args.clipboard and args.live: p.error("use --spaces --live for the Clipboard session")
     profile=profile_name(sys.argv[1:])
-    studio=args.studio or args.panel or args.writer or args.spaces
-    image="writer" if args.writer or args.spaces else "studio" if studio else profile if profile in ("desktop","terminal") else "dock"
+    work=args.writer or args.spaces or args.clipboard
+    studio=args.studio or args.panel or work
+    image="writer" if work else "studio" if studio else profile if profile in ("desktop","terminal") else "dock"
     initrd=BUILD/("initrd-"+image+".img")
     run_session=session
-    if args.spaces:
+    if args.clipboard:
+        from syllable_transfer import session as run_session
+    elif args.spaces:
         from syllable_spaces import session as run_session
     elif args.writer:
         from syllable_writer import session as run_session
@@ -221,6 +238,9 @@ def main():
                 from syllable_reveal import session as reveal
                 runs[-1]["pressure"]=pressure(disk,dest/"pressure",smp,bios)
                 runs[-1]["reveal"]=reveal(disk,dest/"reveal",smp,bios)
+            if args.clipboard and args.matrix:
+                from syllable_transfer import boundaries
+                runs[-1]["boundaries"]=boundaries(disk,dest/"boundaries",smp,bios)
             print(name,"PASS",flush=True)
     for name,path in inputs.items(): check(path,digests[name])
     result.write_text(json.dumps({"result":"PASS","runs":runs,"live":args.live,

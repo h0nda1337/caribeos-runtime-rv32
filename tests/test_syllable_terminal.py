@@ -20,7 +20,7 @@ def transcripts():
         lines.extend([f"[linux-clone] real task/thread child pid={pid} parent={parent} affinity=cpu0",
                       f"[linux-process] fork child pid={pid} entered U-mode cpu=0",
                       f"[linux-exec] execve path=/bin/{command} transactional commit pid={pid} generation=1 type=EXEC PASS"])
-    for owner,keys,closed in [(7,91,0),(9,55,1),(11,144,0)]:
+    for owner,keys,closed in [(7,90,0),(9,54,1),(11,143,0)]:
         pid=owner+1
         launch(pid,owner,"bash")
         lines.extend([f"[Terminal] controller={owner} worker={0x40000000+pid} shell={pid}",
@@ -63,7 +63,7 @@ class TerminalTests(unittest.TestCase):
 
     def test_wrong_teardown_or_uart(self):
         data,pids=transcripts()
-        for old,new in [("keys=91","keys=90"),("signal=1","signal=9"),("closed=1","closed=0"),
+        for old,new in [("keys=90","keys=91"),("keys=54","keys=55"),("signal=1","signal=9"),("closed=1","closed=0"),
                         ("paints=5","paints=0"),("M_QUIT","SIGKILL"),("TermView","CaribeOS:~$")]:
             with self.subTest(new=new),self.assertRaises(RuntimeError):
                 verify_shells(data.replace(old,new,1),pids)
@@ -75,7 +75,7 @@ class TerminalTests(unittest.TestCase):
         for old,new in [("/bin/tty ","/bin/ls "),("/bin/wc ","/bin/cat "),
                         ("child pid=19 entered U-mode cpu=0","child pid=19 entered U-mode cpu=1"),
                         ("pid=23 parent=12","pid=23 parent=11"),("exit signal=2","exit signal=9"),
-                        ("pid=21 state=ZOMBIE","pid=19 state=ZOMBIE"),("keys=144","keys=145")]:
+                        ("pid=21 state=ZOMBIE","pid=19 state=ZOMBIE"),("keys=143","keys=144")]:
             with self.subTest(new=new),self.assertRaises(RuntimeError):
                 verify_shells(data.replace(old,new,1),pids)
         for leak in ("/dev/pts/0","NAME=CaribeOS","cat caribe.note"):

@@ -236,6 +236,9 @@ terms. In particular, aterm's TermView is Copyright (C) 1999 - 2001 Kurt
 Skauen, GPL-2.0-or-later. The separate controller for XNU PTYs does not
 relicense aterm, the linked GUI, the original icons or GNU Bash. See
 [third-party boundaries](THIRD_PARTY.md) before distributing any build.
+The selection and clipboard changes in `desktop-selection.patch` retain
+the same aterm GPL-2.0-or-later terms. They use the upstream libsyllable
+Clipboard provider, which retains its own GNU Library GPL v2 notice.
 
 The Studio profile additionally builds Syllable AEdit 2.3 by Kristian Van
 Der Vliet and Jonas Jarvoll (GPL-2.0-or-later). Its icons, catalogs and

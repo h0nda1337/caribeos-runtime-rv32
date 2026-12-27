@@ -76,7 +76,35 @@ A local one-boot check is `python scripts/test-syllable-desktop.py --terminal --
 
 This is one PTY pair, a US keymap, an initial 64x20 grid and a bounded
 scrollback, not a full modern terminal emulator or a general devpts mount.
-No persistent preferences, full clipboard integration, writable home or
+No persistent preferences, host clipboard integration, writable home or
 complete Unix tool suite are implied. Source patches keep their upstream
 terms; see [third-party licensing](../THIRD_PARTY.md). No upstream binary
 distribution is part of the source checkout.
+
+## Terminal and AEdit
+
+Run `.\testproject.ps1 -Mode clipboard-check`, then
+`.\testproject.ps1 -Mode spaces -Smp 2`. In Terminal, drag across cells
+or double-click a word. Use Ctrl+Shift+C or Ctrl+Insert to copy and
+Ctrl+Shift+V or Shift+Insert to paste. In AEdit use Ctrl+C and Ctrl+V.
+The clipboard belongs to the guest AppServer and ends with the session.
+
+TermView selects the visible cells, not the unused columns of a TextLine.
+Resizing, changing scrollback and incoming output clear a stale selection.
+Copy goes through the same libsyllable Clipboard as AEdit and only clears
+the highlighted text on an acknowledged copy. Terminal accepts a single
+printable ASCII line of at most 512 bytes. Control bytes, line breaks,
+non-ASCII text, overlong values or insufficient queue space prevent the
+whole paste. The title reports the refusal. No Return is appended: review
+the input before submitting it. Ordinary Ctrl+C is still a PTY interrupt.
+Bare modifiers no longer emit NUL: the three sessions in `terminal-check`
+now require 90, 54 and 143 PTY input bytes, respectively.
+
+`clipboard-check` runs two sessions on each boot profile. See
+`build/syllable-clipboard-gates/<case>/` and its `boundaries/` directory.
+The [transfer](evidence/syllable-work-20261227/clipboard-transfer.json)
+round trip and [boundary](evidence/syllable-work-20261227/clipboard-boundaries.json)
+cases compare 24 and 28 full scanouts. They check the AppServer sender
+PIDs, selection cleanup, pasted byte counts, reverse two-row selection,
+512 versus 513 bytes, a refused multiline paste and independent serial
+Bash readback of the resulting 18- and 513-byte files in volatile Work.

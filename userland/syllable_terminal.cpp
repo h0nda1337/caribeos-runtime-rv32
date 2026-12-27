@@ -60,6 +60,8 @@ public:
             unsetenv("CARIBE_SESSION_PORT");
             unsetenv("CARIBE_TERMINAL_VERIFY");
             unsetenv("CARIBE_DOCK_TASKS");
+            unsetenv("CARIBE_DOCK_CLOCK");
+            unsetenv("CARIBE_DOCK_SWITCHER");
             char cwd[256];
             if(chdir("/home/guest") || !getcwd(cwd,sizeof(cwd)) ||
                strcmp(cwd,"/home/guest") || setenv("PWD",cwd,1)) _exit(118);
@@ -205,6 +207,7 @@ public:
     }
     void TimerTick(int id) override {
         if(id!=pump || ending_ || closed) return;
+        caribe_looper_flush_debug();
         if(failed) { finish("worker"); return; }
         unsigned dims=size_request.load();
         if(dims && geometry_!=dims) {
@@ -237,6 +240,30 @@ void caribe_terminal_key(const char *bytes,int count) {
     if(count<1 || unsigned(count)>capacity-pending) { failed=true; return; }
     for(int i=0;i<count;i++) keys[(next+i)%capacity]=bytes[i];
     queued.store(next+unsigned(count),std::memory_order_release);
+}
+
+const char *caribe_terminal_paste(const char *text) {
+    // Readline in the C locale can interpret high bytes as Meta commands.
+    // Validate a whole line before making any part visible to the PTY pump.
+    const size_t n=strlen(text);
+    if(!n) return "Terminal : Clipboard empty";
+    if(n>capacity/2) {
+        caribe_syllable_debug("[Terminal] paste rejected length=%u\n",unsigned(n));
+        return "Terminal : Paste limit is 512 bytes";
+    }
+    for(size_t i=0;i<n;++i) {
+        const unsigned char c=text[i];
+        if(c<32 || c>126) {
+            caribe_syllable_debug("[Terminal] paste rejected non-printable\n");
+            return "Terminal : Paste one printable ASCII line";
+        }
+    }
+    // The window thread is the sole producer. Leave room for keyboard input.
+    const unsigned pending=queued.load(std::memory_order_relaxed)-sent.load(std::memory_order_acquire);
+    if(pending>capacity-64-n) return "Terminal : Input queue busy";
+    caribe_terminal_key(text,int(n));
+    caribe_syllable_debug("[Terminal] paste queued bytes=%u\n",unsigned(n));
+    return nullptr;
 }
 
 int main() try {
