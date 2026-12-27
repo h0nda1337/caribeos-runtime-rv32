@@ -48,7 +48,8 @@ class GeometryTests(unittest.TestCase):
                         ("bytes=7","bytes=2"),("target=tiny","target=other"),("pid=9 min","pid=7 min")]:
             with self.subTest(old=old), self.assertRaises(RuntimeError):
                 g.receipts(text.replace(old,new,1),PIDS,PTY)
-        for extra in ("[AppServer] rejected render i=1",text.splitlines()[-1],text.splitlines()[4]):
+        for extra in ("[AppServer] rejected render i=1","[AppServer] border timeout port=1",
+                      text.splitlines()[-1],text.splitlines()[4]):
             with self.assertRaises(RuntimeError):
                 g.receipts(text+"\n"+extra,PIDS,PTY)
 

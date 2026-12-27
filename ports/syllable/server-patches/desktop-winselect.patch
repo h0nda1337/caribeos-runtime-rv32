@@ -1,0 +1,342 @@
+--- a/winselect.cpp
++++ b/winselect.cpp
+@@ -25,6 +25,10 @@
+ #include "bitmap.h"
+ #include "config.h"
+ 
++#include "keyboard.h"
++#include "sapplication.h"
++#include <algorithm>
++#include <cstdio>
+ #include <gui/desktop.h>
+ #include <gui/window.h>
+ #include <util/messenger.h>
+@@ -80,7 +84,7 @@
+ 	for( pcLayer = g_pcTopView->GetTopChild(); pcLayer != NULL; pcLayer = pcLayer->GetLowerSibling(  ) )
+ 
+ 	{
+-		if( pcLayer->IsBackdrop() || pcLayer->IsVisible(  ) == false )
++		if( pcLayer->IsBackdrop() )
+ 		{
+ 			continue;
+ 		}
+@@ -90,13 +94,15 @@
+ 		{
+ 			continue;
+ 		}
+-		if( pcWindow->GetFlags() & WND_SYSTEM )
++		// Dock and Desktop share the scanout but are never Alt+Tab targets.
++		if( pcWindow->GetFlags()!=WND_SINGLEBUFFER ||
++		    (!pcLayer->IsVisible() && !pcWindow->IsMinimized()) )
+ 		{
+ 			continue;
+ 		}
+ 		
+ 		m_cWindows.push_back( pcWindow );
+-		nHeight += nAscender + ( -nDescender ) + 2;
++		nHeight += std::max(26,nAscender-nDescender+2);
+ 		const char *pzStr = pcWindow->GetTitle();
+ 
+ 		if( pzStr[0] == '\0' )
+@@ -116,16 +122,32 @@
+ 			nWidth = nStrWidth;
+ 		}
+ 	}
+-	m_nCurSelect = ( m_cWindows.size() > 1 ) ? 1 : 0;
+-	if( m_cWindows.size() > 0 )
+-	{
+-		m_cWindows[m_nCurSelect]->MakeFocus( true );
+-	}
++	// Previewing is not activation. In particular MakeFocus shows a
++	// minimized window, which must happen only on a committed choice.
++	auto active=std::find(m_cWindows.begin(),m_cWindows.end(),m_pcOldFocusWindow);
++	m_nCurSelect=0;
++	if( active!=m_cWindows.end() && m_cWindows.size()>1 )
++	{
++		std::rotate(m_cWindows.begin(),active,m_cWindows.end());
++		m_nCurSelect=(GetQualifiers() & QUAL_SHIFT) ? int(m_cWindows.size())-1 : 1;
++	}
++	if( !m_cWindows.empty() )
++	{
++		auto *selected=m_cWindows[m_nCurSelect];
++		printf("[selector] open count=%u owner=%d reverse=%d minimized=%d preview=%d\n",
++		       unsigned(m_cWindows.size()),int(selected->GetApp()->GetOwner()),
++		       int((GetQualifiers() & QUAL_SHIFT)!=0),int(selected->IsMinimized()),
++		       int(selected->GetTopView()->m_pcBackbuffer!=NULL));
++		fflush(stdout);
++	}
++	nWidth=std::min(nWidth,750);
+ 	int nDesktop = os::Desktop::ACTIVE_DESKTOP;
+ 
+ 	screen_mode sMode;
+ 
+-	nHeight += 250;
++	if( std::any_of(m_cWindows.begin(),m_cWindows.end(),[](SrvWindow *w) {
++		return w->GetTopView()->m_pcBackbuffer!=NULL;
++	}) ) nHeight+=205;
+ 	get_desktop_config( &nDesktop, &sMode, NULL );
+ 	SetFrame( Rect( 0, 0, nWidth + 10, nHeight ) + Point( sMode.m_nWidth / 2 - nWidth / 2, sMode.m_nHeight / 2 - nHeight / 2 ) );
+ 	g_pcTopView->LayerFrameChanged( this, GetIFrame() );
+@@ -162,7 +184,7 @@
+ 
+ void WinSelect::UpdateWindow( SrvWindow* pcWindow )
+ {
+-	if( !( m_cWindows[m_nCurSelect] == pcWindow ) )
++	if( m_cWindows.empty() || m_cWindows[m_nCurSelect] != pcWindow )
+ 		return;
+ 	DrawWindowContent( pcWindow );
+ 	g_pcTopView->RedrawLayer( this, this, false );
+@@ -176,6 +198,14 @@
+ 	}
+ 
+ 	SrvWindow *pcWindow = m_cWindows[m_nCurSelect];
++	if( bSetFocus && pcWindow->GetTopView()->GetParent()==g_pcTopView )
++	{
++		const bool restore=pcWindow->IsMinimized();
++		pcWindow->MakeFocus(true);
++		printf("[selector] commit owner=%d restore=%d active=%d\n",
++		       int(pcWindow->GetApp()->GetOwner()),int(restore),int(get_active_window(true)==pcWindow));
++		fflush(stdout);
++	}
+ 	// We search for the window to assert it's not been closed,
+ 	// or moved to another desctop since we built the list.
+ 	if( bMoveToFront )
+@@ -207,17 +237,7 @@
+ 			}
+ 		}
+ 	}
+-	if( bSetFocus == false && m_pcOldFocusWindow != NULL )
+-	{
+-		for( Layer * pcLayer = g_pcTopView->GetTopChild(); NULL != pcLayer; pcLayer = pcLayer->GetLowerSibling(  ) )
+-		{
+-			if( m_pcOldFocusWindow == pcLayer->GetWindow() )
+-			{
+-				m_pcOldFocusWindow->MakeFocus( true );
+-				break;
+-			}
+-		}
+-	}
++	// A preview never changed focus. Escape must not unminimize the old owner.
+ }
+ 
+ void WinSelect::DrawWindowContent( SrvWindow* pcWindow )
+@@ -282,7 +302,7 @@
+ 	DrawFrame( cOBounds, FRAME_RAISED | FRAME_THIN | FRAME_TRANSPARENT );
+ 	SetFgColor( Tint( get_default_color( COL_NORMAL ), 4.5 ) );
+ 	DrawFrame( cIBounds, FRAME_RECESSED | FRAME_THIN | FRAME_TRANSPARENT );
+-	cRect.top = 205;
++	cRect.top = cOBounds.Height()>=200+int(m_cWindows.size())*std::max(nAscender-nDescender+2,26) ? 205 : 0;
+ 	cRect.left = 30;
+ 	cRect.right = cRect.left + nAscender + ( -nDescender ) + 2;
+ 	for( uint i = 0; i < m_cWindows.size(); ++i )
+@@ -355,10 +375,11 @@
+ 		m_nCurSelect = ( m_nCurSelect + m_cWindows.size() - 1 ) % m_cWindows.size(  );
+ 	}
+ 	Paint( GetBounds(), false );
+-	if( m_cWindows.size() > 0 )
+-	{
+-		m_cWindows[m_nCurSelect]->MakeFocus( true );
+-	}
++	auto *selected=m_cWindows[m_nCurSelect];
++	printf("[selector] step owner=%d reverse=%d minimized=%d preview=%d\n",
++	       int(selected->GetApp()->GetOwner()),int(!bForward),int(selected->IsMinimized()),
++	       int(selected->GetTopView()->m_pcBackbuffer!=NULL));
++	fflush(stdout);
+ }
+ 
+ std::vector < SrvWindow * >WinSelect::GetWindows()
+--- a/server.cpp
++++ b/server.cpp
+@@ -245,6 +245,46 @@
+ {
+ 	ResetEventTime();
+ 	
++	// Preview drawing can outlast the repeat delay on RV32. Only a new
++	// physical press may advance the selector or change a workspace.
++	if( (nQual & QUAL_REPEAT) && (g_pcWinSelector ||
++	    ((nQual & QUAL_LALT) && (nKeyCode==0x26 || nKeyCode==17 ||
++	                            (nKeyCode>=2 && nKeyCode<=13)))) ) return;
++	if( g_pcWinSelector != NULL )
++	{
++		g_cLayerGate.Close();
++		if( ( nQual & QUAL_LALT ) == 0 || nKeyCode == 0x01 || nKeyCode == 17 )
++		{
++			if( ( nKeyCode & 0x7f ) == 0x5d )
++			{	// L-ALT up
++				g_pcWinSelector->UpdateWinList( true, true );
++			}
++			else if( nKeyCode == 17 )
++			{
++				g_pcWinSelector->UpdateWinList( false, true );
++			}
++			else
++			{
++				g_pcWinSelector->UpdateWinList( false, false );
++				auto *old=get_active_window(true);
++				printf("[selector] cancel owner=%d\n",old ? int(old->GetApp()->GetOwner()) : 0);
++				fflush(stdout);
++			}
++			delete g_pcWinSelector;
++
++			g_pcWinSelector = NULL;
++			SrvSprite::Hide();
++			g_pcTopView->UpdateRegions();
++			SrvWindow::HandleMouseTransaction();
++			SrvSprite::Unhide();
++		}
++		else if( nKeyCode == 0x26 )
++		{
++			g_pcWinSelector->Step( ( nQual & QUAL_SHIFT ) == 0 );
++		}
++		g_cLayerGate.Open();
++		return;
++	}
+ 	os::ShortcutKey key(nKeyCode,nQual);
+ 	
+ 	
+@@ -328,48 +368,24 @@
+ 		}
+ 	}
+ 
+-	if( g_pcWinSelector != NULL )
+-	{
+-		g_cLayerGate.Close();
+-		if( ( nQual & QUAL_LALT ) == 0 || nKeyCode == 0x01 || nKeyCode == 17 )
+-		{
+-			if( ( nKeyCode & 0x7f ) == 0x5d )
+-			{	// L-ALT up
+-				g_pcWinSelector->UpdateWinList( true, true );
+-			}
+-			else if( nKeyCode == 17 )
+-			{
+-				g_pcWinSelector->UpdateWinList( false, true );
+-			}
+-			else
+-			{
+-				g_pcWinSelector->UpdateWinList( false, false );
+-			}
+-			delete g_pcWinSelector;
+-
+-			g_pcWinSelector = NULL;
+-			SrvSprite::Hide();
+-			g_pcTopView->UpdateRegions();
+-			SrvWindow::HandleMouseTransaction();
+-			SrvSprite::Unhide();
+-		}
+-		else if( nKeyCode == 0x26 )
+-		{
+-			g_pcWinSelector->Step( ( nQual & QUAL_SHIFT ) == 0 );
+-		}
+-		g_cLayerGate.Open();
+-		return;
+-	}
+ 	if( nQual & QUAL_LALT )
+ 	{
++		if( nKeyCode==0x26 || nKeyCode==17 || (nKeyCode>=2 && nKeyCode<=13) )
++		{
++			if( caribe_pointer_captured() || InputNode::GetMouseButtons() ||
++			    get_active_window(false)!=get_active_window(true) ) return;
++		}
+ 		if( nKeyCode >= 0x02 && nKeyCode <= 0x0d )	// F1-F12
+ 		{
+-			SwitchDesktop( nKeyCode - 0x02, true );
++			const int previous=get_active_desktop();
++			SwitchDesktop( nKeyCode - 0x02, false );
++			printf("[selector] workspace from=%d to=%d\n",previous,get_active_desktop());
++			fflush(stdout);
+ 			return;
+ 		}
+ 		if( nKeyCode == 17 )
+ 		{
+-			SwitchDesktop( get_prev_desktop(), true );
++			SwitchDesktop( get_prev_desktop(), false );
+ 			return;
+ 		}
+ 		if( nKeyCode == 0x26 )	// ALT
+@@ -379,6 +395,13 @@
+ 			if( g_pcTopView->GetTopChild() != NULL )
+ 			{
+ 				g_pcWinSelector = new WinSelect();
++				if( g_pcWinSelector->GetWindows().empty() )
++				{
++					delete g_pcWinSelector;
++					g_pcWinSelector=NULL;
++					puts("[selector] empty desktop");
++					fflush(stdout);
++				}
+ 				g_pcTopView->UpdateRegions();
+ 				SrvWindow::HandleMouseTransaction();
+ 			}
+@@ -869,7 +892,7 @@
+ 			if( caribe_tasks::dispatch(nCode,pBuffer,received,peer) ||
+ 			    caribe_clipboard::dispatch(nCode,pBuffer,received,peer) ) continue;
+ 			if(nCode==DR_SET_DESKTOP || nCode==caribe_tasks::Reveal) {
+-				if(caribe_pointer_captured() || InputNode::GetMouseButtons() ||
++				if(g_pcWinSelector || caribe_pointer_captured() || InputNode::GetMouseButtons() ||
+ 				   get_active_window(false)!=get_active_window(true)) continue;
+ 				const int previous=get_active_desktop();
+ 				if(nCode==caribe_tasks::Reveal) {
+--- a/swindow.cpp
++++ b/swindow.cpp
+@@ -542,6 +542,27 @@
+ 	if( m_pcWndBorder != NULL )
+ 	{
+ 		m_pcWndBorder->Show( bShow );
++		if( !bShow && IsMinimized() && caribe_session::compose() )
++		{
++			// The decorator calls Show directly, bypassing WR_MINIMIZE.
++			const bool active=get_active_window(true)==this;
++			if( active ) WindowActivated(false);
++			remove_from_focusstack(this);
++			if( active )
++			{
++				for(auto *layer=g_pcTopView->GetTopChild();layer;layer=layer->GetLowerSibling())
++				{
++					auto *next=layer->GetWindow();
++					if(!next || next==this || next->GetFlags()!=WND_SINGLEBUFFER ||
++					   next->IsMinimized() || !next->GetClientView()->IsVisible()) continue;
++					next->MakeFocus(true);
++					break;
++				}
++				auto *owner=get_active_window(true);
++				caribe_session::record("[selector] minimize owner=%d next=%d\n",
++				                       int(GetApp()->GetOwner()),owner ? int(owner->GetApp()->GetOwner()) : 0);
++			}
++		}
+ 	}
+ 
+ 	PostEvent();
+@@ -1090,7 +1111,7 @@
+ 	g_cLayerGate.Lock();
+ 	SrvWindow *pcWnd = get_active_window( false );
+ 
+-	if( pcWnd != NULL )
++	if( pcWnd != NULL && !pcWnd->IsMinimized() )
+ 	{
+ 		Message cMsg( ( nKeyCode & 0x80 ) ? M_KEY_UP : M_KEY_DOWN );
+ 
+@@ -1431,6 +1452,22 @@
+ 
+ void SrvWindow::HandleInputEvent( Message * pcEvent )
+ {
++	// The selector owns input until Alt is released. Cancel before taking
++	// the layer gate: SendKeyCode closes it to tear down the selector.
++	if( g_pcWinSelector )
++	{
++		if( pcEvent->GetCode()==M_MOUSE_DOWN )
++		{
++			int32 n=0;
++			if( !pcEvent->FindInt32("_button",&n) && n>=1 && n<=3 )
++			{
++				s_nHeldButtons|=1U<<n;
++				s_nPopupButtons|=1U<<n;
++			}
++			AppServer::GetInstance()->SendKeyCode(0x01,GetQualifiers());
++		}
++		return;
++	}
+ 	g_cLayerGate.Close();
+ 	Point cMousePos;
+ 
+ 
+ 

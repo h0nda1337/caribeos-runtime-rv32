@@ -156,6 +156,14 @@ int main(int argc,char **argv) {
     }
     if(get_app_server_port()>0) return 2;
     once=once || !with_dock;
+    const bool composed=caribe_session::compose();
+    caribe_area_request private_start{};
+    if(composed && (caribe_surface::backbuffer_stats(private_start) ||
+                    private_start.views || private_start.objects || private_start.pages ||
+                    private_start.allocations!=private_start.frees)) {
+        caribe_session::record("[buffer] private pool unavailable or busy\n");
+        return 2;
+    }
     Resources initial,peak,final;
     if(!initial.sample()) return 2;
     caribe_session::record("[session] capacity ports=%u sync=%u objects=%u views=%u\n",
@@ -293,6 +301,15 @@ int main(int argc,char **argv) {
     caribe_area_request after{};
     if(caribe_surface::stats(after) || after.views!=before.views || after.pages!=before.pages ||
        after.objects!=before.objects) ok=false;
+    if(composed) {
+        caribe_area_request last{};
+        if(caribe_surface::backbuffer_stats(last)) return 4;
+        const uint32_t allocated=last.allocations-private_start.allocations;
+        const uint32_t released=last.frees-private_start.frees;
+        caribe_session::record("[buffer] allocated=%u released=%u objects=%u views=%u pages=%u\n",
+                               allocated,released,last.objects,last.views,last.pages);
+        if(!allocated || allocated!=released || last.objects || last.views || last.pages) ok=false;
+    }
     if(ok) puts("[session] all clients reaped, shared areas back to baseline PASS");
     return ok ? 0 : 4;
 }

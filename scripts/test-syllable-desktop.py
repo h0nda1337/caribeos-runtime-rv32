@@ -85,6 +85,20 @@ def session(disk,dest,smp,bios,live=False):
 
 
 def build_receipt(record,profile,provider=None):
+    if profile=="compose":
+        native=ROOT/"ports/syllable/server-native"
+        paths=(native/"caribe_backbuffer.h",native/"caribe_session.h",native/"caribe_surface.h",
+               ROOT/"include/uapi/caribe_area.h")
+        required=("desktop-backbuffer.patch","desktop-winselect.patch")
+        units=record.get("units",{})
+        if (record.get("composition")!={p.name:sha(p) for p in paths} or
+                any(record["patches"].get(name)!=sha(PATCHES/name) for name in required) or
+                units.get("native/syllable_session.cpp",{}).get("sourceSha256")!=
+                sha(ROOT/"userland/syllable_session.cpp") or
+                any(not units.get("session/"+name+".cpp",{}).get("objectSha256")
+                    for name in ("server","toplayer","winselect","swindow"))):
+            raise RuntimeError("unverified AppServer composition: run compose-check")
+        profile="geometry"
     if profile=="geometry":
         native=ROOT/"ports/syllable/server-native"
         required=("desktop-geometry.patch","desktop-grip.patch","desktop-layout.patch","desktop-browser-limits.patch")
@@ -136,7 +150,7 @@ def build_receipt(record,profile,provider=None):
 
 
 def profile_name(argv):
-    for option,profile in (("--geometry","geometry"),("--clipboard","clipboard"),("--spaces","spaces"),("--writer","writer"),
+    for option,profile in (("--compose","compose"),("--geometry","geometry"),("--clipboard","clipboard"),("--spaces","spaces"),("--writer","writer"),
                            ("--panel","panel"),("--studio","studio"),("--terminal","terminal"),
                            ("--tasks","tasks"),("--stacked","workspace"),("--dock","dock")):
         if option in argv: return profile
@@ -158,6 +172,7 @@ def main():
     suite.add_argument("--writer",action="store_true")
     suite.add_argument("--spaces",action="store_true")
     suite.add_argument("--clipboard",action="store_true")
+    suite.add_argument("--compose",action="store_true")
     suite.add_argument("--geometry",action="store_true")
     suite.add_argument("--panel",action="store_true")
     suite.add_argument("--terminal",action="store_true")
@@ -167,12 +182,14 @@ def main():
     if args.clipboard and args.live: p.error("use --spaces --live for the Clipboard session")
     if args.geometry and args.live: p.error("use --spaces --live for window resizing")
     profile=profile_name(sys.argv[1:])
-    work=args.writer or args.spaces or args.clipboard or args.geometry
+    work=args.writer or args.spaces or args.clipboard or args.geometry or args.compose
     studio=args.studio or args.panel or work
     image="writer" if work else "studio" if studio else profile if profile in ("desktop","terminal") else "dock"
     initrd=BUILD/("initrd-"+image+".img")
     run_session=session
-    if args.geometry:
+    if args.compose:
+        from syllable_compose import session as run_session
+    elif args.geometry:
         from syllable_geometry import session as run_session
     elif args.clipboard:
         from syllable_transfer import session as run_session
@@ -246,6 +263,10 @@ def main():
                 runs[-1]["edge"]=writer_edge(disk,dest/"edge",smp,bios)
                 runs[-1]["entries"]=entries(disk,dest/"entries",smp,bios)
                 runs[-1]["logout"]=logout(disk,dest/"logout",smp,bios)
+            if args.compose and args.matrix:
+                from syllable_geometry import session as geometry
+                (dest/"geometry").mkdir(exist_ok=True)
+                runs[-1]["geometry"]=geometry(disk,dest/"geometry",smp,bios,compose=True)
             if args.spaces and args.matrix:
                 from syllable_spaces import pressure
                 from syllable_reveal import session as reveal

@@ -387,3 +387,10 @@ adapts the AtheOS/Syllable AppServer input and window sources;
 Syllable Team); `desktop-browser-limits.patch` adapts FileBrowser's
 MainWindow (Arno Klenke). Those three patches retain the source files'
 GNU Library GPL version 2 notices. No upstream component is relicensed.
+
+`desktop-backbuffer.patch` and `desktop-winselect.patch` adapt the pinned
+AtheOS/Syllable application server's toplayer.cpp, winselect.cpp,
+swindow.cpp and server.cpp (Kurt Skauen and the Syllable Team, GNU
+Library GPL version 2). They use the existing WinSelect painter and
+TopLayer damage tracking. The separate CaribeOS private-area bridge
+and guest verifier do not change those licenses.

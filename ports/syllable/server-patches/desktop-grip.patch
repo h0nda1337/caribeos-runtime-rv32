@@ -1,72 +1,123 @@
 --- a/swindow.cpp
 +++ b/swindow.cpp
-@@ -60,6 +60,16 @@
+@@ -28,6 +28,7 @@
+ #include "server.h"
+ #include "swindow.h"
+ #include "caribe_session.h"
++#include <atomic>
+ #include "caribe_tasks.h"
+ #include <cstring>
+ #include "layer.h"
+@@ -60,6 +61,45 @@
  
  SrvWindow *SrvWindow::s_pcLastMouseWindow = NULL;
  SrvWindow *SrvWindow::s_pcDragWindow = NULL;
-+// Only the input owner samples the active port. Never retain a window
-+// pointer between dispatch turns or hold the layer gate while waiting.
-+static port_id s_nBorderCapture;
-+bool caribe_border_busy()
++// Capture a port rather than a window pointer across dispatch turns.
++// A new move must not overtake a resize acknowledgment or outstanding paint.
++static std::atomic<port_id> s_nBorderCapture{0};
++static std::atomic<unsigned> s_nBorderProgress{0};
++static bool outstanding(SrvWindow *w)
 +{
-+	if( !s_nBorderCapture ) return false;
-+	auto *w=get_active_window(true);
-+	return w && w->GetMsgPort()==s_nBorderCapture &&
-+	       ( w->HasPendingSizeEvents(w->GetClientView()) || w->GetPaintCounter()>0 );
++	return w->HasPendingSizeEvents(w->GetClientView()) || w->GetPaintCounter()>0;
++}
++static void acknowledge(port_id port)
++{
++	if( s_nBorderCapture.load()==port ) ++s_nBorderProgress;
++}
++bool caribe_border_wait()
++{
++	static port_id previous;
++	static unsigned generation;
++	static bigtime_t first,last;
++	const port_id port=s_nBorderCapture.load();
++	bool busy=false;
++	if( port ) {
++		g_cLayerGate.Close();
++		for(auto *layer=g_pcTopView->GetTopChild();layer;layer=layer->GetLowerSibling()) {
++			auto *w=layer->GetWindow();
++			if(w && w->GetMsgPort()==port) { busy=outstanding(w); break; }
++		}
++		g_cLayerGate.Open();
++	}
++	if(!busy) { previous=0; return false; }
++	const bigtime_t now=get_system_time();
++	const unsigned progress=s_nBorderProgress.load();
++	if(previous!=port) { previous=port; first=last=now; }
++	if(generation!=progress) { generation=progress; last=now; }
++	if(now-last<1000000 && now-first<4000000) return true;
++	// Drain input after an unresponsive client. The dispatch-side check
++	// still suppresses unsafe motion, but the release can end the capture.
++	caribe_session::record("[AppServer] border timeout port=%d\n",int(port));
++	previous=0;
++	return false;
 +}
  SrvSprite *SrvWindow::s_pcDragSprite = NULL;
  Message SrvWindow::s_cDragMessage( 0 );
  bool SrvWindow::s_bIsDragging = false;
-@@ -270,6 +280,7 @@
+@@ -270,6 +310,7 @@
  	if( this == s_pcDragWindow )
  	{
  		s_pcDragWindow = NULL;
-+		s_nBorderCapture = 0;
++		s_nBorderCapture=0;
  	}
  
  	if( NULL != m_pcWndBorder )
-@@ -1160,6 +1171,7 @@
+@@ -1160,6 +1201,7 @@
  		if( m_pcWndBorder->MouseDown( m_pcAppTarget, cPos - m_pcWndBorder->GetLeftTop(), nButton ) )
  		{
  			s_pcDragWindow = this;
-+			s_nBorderCapture = GetMsgPort();
++			s_nBorderCapture=GetMsgPort();
  			return;
  		}
  	}
-@@ -1357,6 +1369,7 @@
+@@ -1213,6 +1255,7 @@
+ 	
+ 	if( s_pcDragWindow != NULL )
+ 	{
++		if( outstanding(s_pcDragWindow) ) return;
+ 		s_pcDragWindow->m_pcWndBorder->MouseMoved( s_pcDragWindow->m_pcAppTarget, cMousePos - s_pcDragWindow->m_pcWndBorder->GetLeftTop(), MOUSE_INSIDE );
+ 		return;
+ 	}
+@@ -1357,6 +1400,7 @@
  		pcEvent->FindInt32( "_button", &nButton );
  		s_pcDragWindow->m_pcWndBorder->MouseUp( s_pcDragWindow->m_pcAppTarget, cPos - s_pcDragWindow->m_pcWndBorder->GetLeftTop(), nButton );
  		s_pcDragWindow = NULL;
-+		s_nBorderCapture = 0;
++		s_nBorderCapture=0;
  		return;
  	}
  
+@@ -1954,6 +1998,7 @@
+ 			
+ 			
+ 			atomic_dec( &m_nPendingPaintCounter );
++			acknowledge(GetMsgPort());
+ 			if( atomic_read( &m_nPendingPaintCounter ) < 0 )
+ 			{
+ 				dbprintf( "Error: SrvWindow::DispatchMessage() invalid paint counter\n" );
+@@ -1973,6 +2018,7 @@
+ 		if( m_pcWndBorder != NULL )
+ 		{
+ 			m_pcWndBorder->WndMoveReply( m_pcAppTarget );
++			acknowledge(GetMsgPort());
+ 		}
+ 		break;
+ 	case WR_GET_PEN_POSITION:
 --- a/input.cpp
 +++ b/input.cpp
 @@ -211,6 +211,7 @@
  // SEE ALSO:
  //----------------------------------------------------------------------------
  
-+extern bool caribe_border_busy();
++extern bool caribe_border_wait();
  void InputNode::PollNativeInput()
  {
  	// CaribeOS RV32, 2026-12-27: leave space for paint tickets and replies.
-@@ -222,6 +223,18 @@
+@@ -222,6 +223,7 @@
  	if( drained ) caribe_collect_input();
  	for( int budget = 0; budget < 2; ++budget )
  	{
-+		// WndBorder changes the client layer synchronously, but window
-+		// loopers apply M_WINDOW_FRAME_CHANGED and paint asynchronously.
-+		// Keep the next motion queued until the prior reply has drained.
-+		// Never wait inside the dispatcher or indefinitely stall release.
-+		static bigtime_t first=0;
-+		if( caribe_border_busy() )
-+		{
-+			const bigtime_t now=get_system_time();
-+			if( !first ) first=now;
-+			if( now-first<250000 ) return;
-+		}
-+		first=0;
++		if( caribe_border_wait() ) return;
  		Message *pcEvent;
  		int nKeyCode = 0;
+ 
  

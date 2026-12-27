@@ -121,7 +121,7 @@ def receipts(trace,pids,geometry):
     term,browser,editor=(pids[name] for name in ("Terminal","FileBrowser","AEdit"))
     def records(prefix):
         return [line for line in trace.splitlines() if line.startswith(prefix)]
-    if (records("[AppServer] rejected") or records("[AppServer] size limits ")!=[
+    if (records(("[AppServer] rejected","[AppServer] border timeout")) or records("[AppServer] size limits ")!=[
             f"[AppServer] size limits pid={pid} min={minimum} max=800x600"
             for pid,minimum in ((term,"240x100"),(browser,"420x230"),(editor,"430x250"))]):
         raise RuntimeError("missing window limits or rejected window operation")
@@ -164,10 +164,10 @@ def receipts(trace,pids,geometry):
     ordered_steps(geometry[3:],[(59,19,472,325),(54,17,432,298),(49,15,392,271),(44,14,352,244)])
 
 
-def session(disk,dest,smp,bios,live=False):
+def session(disk,dest,smp,bios,live=False,*,compose=False):
     if live: raise ValueError("use --spaces --live")
     result,trace=drive_session(disk,dest,smp,bios,False,"Geometry",ORACLE,exercise,check_scanouts,
-                               work=True,switcher=True,post_session=readback)
+                               work=True,switcher=True,compose=compose,post_session=readback)
     verify_session(trace,result,live=True)
     verify_menu_actions(trace,("43534544","43534c47"))
     if ([(s["keys"],s["signal"]) for s in result["shells"]]!=[(len((QUERY+"\n")*4+READ+"\n"),1)] or
@@ -175,4 +175,7 @@ def session(disk,dest,smp,bios,live=False):
         raise RuntimeError("unexpected shell input or editor")
     receipts(trace,result["pids"],result["shells"][0]["geometry"])
     check_accounting(result["baseline"],result["final"],False,expected_nodes=1,expected_bytes=7)
+    if compose:
+        from syllable_compose import verify_buffers
+        result["privateBuffers"]=verify_buffers(trace,result["pids"],resize=True)
     return result

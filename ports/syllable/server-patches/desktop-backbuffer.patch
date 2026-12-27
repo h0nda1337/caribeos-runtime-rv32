@@ -1,0 +1,37 @@
+--- a/toplayer.cpp
++++ b/toplayer.cpp
+@@ -22,7 +22,7 @@
+ #include <gui/window.h>
+ #include "toplayer.h"
+ #include "ddriver.h"
+-#include "bitmap.h"
++#include "caribe_backbuffer.h"
+ #include "sprite.h"
+ 
+ using namespace os;
+@@ -46,8 +46,9 @@
+ {
+ 	SrvBitmap* pcBackbuffer = NULL;
+ 	
+-	if( pcChild->GetWindow() != NULL && ( pcChild->GetWindow()->GetFlags() & WND_SINGLEBUFFER ) )
+-		return;
++	SrvWindow *window=pcChild->GetWindow();
++	const bool retained=window && window->GetFlags()==WND_SINGLEBUFFER && caribe_session::compose();
++	if( window && (window->GetFlags() & WND_SINGLEBUFFER) && !retained ) return;
+ 	
+ 	__assertw( m_pcBitmap != NULL );
+ 	
+@@ -65,8 +66,11 @@
+ 	if( cFrame.IsValid() )
+ 	{
+ 		/* Allocate the new backbuffer */
+-		pcBackbuffer = m_pcBitmap->m_pcDriver->AllocateBitmap( cFrame.Width() + 11, cFrame.Height() + 11, 
+-													m_pcBitmap->m_eColorSpc );
++		if( retained )
++			pcBackbuffer=caribe_buffer::allocate(*window,cFrame.Width()+11,cFrame.Height()+11);
++		else
++			pcBackbuffer=m_pcBitmap->m_pcDriver->AllocateBitmap(cFrame.Width()+11,cFrame.Height()+11,
++			                                                 m_pcBitmap->m_eColorSpc);
+ 		if( pcBackbuffer != NULL )
+ 		{
+ 			pcBackbuffer->m_pcDriver = m_pcBitmap->m_pcDriver;

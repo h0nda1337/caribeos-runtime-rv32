@@ -208,7 +208,7 @@ class SessionBuild(Build):
         self.link("Desktop",objects,archive)
 
     def services(self):
-        units=("server","swindow","fontnode","input")
+        units=("server","swindow","fontnode","input","toplayer","winselect")
         for name in units:
             shutil.copyfile(BASE/(name+".cpp"),DESK/(name+".cpp"))
         for item in ("sapplication.cpp","layer.cpp"):
@@ -219,6 +219,12 @@ class SessionBuild(Build):
         self.apply("paint")
         self.apply("spaces")
         self.apply("grip")
+        self.apply("backbuffer")
+        self.apply("winselect")
+        native=ROOT/"ports/syllable/server-native"
+        self.record["composition"]={p.name:sha(p) for p in (
+            native/"caribe_backbuffer.h",native/"caribe_session.h",native/"caribe_surface.h",
+            ROOT/"include/uapi/caribe_area.h")}
         adapters=[]
         for name in ("caribe_tasks","caribe_clipboard"):
             source=ROOT/"ports/syllable/server-native"/(name+".cpp")

@@ -245,6 +245,10 @@ GPL-2.0-or-later. The AppServer, libsyllable Window and FileBrowser
 changes in `desktop-grip.patch`, `desktop-layout.patch` and
 `desktop-browser-limits.patch` retain GNU Library GPL version 2.
 
+The AppServer TopLayer, WinSelect, SrvWindow and server event changes in
+`desktop-backbuffer.patch` and `desktop-winselect.patch` retain GNU Library
+GPL version 2 and the original Kurt Skauen and Syllable Team notices.
+
 The Studio profile additionally builds Syllable AEdit 2.3 by Kristian Van
 Der Vliet and Jonas Jarvoll (GPL-2.0-or-later). Its icons, catalogs and
 libsyllable dependencies retain their original terms. The CaribeOS grant

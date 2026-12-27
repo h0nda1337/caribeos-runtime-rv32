@@ -32,6 +32,10 @@ inline port_id listener() {
     long id=strtol(value,&end,10);
     return end && !*end && id>0 && id<INT_MAX ? port_id(id) : -1;
 }
+inline bool compose() {
+    const char *value=getenv("CARIBE_COMPOSE");
+    return value && !strcmp(value,"1");
+}
 inline bool studio() {
     const char *value=getenv("CARIBE_STUDIO");
     return value && !strcmp(value,"1") && listener()>0;
