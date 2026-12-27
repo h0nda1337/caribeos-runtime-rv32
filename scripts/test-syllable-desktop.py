@@ -85,6 +85,18 @@ def session(disk,dest,smp,bios,live=False):
 
 
 def build_receipt(record,profile,provider=None):
+    if profile in ("drop","graphical"):
+        from syllable_desktop import drop_inputs
+        units=record.get("units",{})
+        required=("desktop-drag-editor.patch","desktop-drag-source.patch","desktop-drag-server.patch")
+        if (record.get("dropInputs")!={k:drop_inputs(k) for k in ("editor","entries","services")} or
+                any(record.get("patches",{}).get(name)!=sha(PATCHES/name) for name in required) or
+                units.get("native/syllable_editor.cpp",{}).get("sourceSha256")!=
+                sha(ROOT/"userland/syllable_editor.cpp") or
+                any(not units.get("session/"+name+".cpp",{}).get("objectSha256") for name in
+                    ("workbrowser/icondirview","aedit/editview","aedit/appwindow","swindow","server"))):
+            raise RuntimeError("unverified drag support: rebuild the desktop")
+        if profile=="drop": profile="compose"
     if profile in ("preferences","graphical"):
         from syllable_desktop import BACKGROUNDS,WALLPAPERS,preferences_inputs
         units=record.get("units",{})
@@ -165,7 +177,7 @@ def build_receipt(record,profile,provider=None):
 
 
 def profile_name(argv):
-    for option,profile in (("--graphical","graphical"),("--preferences","preferences"),
+    for option,profile in (("--drop","drop"),("--graphical","graphical"),("--preferences","preferences"),
                            ("--compose","compose"),("--geometry","geometry"),("--clipboard","clipboard"),("--spaces","spaces"),("--writer","writer"),
                            ("--panel","panel"),("--studio","studio"),("--terminal","terminal"),
                            ("--tasks","tasks"),("--stacked","workspace"),("--dock","dock")):
@@ -189,6 +201,7 @@ def main():
     suite.add_argument("--spaces",action="store_true")
     suite.add_argument("--clipboard",action="store_true")
     suite.add_argument("--graphical",action="store_true")
+    suite.add_argument("--drop",action="store_true")
     suite.add_argument("--preferences",action="store_true")
     suite.add_argument("--compose",action="store_true")
     suite.add_argument("--geometry",action="store_true")
@@ -199,15 +212,18 @@ def main():
     if args.panel and args.live: p.error("use --studio --live for the host-clock session")
     if args.clipboard and args.live: p.error("use --spaces --live for the Clipboard session")
     if args.geometry and args.live: p.error("use --spaces --live for window resizing")
+    if args.drop and args.live: p.error("use --graphical --live for file drag")
     profile=profile_name(sys.argv[1:])
     wallpaper=args.preferences or args.graphical
-    work=args.writer or args.spaces or args.clipboard or args.geometry or args.compose or wallpaper
+    work=args.writer or args.spaces or args.clipboard or args.geometry or args.compose or args.drop or wallpaper
     studio=args.studio or args.panel or work
     image=profile if wallpaper else "writer" if work else "studio" if studio else profile if profile in ("desktop","terminal") else "dock"
     initrd=BUILD/("initrd-"+image+".img")
     run_session=session
     if args.graphical:
         from syllable_graphical import session as run_session
+    elif args.drop:
+        from syllable_drop import session as run_session
     elif args.preferences:
         from syllable_preferences import session as run_session
     elif args.compose:
@@ -288,6 +304,8 @@ def main():
                 runs[-1]["edge"]=writer_edge(disk,dest/"edge",smp,bios)
                 runs[-1]["entries"]=entries(disk,dest/"entries",smp,bios)
                 runs[-1]["logout"]=logout(disk,dest/"logout",smp,bios)
+            if args.drop and args.matrix:
+                runs[-1]["race"]=run_session(disk,dest/"race",smp,bios,race=True)
             if args.graphical and args.matrix:
                 from syllable_graphical import recover
                 fallback={"opensbi-smp1":"console","opensbi-smp2":"invalid","securesbi-smp2":"missing"}[name]

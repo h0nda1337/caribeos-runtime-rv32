@@ -58,7 +58,7 @@ def exercise(display,expect,capture,serial):
     context(60,"context")
     capture("confirm")
     display.click(407,119)
-    k.line(SHELL[3])
+    action(lambda: k.line(SHELL[3]),rb"^\[FileBrowser\] version generation=2 inode=[1-9]\d* bytes=9\r?$")
     capture("external")
     action(lambda: display.click(400,574),layout%(3,2))
     capture("stale")
@@ -102,9 +102,13 @@ def receipts(trace,shells):
            "[FileBrowser] move source=one.txt target=first.txt error=0"]
     stale="[FileBrowser] remove source=first.txt target=- error=116"
     delete="[FileBrowser] remove source=two.txt target=- error=0"
+    changes=re.findall(r"^\[FileBrowser\] version generation=2 inode=([1-9]\d*) bytes=9\r?$",trace,re.M)
+    if len(changes)!=1 or int(changes[0])>0xffffffff:
+        raise RuntimeError("expected one in-place refresh during delete confirmation")
+    refresh=f"[FileBrowser] version generation=2 inode={changes[0]} bytes=9"
     expected=["[FileBrowser] watch armed generation=1",*layout(1,"one.txt","two.txt"),*moves,
               "[FileBrowser] watch changed generation=1 records=2 overflow=0",
-              *layout(2,"first.txt","two.txt"),stale,*layout(3,"first.txt","two.txt"),delete,
+              *layout(2,"first.txt","two.txt"),refresh,stale,*layout(3,"first.txt","two.txt"),delete,
               "[FileBrowser] watch changed generation=3 records=1 overflow=0",*layout(4,"first.txt"),
               "[FileBrowser] watch detached generation=4",
               "[FileBrowser] window worker joined and shared areas released PASS"]

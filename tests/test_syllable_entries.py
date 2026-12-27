@@ -23,6 +23,7 @@ TRACE="""[FileBrowser] watch armed generation=1
 [FileBrowser] layout generation=2 path=/home/guest/Desktop/Work icons=2 error=0
 [menu] opened by application controller
 [menu] window worker joined PASS
+[FileBrowser] version generation=2 inode=41 bytes=9
 [FileBrowser] remove source=first.txt target=- error=116
 [FileBrowser] entry generation=3 type=f name=first.txt
 [FileBrowser] entry generation=3 type=f name=two.txt
@@ -48,6 +49,8 @@ class EntryChecks(unittest.TestCase):
         shell=[dict(keys=97,signal=1)]
         self.assertGreater(entries.receipts(TRACE,shell)["deferred"],0)
         for old,new in (("error=17","error=0"),("error=116","error=0"),
+                        ("inode=41","inode=0"),("inode=41","inode=4294967296"),
+                        ("bytes=9","bytes=0"),("version generation=2","version generation=1"),
                         ("remove source=two.txt","remove source=first.txt"),
                         ("watch changed generation=1 records=2","watch changed generation=1 records=1"),
                         ("name=first.txt","name=one.txt"),("generation=3","generation=2"),

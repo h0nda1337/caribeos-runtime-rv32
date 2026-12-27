@@ -25,6 +25,7 @@ struct Task {
 };
 Task tasks[8];
 proc_id owner=0,supervisor=0;
+proc_id browser=0,editor=0;
 SrvWindow *dock=nullptr;
 
 bool publish(Task &item) {
@@ -65,6 +66,14 @@ bool publish(Task &item) {
 
 SrvWindow *attached_dock() { return dock; }
 
+bool drag_source(SrvWindow &w) {
+    return browser && w.GetApp()->GetOwner()==browser && w.GetFlags()==os::WND_SINGLEBUFFER;
+}
+
+bool drop_target(SrvWindow &w) {
+    return editor && w.GetApp()->GetOwner()==editor && w.GetFlags()==os::WND_SINGLEBUFFER;
+}
+
 SrvWindow *resolve_reveal(const CaribePeer &peer,const void *data,size_t bytes) {
     // The session can name one of its live application PIDs. It cannot
     // provide a server address, choose a desktop or move arbitrary layers.
@@ -86,7 +95,7 @@ void observe(SrvWindow &window,bool closing) {
     if(window.GetApp()->GetOwner()==owner) {
         if(closing && dock==&window) {
             dock=nullptr;
-            owner=supervisor=0;
+            owner=supervisor=browser=editor=0;
             for(auto &item:tasks) item=Task{};
         } else if(!closing && window.GetFlags()==(os::WND_NO_BORDER|os::WND_SINGLEBUFFER)) {
             dock=&window;
@@ -95,6 +104,8 @@ void observe(SrvWindow &window,bool closing) {
     }
     // No Desktop background, system popup, tool or other undecorated window.
     if(window.GetFlags()!=os::WND_SINGLEBUFFER) return;
+    if(closing && drag_source(window)) browser=0;
+    if(closing && drop_target(window)) editor=0;
     Task *slot=nullptr;
     for(auto &item:tasks) {
         if(item.window==&window) {
@@ -118,11 +129,23 @@ void drain() {
 }
 
 bool dispatch(uint32 code,const void *data,size_t bytes,const CaribePeer &peer) {
-    if(code!=Attach && code!=os::WR_ACTIVATE && code!=caribe_preferences::Raise) return false;
+    if(code!=Attach && code!=os::WR_ACTIVATE && code!=caribe_preferences::Raise &&
+       code!=BindBrowser && code!=BindEditor) return false;
     int32 token=0;
     if(bytes!=sizeof(token) || peer.reply) return true;
     memcpy(&token,data,sizeof(token));
     if(token<=0) return true;
+    if(code==BindBrowser || code==BindEditor) {
+        if(!supervisor || peer.pid!=supervisor || peer.events<=0 ||
+           peer.events!=caribe_session::listener()) return true;
+        auto *app=SrvApplication::FindApp(token);
+        const bool source=code==BindBrowser;
+        if(!app || app->GetName()!=(source ? "application/x-vnd.syllable-FileBrowser" :
+                                             "application/x-vnd.syllable-AEdit")) return true;
+        (source ? browser : editor)=token;
+        caribe_session::record("[drop] bind session=%d %s=%d\n",int(peer.pid),source?"browser":"editor",token);
+        return true;
+    }
     if(code==caribe_preferences::Raise) {
         if(peer.pid!=supervisor || peer.events<=0 || peer.events!=caribe_session::listener() ||
            token>caribe_preferences::ReadRaise)

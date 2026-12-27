@@ -19,7 +19,7 @@
 
 namespace {
 class Editor final : public os::Application {
-    caribe_work::Document file_;
+    caribe_work::Document files_[2];
     AEditWindow *window_=nullptr;
     int32 ticket_=0;
 
@@ -36,7 +36,7 @@ public:
     }
     void attach(AEditWindow *window,const char *path,const struct stat &snapshot) {
         window_=window;
-        file_.opened(path,snapshot);
+        files_[0].opened(path,snapshot);
     }
     void HandleMessage(os::Message *message) override {
         using namespace caribe_editor;
@@ -53,10 +53,25 @@ public:
             if(decision==Approved || decision==Veto) respond(decision==Approved);
             return;
         }
+        if(message->GetCode()==ReadDrop) {
+            unsigned expected=DropQueued;
+            if(!enabled || !window_ || !phase.compare_exchange_strong(expected,Reading)) return;
+            struct stat snapshot{};
+            auto &file=drop.file;
+            int bytes=caribe_document::load(file.path,strlen(file.path)+1,drop.text,&snapshot);
+            drop.error=bytes<0 ? EINVAL : file.matches(snapshot) ? 0 : ESTALE;
+            if(!drop.error) files_[drop.current^1].opened(file.path,snapshot);
+            caribe_session::record("[drop] read editor=%d inode=%lld bytes=%d error=%d\n",
+                                   int(getpid()),(long long)file.inode,bytes,drop.error);
+            phase.store(Loaded,std::memory_order_release);
+            if(window_->PostMessage(FinishDrop,window_))
+                fprintf(stderr,"[AEdit] drop completion delivery failed\n");
+            return;
+        }
         if(message->GetCode()==Submit) {
             unsigned expected=Queued;
             if(!enabled || !window_ || !phase.compare_exchange_strong(expected,Writing)) return;
-            job.error=file_.publish(job.name,job.data,job.length,job.replace);
+            job.error=files_[drop.current].publish(job.name,job.data,job.length,job.replace);
             caribe_session::record("[AEdit] publish pid=%d name=%s bytes=%u replace=%d error=%d\n",
                 int(getpid()),job.name,unsigned(job.length),int(job.replace),job.error);
             phase.store(Done,std::memory_order_release);

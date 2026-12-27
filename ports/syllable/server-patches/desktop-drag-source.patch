@@ -1,0 +1,70 @@
+--- a/workbrowser/icondirview.cpp
++++ b/workbrowser/icondirview.cpp
+@@ -89,6 +89,7 @@
+ #include "caribe_icons.h"
+ #include "caribe_session.h"
+ #include "caribe_entries.h"
++#include "caribe_drop.h"
+ using namespace os_priv;
+ #endif
+ #ifndef CARIBE_SYLLABLE_READONLY
+@@ -1442,7 +1443,26 @@
+ //----------------------------------------------------------------------------
+ 
+ #else
+-void IconDirectoryView::DragSelection(Point start) { IconView::DragSelection(start); }
++// CaribeOS RV32: keep the Syllable file/path drag contract for one Work file.
++void IconDirectoryView::DragSelection(Point start)
++{
++	if(GetPath()!=caribe_work::root || !GetWindow()) return;
++	DirectoryIconData *selected=nullptr;
++	for(uint i=0;i<GetIconCount();++i) {
++		if(!GetIconSelected(i)) continue;
++		if(selected) return;
++		selected=static_cast<DirectoryIconData *>(GetIconData(i));
++		if(!selected || !S_ISREG(selected->m_sStat.st_mode)) return;
++	}
++	if(!selected || !caribe_work::name_ok(selected->m_zPath.c_str())) return;
++	caribe_drop::File file;
++	snprintf(file.path,sizeof(file.path),"%s/%s",caribe_work::root,selected->m_zPath.c_str());
++	const auto &st=selected->m_sStat;
++	file.inode=st.st_ino;
++	file.stamp=int64(st.st_mtim.tv_sec)*1000000000+st.st_mtim.tv_nsec;
++	Message data(caribe_drop::code);
++	if(file.encode(data)) BeginDrag(&data,Point(12,12),Rect(0,0,55,47));
++}
+ void IconDirectoryView::OpenContextMenu(Point pos,bool over)
+ {
+ 	if(!over || GetPath()!=caribe_work::root || !GetWindow()) return;
+@@ -1463,6 +1483,31 @@
+ {
+ 	switch ( pcMessage->GetCode() )
+ 	{
++	case caribe_drop::Refresh:
++	{
++		int32 gen=0;
++		int64 ino=0,stamp=0,bytes=0;
++		const char *name=nullptr;
++		if(m->m_nJobsPending || GetPath()!=caribe_work::root ||
++		   pcMessage->FindInt32("generation",&gen) || gen!=m->snapshot.generation ||
++		   pcMessage->FindString("name",&name) || !name || !caribe_work::name_ok(name) ||
++		   pcMessage->FindInt64("ino",&ino) || ino<=0 || ino>UINT32_MAX ||
++		   pcMessage->FindInt64("mtime",&stamp) || stamp<0 ||
++		   pcMessage->FindInt64("size",&bytes) || bytes<0) break;
++		for(uint i=0;i<GetIconCount();++i) {
++			auto *icon=static_cast<DirectoryIconData *>(GetIconData(i));
++			if(!icon || icon->m_zPath!=name || !S_ISREG(icon->m_sStat.st_mode)) continue;
++			icon->m_sStat.st_ino=ino;
++			icon->m_sStat.st_mtim.tv_sec=stamp/1000000000;
++			icon->m_sStat.st_mtim.tv_nsec=stamp%1000000000;
++			icon->m_sStat.st_size=bytes;
++			char label[40];
++			snprintf(label,sizeof(label),"%lld B",(long long)bytes);
++			SetIconString(i,1,label);
++			break;
++		}
++		break;
++	}
+ #ifndef CARIBE_SYLLABLE_READONLY
+ 	case M_ADD_ENTRY:
+ 		{

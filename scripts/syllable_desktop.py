@@ -37,6 +37,15 @@ BACKGROUNDS={
                 "0d4d35e644b122f73074026247f9c37f4d59e1c2f930763eeed535e65c33e056")}
 
 
+def drop_inputs(part):
+    native=ROOT/"ports/syllable/server-native"
+    extras={"services":("caribe_window_service.cpp","caribe_tasks.h","caribe_tasks.cpp"),
+            "entries":("caribe_watch.h","caribe_entries.h"),
+            "editor":("caribe_editor.h",)}
+    return {name:sha(native/name) for name in
+            ("caribe_drop.h","caribe_document.h","caribe_workfile.h",*extras[part])}
+
+
 def preferences_inputs():
     native=ROOT/"ports/syllable/server-native"
     return {name:sha(native/name) for name in (
@@ -295,6 +304,7 @@ class SessionBuild(Build):
         self.apply("backbuffer")
         self.apply("winselect")
         self.apply("stripes")
+        self.apply("drag-server")
         self.record["preferencesInputs"]=preferences_inputs()
         native=ROOT/"ports/syllable/server-native"
         self.record["composition"]={p.name:sha(p) for p in (
@@ -391,6 +401,7 @@ class SessionBuild(Build):
         shutil.copyfile(ROOT/"ports/syllable/server-native/caribe_directory.cpp",folder/"caribe_directory.cpp")
         self.apply("entries")
         self.apply("browser-limits")
+        self.apply("drag-source")
         self.record["entryBar"]=sha(ROOT/"ports/syllable/server-native/caribe_entry_bar.h")
         compiler=list(self.compiler)
         try:
@@ -448,6 +459,8 @@ class SessionBuild(Build):
             self.record["pending"]=pending[i:]
             result.write_text(json.dumps(self.record,indent=2)+"\n")
             getattr(self,name)()
+            if name in ("editor","services","entries"):
+                self.record.setdefault("dropInputs",{})[name]=drop_inputs(name)
         self.record["linked"]=True
         del self.record["inProgress"]
         del self.record["pending"]

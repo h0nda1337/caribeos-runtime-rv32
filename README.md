@@ -29,6 +29,11 @@ Syllable from HFS+](docs/SYLLABLE_GRAPHICAL.md) with
 `.\testproject.ps1 -Mode graphical -Smp 2`. PID 1 starts the session;
 Terminal owns the first Bash. No host shell command starts the desktop.
 
+[Drag a Work file from FileBrowser into AEdit](docs/SYLLABLE_DROP.md),
+save with Ctrl+S and check it from Bash. Run
+`.\testproject.ps1 -Mode drop-check` to test cancellation, unsaved
+edits and a file changed by Bash while the mouse button is held.
+
 For the separate console-launched profile, try
 [Syllable Desktop Preferences](docs/SYLLABLE_PREFERENCES.md) with
 `.\testproject.ps1 -Mode preferences-check`, then

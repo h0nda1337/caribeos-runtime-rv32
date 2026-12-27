@@ -65,6 +65,7 @@ def editor(build):
     build.apply("work")
     build.apply("logout")
     build.apply("layout")
+    build.apply("drag-editor")
     flags=list(build.compiler)
     try:
         build.compiler[2:2]=["-I"+str(DESK/"editor/include"),"-I"+str(DESK/"aedit")]

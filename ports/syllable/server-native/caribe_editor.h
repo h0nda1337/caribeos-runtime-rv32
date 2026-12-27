@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #pragma once
 #include "caribe_workfile.h"
+#include "caribe_drop.h"
 #include "caribe_logout.h"
 #include <atomic>
 #include <util/application.h>
@@ -9,12 +10,13 @@
 namespace caribe_editor {
 enum : uint32 {
     Submit=0x43575342, Completed=0x4357444e, Accept=0x43574143,
-    Cancel=0x4357434c, Discard=0x43574453
+    Cancel=0x4357434c, Discard=0x43574453,
+    ReadDrop=0x43524450, FinishDrop=0x43464450
 };
 
-// Messages are doorbells only. Every path and byte comes from this process,
-// never from a pointer, path or descriptor supplied by another IPC peer.
-enum Phase : unsigned { Idle, Queued, Writing, Done };
+// Internal messages only signal a transition. A drop copies and validates
+// a versioned Work path before passing it to the file controller.
+enum Phase : unsigned { Idle, Queued, Writing, Done, DropQueued, Reading, Loaded };
 inline bool enabled=false;
 inline std::atomic<unsigned> phase{Idle};
 // Only the window reading the live document can approve a shutdown.
@@ -27,6 +29,15 @@ inline struct Job {
     bool replace;
     int error;
 } job{};
+
+// The controller stages a version in the inactive slot. Only the Window
+// worker can commit it, after checking for edits made while the file was read.
+inline struct Drop {
+    caribe_drop::File file;
+    unsigned current=0;
+    int error=0;
+    caribe_document::Buffer text;
+} drop{};
 
 template<class Lines> bool matches(const Lines &lines) {
     size_t pos=0;

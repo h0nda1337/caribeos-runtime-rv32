@@ -536,6 +536,11 @@ void SrvApplication::PollNativeWindows(bool shutdown) {
             }
 #ifdef CARIBE_SYLLABLE_APPS
 #ifdef CARIBE_SYLLABLE_DESKTOP
+            else if(code==WR_BEGIN_DRAG && !peer.events && caribe_peer_reply_matches(&packet,len,peer)) {
+                Message request;
+                if(!request.Unflatten(reinterpret_cast<const uint8*>(&packet),len) &&
+                   request.GetCode()==WR_BEGIN_DRAG) win->DispatchMessage(&request);
+            }
             else if(code==WR_SET_ICON) {
                 if(!icon_request(*win,&packet,len,peer))
                     fprintf(stderr,"[AppServer] rejected icon owner=%d\n",peer.pid);

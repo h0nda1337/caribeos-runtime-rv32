@@ -86,6 +86,9 @@
                               "scripts/syllable_compose.py",
                               "scripts/syllable_preferences.py",
                               "scripts/syllable_graphical.py",
+                              "scripts/syllable_drop.py",
+                              "tests/test_syllable_drop.py",
+                              "ports/syllable/server-native/caribe_drop.h",
                               "tests/test_syllable_graphical.py",
                               "tests/test_syllable_preferences.py",
                               "tests/test_syllable_geometry.py",
@@ -480,6 +483,21 @@
                                           "path": "ports/syllable/server-patches/desktop-preferences.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",
                                           "reason": "Syllable Desktop Preferences, ListView, Button and Window changes retain GNU Library GPL version 2."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-drag-source.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Syllable IconDirectoryView retains GNU Library GPL version 2."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-drag-editor.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "AEdit appwindow and editview changes retain GNU GPL version 2 or later."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-drag-server.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Syllable server.cpp and swindow.cpp changes retain GNU Library GPL version 2."
                                       },
                                       {
                                           "path": "ports/syllable/server-patches/desktop-grip.patch",

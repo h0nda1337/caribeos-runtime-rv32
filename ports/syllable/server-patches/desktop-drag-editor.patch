@@ -1,0 +1,92 @@
+--- a/aedit/appwindow.h
++++ b/aedit/appwindow.h
+@@ -64,6 +64,7 @@
+ 		AEditWindow(const os::Rect& cFrame, char* path, char* text);
+ 		~AEditWindow();
+ 		virtual void HandleMessage( os::Message* pcMessage );
++		void DragAndDrop(os::Message* data);
+ 		void TimerTick(int) override;
+ 		virtual bool OkToQuit(void);
+ 		virtual void FrameSized( const os::Point& cDelta );
+@@ -74,6 +75,7 @@
+ 		Buffer* pcCurrentBuffer;
+ 
+ 	private:
++		void FinishOpen();
+ 		void _SetupMenus();
+ 		void _Layout();
+ 		caribe_editor::SaveBar* m_saveBar = nullptr;
+--- a/aedit/appwindow.cpp
++++ b/aedit/appwindow.cpp
+@@ -198,6 +198,51 @@
+ 	pcCurrentBuffer->Invoked(TextView::EI_CURSOR_MOVED);
+ }
+ 
++// CaribeOS RV32: keep AEdit's drop entry point, but let the Application
++// controller read the file. No Window worker receives a file descriptor.
++void AEditWindow::DragAndDrop(Message* data)
++{
++	using namespace caribe_editor;
++	if(!enabled || !pcCurrentBuffer || phase.load()!=caribe_editor::Idle || m_leaving ||
++	   m_prompt || review.load()!=caribe_editor::Clear) return;
++	if(pcCurrentBuffer->NeedToSave()) {
++		pcStatusBar->SetText("message","Save your edits before opening a file.");
++		Flush();
++		return;
++	}
++	if(!data || !drop.file.decode(*data)) return;
++	phase.store(DropQueued,std::memory_order_release);
++	if(Application::GetInstance()->PostMessage(ReadDrop)) {
++		unsigned queued=DropQueued;
++		if(phase.compare_exchange_strong(queued,caribe_editor::Idle))
++			pcStatusBar->SetText("message","Could not open file.");
++	}
++}
++
++void AEditWindow::FinishOpen()
++{
++	using namespace caribe_editor;
++	if(phase.load(std::memory_order_acquire)!=Loaded) return;
++	if(drop.error || m_prompt || m_leaving || pcCurrentBuffer->NeedToSave()) {
++		pcStatusBar->SetText("message",drop.error==ESTALE ? "File changed. Drag it again." :
++		                     drop.error ? "Cannot open as a text file." : "Unsaved edits kept.");
++	} else {
++		auto view=pcCurrentBuffer->GetEditView();
++		view->SetEventMask(0);
++		view->Set(drop.text,true);
++		view->SetEventMask(TextView::EI_CONTENT_CHANGED | TextView::EI_CURSOR_MOVED);
++		drop.current^=1;
++		pcCurrentBuffer->Published(drop.file.path,false);
++		pcCurrentBuffer->Invoked(TextView::EI_CURSOR_MOVED);
++		MakeFocus();
++		pcCurrentBuffer->MakeFocus();
++		view->Invalidate();
++		pcStatusBar->SetText("message","Opened from Work (RAM)");
++	}
++	phase.store(caribe_editor::Idle,std::memory_order_release);
++	Flush();
++}
++
+ void AEditWindow::StartSave(bool fromPrompt)
+ {
+ 	if(!caribe_editor::enabled || caribe_editor::phase.load()!=caribe_editor::Idle) return;
+@@ -274,6 +319,7 @@
+ 			return;
+ 		}
+ 		if(m_leaving) { Window::HandleMessage(pcMessage); return; }
++		if(code==caribe_editor::FinishDrop) { FinishOpen(); return; }
+ 		if(code==caribe_editor::Completed) { FinishSave(); return; }
+ 		if(code==M_MENU_FILE_SAVE || code==M_MENU_FILE_SAVE_AS ||
+ 		   code==caribe_editor::Accept || code==caribe_editor::Cancel ||
+--- a/aedit/editview.cpp
++++ b/aedit/editview.cpp
+@@ -69,7 +69,8 @@
+ // We implement this function to be able to do drag and drop of files
+ void EditView::MouseUp(const Point& cPosition, uint32 nButtons, Message* pcData)
+ {
+-	TextView::MouseUp(cPosition, nButtons, pcData);
++	if(pcData && nButtons==1) pcMainWindow->DragAndDrop(pcData);
++	else TextView::MouseUp(cPosition, nButtons, pcData);
+ }
+ 
+ void EditView::KeyDown(const char* pzString, const char* pzRawString, uint32 nQualifiers)

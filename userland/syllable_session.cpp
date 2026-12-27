@@ -322,6 +322,10 @@ int main(int argc,char **argv) {
                         if(ok) ok=has_prefs ? options.query(listener,true) : desktop.start();
                     } else if(source==&desktop && has_terminal && !stop_deadline && !terminal.pid) {
                         ok=terminal.start();
+                    } else if(protect_edits && (source==&browser || source==&editor)) {
+                        const int32 pid=source->pid;
+                        const uint32 role=source==&browser ? caribe_tasks::BindBrowser : caribe_tasks::BindEditor;
+                        ok=!caribe_peer_send(get_app_server_port(),role,&pid,sizeof(pid),200000,listener,0);
                     }
                 } else if(has_prefs && source->events>0 && !peer.events && source==&desktop &&
                           code==caribe_preferences::Applied) {

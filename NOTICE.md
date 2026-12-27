@@ -283,3 +283,8 @@ GNU Library GPL version 2 notices. The original catalogs, icon and two
 local wallpaper inputs are not CaribeOS BSD works. No wallpaper files
 or redistribution grant are included. See
 [Desktop Preferences provenance](THIRD_PARTY.md#desktop-preferences-and-local-artwork).
+
+Drag and drop builds the original Syllable IconDirectoryView and AppServer
+(GNU Library GPL version 2) and AEdit (GPL version 2 or later). Their
+changes are not covered by the CaribeOS BSD grant. See the
+[drag and drop notices](THIRD_PARTY.md#work-file-drag-and-drop).

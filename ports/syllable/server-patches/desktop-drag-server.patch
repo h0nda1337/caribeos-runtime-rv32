@@ -1,0 +1,217 @@
+--- a/swindow.cpp
++++ b/swindow.cpp
+@@ -37,6 +37,7 @@
+ #include "wndborder.h"
+ #include "bitmap.h"
+ #include "sprite.h"
++#include "caribe_drop.h"
+ #include "keyboard.h"
+ #include "inputnode.h"
+ #include "windowdecorator.h"
+@@ -103,6 +104,16 @@
+ SrvSprite *SrvWindow::s_pcDragSprite = NULL;
+ Message SrvWindow::s_cDragMessage( 0 );
+ bool SrvWindow::s_bIsDragging = false;
++// CaribeOS RV32: capture only a live FileBrowser window's left press.
++static port_id s_hFileSource;
++bool caribe_cancel_file_drag()
++{
++	if(!s_hFileSource) return false;
++	printf("[drop] cancelled by Escape\n");
++	fflush(stdout);
++	s_hFileSource=0;
++	return true;
++}
+ extern WinSelect *g_pcWinSelector;
+ 
+ //----------------------------------------------------------------------------
+@@ -295,6 +306,15 @@
+ 
+ SrvWindow::~SrvWindow()
+ {
++	if(s_hFileSource==GetMsgPort()) {
++		s_hFileSource=0;
++		if(s_bIsDragging) {
++			delete s_pcDragSprite;
++			s_pcDragSprite=nullptr;
++			s_cDragMessage.MakeEmpty();
++			s_bIsDragging=false;
++		}
++	}
+ 	/* Unregister window event */
+ 	if( m_pcEvent != NULL )
+ 		g_pcEvents->UnregisterEvent( BuildEventIDString(), m_pcApp->GetOwner(), m_hMsgPort );
+@@ -1185,10 +1205,7 @@
+ 	cMsg.AddPointer( "_widget", m_pcTopView->GetUserObject() );
+ 	cMsg.AddInt32( "_transit", nTransit );
+ 
+-	if( s_bIsDragging )
+-	{
+-		cMsg.AddMessage( "_drag_message", &s_cDragMessage );
+-	}
++	// Do not broadcast file references to hover targets.
+ 	if( m_pcAppTarget != NULL )
+ 	{
+ 		if( m_pcAppTarget->SendMessage( &cMsg ) < 0 )
+@@ -1255,10 +1272,16 @@
+ 	Message cMsg( *pcEvent );
+ 
+ 	cMsg.AddPointer( "_widget", m_pcTopView->GetUserObject() );
+-	if( bSendDragMsg && s_bIsDragging )
+-	{
+-		cMsg.AddMessage( "_drag_message", &s_cDragMessage );
+-	}
++	if( bSendDragMsg && s_bIsDragging && s_hFileSource && caribe_tasks::drop_target(*this) )
++	{
++		cMsg.AddMessage( "_drag_message", &s_cDragMessage );
++		// The input dispatcher already holds the layer gate.
++		MakeFocus(true);
++		GetTopView()->MoveToFront();
++		GetTopView()->GetParent()->UpdateRegions(false);
++		SrvWindow::HandleMouseTransaction();
++		printf("[drop] release target=%d\n",int(GetApp()->GetOwner()));
++	}
+ 	if( m_pcAppTarget != NULL )
+ 	{
+ 		if( m_pcAppTarget->SendMessage( &cMsg ) < 0 )
+@@ -1333,6 +1356,7 @@
+ 	SrvWindow *pcMouseWnd = NULL;
+ 
+ 	const unsigned button = nButton >= 1 && nButton <= 3 ? 1U << nButton : 0;
++	s_hFileSource=0;
+ 	s_nHeldButtons |= button;
+ 	s_nPopupButtons &= ~button;
+ 	if (button) s_nPanelCapture[nButton]=0;
+@@ -1405,6 +1429,8 @@
+ 	
+ 	if( pcMouseWnd != NULL )
+ 	{
++		if(nButton==1 && s_nHeldButtons==2 && caribe_tasks::drag_source(*pcMouseWnd))
++			s_hFileSource=pcMouseWnd->GetMsgPort();
+ 		pcMouseWnd->MouseDown( pcEvent );
+ 	}
+ }
+@@ -1412,6 +1438,7 @@
+ void SrvWindow::HandleMouseUp( const Point & cMousePos, int nButton, Message * pcEvent )
+ {
+ 	if(nButton>=1 && nButton<=3) s_nHeldButtons &= ~(1U << nButton);
++	if(nButton!=1) s_hFileSource=0;
+ 	if( s_pcDragWindow != NULL )
+ 	{
+ 		Point cPos;
+@@ -1467,11 +1494,13 @@
+ 	{
+ 		SrvSprite::Hide();
+ 		delete s_pcDragSprite;
++		s_pcDragSprite=nullptr;
+ 
+ 		s_cDragMessage.MakeEmpty();
+ 		s_bIsDragging = false;
+ 		SrvSprite::Unhide();
+ 	}
++	if(nButton==1) s_hFileSource=0;
+ }
+ 
+ //----------------------------------------------------------------------------
+@@ -1828,53 +1857,36 @@
+ 		}
+ 	case WR_BEGIN_DRAG:
+ 		{
+-			SrvBitmap *pcBitmap = NULL;
+-			int hBitmap = -1;
+-			Rect cBounds( 0, 0, 0, 0 );
+-			Point cHotSpot( 0, 0 );
+-
+-			if( pcReq->FindInt( "bitmap", &hBitmap ) < 0 )
+-			{
+-				dbprintf( "No 'bitmap' field in WR_BEGIN_DRAG message\n" );
+-				break;
+-			}
+-			if( pcReq->FindPoint( "hot_spot", &cHotSpot ) < 0 )
+-			{
+-				dbprintf( "No 'hot_spot' field in WR_BEGIN_DRAG message\n" );
+-				break;
+-			}
+-
+-			if( hBitmap != -1 )
+-			{
+-				pcBitmap = g_pcBitmaps->GetObj( hBitmap );
+-				if( pcBitmap == NULL )
+-				{
+-					dbprintf( "Error: Attempt to start drag operation with invalid bitmap %d\n", hBitmap );
+-					break;
+-				}
+-			}
+-			else
+-			{
+-				if( pcReq->FindRect( "bounds", &cBounds ) < 0 )
+-				{
+-					dbprintf( "No 'bounds' field in WR_BEGIN_DRAG message\n" );
+-					break;
+-				}
+-			}
+-
+-			g_cLayerGate.Close();
+-			if( s_bIsDragging == false )
+-			{
+-				s_pcDragSprite = new SrvSprite( static_cast < IRect > ( cBounds ), static_cast < IPoint > ( InputNode::GetMousePos() ), static_cast < IPoint > ( cHotSpot ), g_pcTopView->GetBitmap(  ), pcBitmap );
+-				pcReq->FindMessage( "data", &s_cDragMessage );
+-				s_cDragMessage.AddPoint( "_hot_spot", cHotSpot );
+-				s_bIsDragging = true;
+-			}
+-			g_cLayerGate.Open();
+-			Message cReply;
+-
+-			pcReq->SendReply( &cReply );
+-			break;
++			// Only a bounded outline is supported. Never accept a client bitmap,
++			// reply port or arbitrary nested message as the drag payload.
++			Message data,reply;
++			caribe_drop::File file;
++			int32 bitmap=0;
++			Rect bounds;
++			Point hot;
++			const bool valid=!pcReq->FindInt32("bitmap",&bitmap) && bitmap==-1 &&
++			    !pcReq->FindRect("bounds",&bounds) && bounds==Rect(0,0,55,47) &&
++			    !pcReq->FindPoint("hot_spot",&hot) && hot==Point(12,12) &&
++			    !pcReq->FindMessage("data",&data) && file.decode(data);
++			g_cLayerGate.Close();
++			bool started=false;
++			if(valid && !s_bIsDragging && !s_pcDragWindow && s_hFileSource==GetMsgPort() &&
++			   caribe_tasks::drag_source(*this) && s_nHeldButtons==2 && InputNode::GetMouseButtons()==1 &&
++			   m_pcTopView && m_pcTopView->IsVisible()) {
++				s_cDragMessage.MakeEmpty();
++				s_cDragMessage.SetCode(caribe_drop::code);
++				if(file.encode(s_cDragMessage)) {
++					s_pcDragSprite=new SrvSprite(IRect(bounds),IPoint(InputNode::GetMousePos()),
++					    IPoint(hot),g_pcTopView->GetBitmap(),nullptr);
++					s_bIsDragging=started=true;
++				}
++			}
++			g_cLayerGate.Open();
++			printf("[drop] source=%d valid=%d started=%d\n",int(GetApp()->GetOwner()),int(valid),int(started));
++			fflush(stdout);
++			reply.AddBool("started",started);
++			pcReq->SendReply(&reply,(Handler*)nullptr,200000);
++			break;
+ 		}
+ 	case WR_GET_MOUSE:
+ 		{
+--- a/server.cpp
++++ b/server.cpp
+@@ -67,6 +67,7 @@
+ #include "caribe_clipboard.h"
+ #include "caribe_paint.h"
+ extern bool caribe_pointer_captured();
++extern bool caribe_cancel_file_drag();
+ #include <uapi/caribe_ipc.h>
+ 
+ using namespace os;
+@@ -244,6 +245,7 @@
+ void AppServer::SendKeyCode( int nKeyCode, int nQual )
+ {
+ 	ResetEventTime();
++	if(nKeyCode==1 && caribe_cancel_file_drag()) return;
+ 	
+ 	// Preview drawing can outlast the repeat delay on RV32. Only a new
+ 	// physical press may advance the selector or change a workspace.

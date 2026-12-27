@@ -415,3 +415,16 @@ The source tree includes SHA-256 checks, not the files, rendered copies
 or a redistributable image. Do not publish the resulting initrd, disk
 or captures as release assets. The decoder uses the existing libpng and
 zlib providers under their original terms.
+
+### Work File Drag and Drop
+
+CaribeOS adapted the following sources on 2026-12-27 at the same pinned
+Syllable revision. Original notices and licenses remain in force.
+
+* `desktop-drag-source.patch`: IconDirectoryView, and
+  `desktop-drag-server.patch`: server.cpp and swindow.cpp (Kurt Skauen,
+  1999-2001; Syllable Team, 2003-2004), GNU Library GPL version 2.
+* `desktop-drag-editor.patch`: AEdit appwindow and editview (Kristian
+  Van Der Vliet, 2000-2002; Jonas Jarvoll, 2004-2006), GNU GPL version 2
+  or later. The port uses its original EditView mouse-up path and the
+  Syllable file/path convention, with guest-side version checks.
