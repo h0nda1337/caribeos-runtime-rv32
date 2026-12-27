@@ -11,7 +11,7 @@ SCRIPTS=Path(__file__).resolve().parents[1]/"scripts"
 with patch.object(sys,"path",[str(SCRIPTS),*sys.path]):
     from syllable_terminal import check_scanouts, verify_shells, ORACLE
     from syllable_dock import verify_menu_actions
-    from syllable_probe import check_resources
+    from syllable_probe import check_resources, pool_size
 
 
 def transcripts():
@@ -113,6 +113,14 @@ class TerminalTests(unittest.TestCase):
                 backing_alloc=71,backing_free=24,pipes=0,signal_frames=0,signal_failures=0,
                 image_loans=0,image_frames=256,image_free=3712,image_loans_peak=464)
         self.assertEqual(check_resources(ok)["image_loans_peak"],464)
+        prefix=b"[linux-exec] pooled image slots="
+        self.assertEqual(pool_size(prefix+b"12 frames=3968\n"),3968)
+        desktop=pool_size(prefix+b"16 frames=3840\r\n")
+        self.assertEqual(check_resources(dict(ok,image_free=3584),True,desktop)["image_loans_peak"],464)
+        with self.assertRaises(RuntimeError): check_resources(ok,True,desktop)
+        for invalid in (b"",prefix+b"16 frames=3968",prefix+b"12 frames=3840",
+                        (prefix+b"16 frames=3840\n")*2):
+            with self.assertRaises(RuntimeError): pool_size(invalid)
         for key in ("zombies","process_live","exec_arenas","image_loans","image_frames",
                     "image_free","user_pages","pipes","signal_frames","signal_failures"):
             with self.subTest(key=key),self.assertRaises(RuntimeError):

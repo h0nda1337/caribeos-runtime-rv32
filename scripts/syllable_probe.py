@@ -31,18 +31,25 @@ def resource_snapshot(uart,wait,serial,pooled=True,full=False):
     match=wait(rb"^XNU_USAGE (version=[^\r\n]+)\r?\n",start)
     wait(rb"bash-5\.3\$ ",match.end())
     values={k:int(v) for k,v in re.findall(r"(\w+)=(\d+)",match[1].decode())}
-    checked=check_resources(values,pooled)
+    checked=check_resources(values,pooled,pool_size(serial) if pooled else 0)
     return values if full else checked
 
 
-def check_resources(values,pooled=True):
+def pool_size(serial):
+    layouts=re.findall(rb"^\[linux-exec\] pooled image slots=(\d+) frames=(\d+)\r?$",serial,re.M)
+    if len(layouts)!=1 or layouts[0] not in ((b"12",b"3968"),(b"16",b"3840")):
+        raise RuntimeError("missing or inconsistent ELF pool layout")
+    return int(layouts[0][1])
+
+
+def check_resources(values,pooled=True,expected_frames=3968):
     if (values["version"]!=1 or values["process_live"]!=2 or values["zombies"]!=0 or
             values["exec_arenas"]!=2 or values["user_pages"]!=values["backing_alloc"]-values["backing_free"] or
             values["pipes"] or values["signal_frames"] or values["signal_failures"]):
         raise RuntimeError("unreaped process or private backing")
     keys=["user_pages","exec_arenas","zombies","process_live"]
     if pooled:
-        if values["image_loans"] or values["image_frames"]+values["image_free"]!=3968:
+        if values["image_loans"] or values["image_frames"]+values["image_free"]!=expected_frames:
             raise RuntimeError("ELF pool ownership mismatch")
         keys+=["image_frames","image_free","image_loans","image_loans_peak"]
     elif "image_frames" in values:

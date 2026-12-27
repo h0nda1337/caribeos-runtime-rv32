@@ -66,19 +66,26 @@ static int hold(int reader,int writer,int loans)
     return 0;
 }
 
-static int saturate(int mode)
+static int saturate(int mode, int desktop)
 {
     int gate[2], ready[2], held = 0, ok = 1;
-    int holders = mode==FIXED ? 5 : 9;
-    pid_t children[9];
+    int holders = mode==FIXED ? 5 : desktop ? 13 : 9;
+    int large = desktop ? 6 : 7;
+    pid_t children[13];
     char reader[16], writer[16], byte;
     if (pipe(gate) || pipe(ready))
         return 0;
     snprintf(reader, sizeof reader, "%d", gate[0]);
     snprintf(writer, sizeof writer, "%d", ready[1]);
     while (held < holders) {
-        if (mode==IMAGES && held == 7) {
-            /* Plenty of slots, but fewer than 500 free frames. */
+        if (mode==IMAGES && held == (desktop ? 12 : 7)) {
+            /* At least one slot, but fewer than 500 free image frames. */
+            int available = resource(" image_free=");
+            if (available < 0 || available >= 500) {
+                fprintf(stderr, "unexpected image capacity: %d\n", available);
+                ok = 0;
+                break;
+            }
             execl(LARGE, LARGE, "unexpected", (char *)0);
             if (errno != EAGAIN) {
                 ok = 0;
@@ -97,7 +104,7 @@ static int saturate(int mode)
         if (!child) {
             close(gate[1]);
             close(ready[0]);
-            const char *image = mode==IMAGES && held < 7 ? LARGE : SELF;
+            const char *image = mode==IMAGES && held < large ? LARGE : SELF;
             execl(image, image, reader, writer, mode==LOANS ? "loans" : NULL, (char *)0);
             (void)write(ready[1], "!", 1);
             _exit(1);
@@ -114,8 +121,8 @@ static int saturate(int mode)
     }
     if (ok && mode==LOANS) {
         int loans=resource(" image_loans=");
-        if(loans<9*160-1024 || resource(" exec_arenas=")!=12) ok=0;
-        else printf("[exec-banks] mmap private=9x160 loans=%d\n",loans);
+        if(loans<holders*160-1024 || resource(" exec_arenas=")!=holders+3) ok=0;
+        else printf("[exec-banks] mmap private=%dx160 loans=%d\n",holders,loans);
     }
     if (ok) {
         execl(SELF, SELF, "unexpected", (char *)0);
@@ -135,10 +142,11 @@ int main(int argc, char **argv)
 {
     if (argc == 3 || (argc == 4 && !strcmp(argv[3],"loans")))
         return hold(atoi(argv[1]),atoi(argv[2]),argc==4);
-    int pooled = argc == 2 && !strcmp(argv[1], "--pool");
-    if ((!pooled && argc != 1) || !saturate(pooled ? IMAGES : FIXED))
+    int desktop = argc == 2 && !strcmp(argv[1], "--desktop");
+    int pooled = desktop || (argc == 2 && !strcmp(argv[1], "--pool"));
+    if ((!pooled && argc != 1) || !saturate(pooled ? IMAGES : FIXED,desktop))
         return 1;
-    if (pooled && !saturate(LOANS)) return 6;
+    if (pooled && !saturate(LOANS,desktop)) return 6;
     for (int i = 0; i < 4; ++i) {
         pid_t child = fork();
         if (!child) {
@@ -151,9 +159,10 @@ int main(int argc, char **argv)
         if (child < 0 || !reap(child))
             return 4;
     }
-    if (!saturate(pooled ? IMAGES : FIXED))
+    if (!saturate(pooled ? IMAGES : FIXED,desktop))
         return 5;
-    puts(pooled ? "[exec-banks] pooled=12 private=7x500 zero-fill frames-full pair-atomic rollback=4 interp=4 refill=12 PASS"
+    puts(desktop ? "[exec-banks] pooled=16 private=6x500 zero-fill frames-full pair-atomic rollback=4 interp=4 refill=16 PASS"
+       : pooled ? "[exec-banks] pooled=12 private=7x500 zero-fill frames-full pair-atomic rollback=4 interp=4 refill=12 PASS"
                 : "[exec-banks] static=8 pair-atomic rollback=4 interp=4 refill=8 PASS");
     return 0;
 }

@@ -34,10 +34,15 @@ desktop. The shell runs inside the guest, not in the host console.
   AppServer key events and paints the glyph grid. A bounded queue and a
   nonblocking Application timer carry input and output through the master.
   Only the controller uses Linux descriptors. No X11 or Wayland is involved.
-* `native-exec-pool` enables a fixed-budget image frame pool and up to 12
-  active image slots. Run `.\testproject.ps1 -Mode pool-check` for the
-  [pressure and rollback tests](evidence/syllable-dock-20261226/pool-verification.json).
-  The ordinary image layout remains selectable without the option.
+* `native-exec-pool` selects 12 image slots and 3,968 frames. Together
+  with `native-desktop` it selects 16 slots and 3,840 frames: four
+  additional 128 KiB user stacks in the same 17 MiB image reservation.
+  Without pooling the original eight fixed slots remain. Interpreter
+  images and transactional replacements still require a free slot.
+  Run `.\testproject.ps1 -Mode pool-check` for saturation, rollback and
+  refill. Desktop pressure includes 13 concurrent children each checking
+  160 private pages, plus two rounds of mixed large/small executables.
+  Inspect `build/syllable-pool-gates/verification.json` for each layout.
 * `native-desktop` selects the [larger metadata tables](SYLLABLE_NATIVE.md#desktop-pressure)
   for the three-client session. The supervisor samples the kernel-reported
   limits, not a hardcoded desktop budget. Other Dock profiles keep their
