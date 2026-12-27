@@ -124,9 +124,12 @@ def verify_boot(trace,smp,*,fallback=None):
     return pid
 
 
-def console_recovery(uart,wait,serial,mark):
+def console_recovery(uart,wait,serial,mark,*,workflow=False):
     # This is the first host write to the UART, after PID 1 took the console back.
     wait(rb"bash-5\.3\$ ",mark,25)
+    if workflow:
+        from syllable_drop import readback
+        readback(uart,wait,serial,race=False)
     after=resource_snapshot(uart,wait,serial,full=True)
     if (any(after[k] for k in ("memfds","memfd_pages","memfd_views","work_open")) or
             after["process_entries"]!=2 or after["process_created"]!=after["process_reaped"]+2 or
@@ -177,7 +180,50 @@ def exercise(display,wait,dest):
     return frames
 
 
-def desktop(disk,dest,smp,bios,live):
+WORK_ORACLE=MAIN.with_name("graphical-work.json")
+
+
+def exercise_work(display,wait,serial,dest):
+    from syllable_drop import exercise as drag
+    expected=json.loads(WORK_ORACLE.read_text())["sha256"]
+    frames={}
+    def shot(name):
+        _,rgb=display.stable(name,expected[name])
+        frames[name]={"png":sha(dest/(name+".png")),"rgb":rgb}
+
+    # Switch the live Dock clock to its date view for exact scanout checks.
+    time.sleep(1)
+    display.click(737,15)
+    drag(display,wait,shot,serial,race=False)
+    if set(frames)!=set(expected): raise RuntimeError("incomplete graphical Work run")
+    return frames
+
+
+def verify_work(text,result,after):
+    from syllable_drop import READ,SETUP,verify_route
+    pids=result["pids"]
+    actions=verify_route(text,pids,False)
+    verify_menu_actions(text,("43534544","43534c47"))
+    before,_,console=text.partition(READY)
+    forks="child pid=10 parent=7 affinity=cpu0"
+    command="execve path=/bin/cat transactional commit pid=10 generation=1 "
+    prompts=re.findall(r"^DROPPED=([^\r\n]*)\r?$",console,re.M)
+    if (pids!={"SyllableSession":2,"AppServer":3,"Dock":4,"Desktop":5,"Terminal":6,
+               "FileBrowser":8,"AEdit":9} or
+            any(s in before for s in (*SETUP,READ,"CaribeOS:~$","DROPPED=")) or
+            before.count(forks)!=1 or before.count(command)!=1 or before.index(forks)>before.index(command)
+            or prompts!=["From Alpha:New Beta"] or result["consolePid"]!=11
+            or [(s["owner"],s["pid"],s["keys"],s["signal"]) for s in result["shells"]]!=[(6,7,75,1)]
+            or [e["path"] for e in result["editors"]]!=["(new)"]
+            or result["privateBuffers"]["pages"]!=629 or result["privateBuffers"]["rasters"]!=3
+            or (after["work_nodes"],after["work_bytes"],after["work_open"])!=(2,20,0)
+            or after["image_loans"] or not after["image_loans_peak"]):
+        raise RuntimeError("wrong GUI edit, PTY read, console handback or resource balance")
+    return actions
+
+
+def desktop(disk,dest,smp,bios,live,*,workflow=False):
+    if workflow and live: raise ValueError("automated workflow requires a headless guest")
     display=Display(dest)
     frames={}
     with guest(disk,smp,bios,dest,display,visible=live,on_disk=True,
@@ -188,10 +234,12 @@ def desktop(disk,dest,smp,bios,live):
             if started[0].startswith(b"[startup]"): raise RuntimeError("unexpected fallback")
             if live:
                 print("PID 1 started Syllable. Quit in the Dock to return to PID 1.",flush=True)
+            elif workflow:
+                frames=exercise_work(display,wait,serial,dest)
             else:
                 frames=exercise(display,wait,dest)
             end=wait(rb"^\[startup\] PID1 console ready",started.end(),86400 if live else 45)
-            after=console_recovery(uart,wait,serial,end.end())
+            after=console_recovery(uart,wait,serial,end.end(),workflow=workflow)
         except Exception:
             if not live:
                 try: display.capture("failed")
@@ -204,7 +252,9 @@ def desktop(disk,dest,smp,bios,live):
     pids=result["pids"]
     result["preferences"]=verify_preferences(text,pids,live=True)
     result["privateBuffers"]=verify_buffers(text,pids,live=True)
-    if not live:
+    if workflow:
+        result["drop"]=verify_work(text,result,after)
+    elif not live:
         verify_menu_actions(text,("43534c47",))
         if (set(pids)!={"SyllableSession","AppServer","Dock","Desktop","FileBrowser","DesktopPrefs","Terminal"}
                 or [(s["pid"],s["keys"],s["signal"],s["exit"]) for s in result["shells"]]!=[(7,len(COMMAND)+8,0,0)]
@@ -219,12 +269,13 @@ def desktop(disk,dest,smp,bios,live):
     return dict(result,final=after,serialSha256=sha(dest/"serial.txt"),frames=frames)
 
 
-def session(disk,dest,smp,bios,live=False):
+def session(disk,dest,smp,bios,live=False,*,workflow=False):
+    dest.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
         private=shutil.copyfile(disk,Path(tmp)/"graphical.img")
         flags=configure_plist(private,smp)
         digest=sha(private)
-        result=desktop(private,dest,smp,bios,live)
+        result=desktop(private,dest,smp,bios,live,workflow=workflow)
         if sha(private)!=digest: raise RuntimeError("QEMU changed the system volume")
         return dict(result,diskSha256=digest,flags=flags)
 

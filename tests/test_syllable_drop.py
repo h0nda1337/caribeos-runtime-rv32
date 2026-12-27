@@ -11,6 +11,7 @@ from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
 with patch.object(sys,"path",[str(ROOT/"scripts"),*sys.path]):
     import syllable_drop as drop
+    import syllable_graphical as graphical
     from syllable_desktop import drop_inputs
     runner=runpy.run_path(str(ROOT/"scripts/test-syllable-desktop.py"))
 
@@ -84,3 +85,39 @@ class WorkDrop(unittest.TestCase):
                 runner["build_receipt"]({"dropInputs":{**groups,"entries":{}}},profile)
         with self.assertRaises(ValueError):
             drop.session(None,None,2,"default",True)
+
+    def test_direct_boot_work_and_new_console(self):
+        pids=dict(SyllableSession=2,AppServer=3,Dock=4,Desktop=5,Terminal=6,FileBrowser=8,AEdit=9)
+        result=dict(pids=pids,consolePid=11,editors=[dict(path="(new)")],
+                    privateBuffers=dict(pages=629,rasters=3),
+                    shells=[dict(owner=6,pid=7,keys=75,signal=1)])
+        resources=dict(work_nodes=2,work_bytes=20,work_open=0,image_loans=0,image_loans_peak=431)
+        serial=NORMAL
+        for token in ("editor","pid","target"):
+            serial=serial.replace(token+"=10",token+"=9")
+        serial=serial.replace("session=3","session=2").replace("browser=9","browser=8").replace("source=9","source=8")
+        menu=("[menu] opened by application controller\n[menu] window worker joined PASS\n"
+              "[Dock] dispatched action={} after menu join\n")
+        serial=(menu.format("43534544")+"child pid=10 parent=7 affinity=cpu0\n"+
+                serial.replace("transactional commit","transactional commit pid=10 generation=1 PASS")+
+                "\n"+menu.format("43534c47")+graphical.READY+"\nDROPPED=From Alpha:New Beta\n")
+        self.assertEqual(graphical.verify_work(serial,result,resources)["reads"],[41,42])
+        for old,new in (("parent=7","parent=2"),("pid=10 generation","pid=11 generation"),
+                        ("From Alpha","Old Alpha"),(graphical.READY,"cat one.txt two.txt\n"+graphical.READY),
+                        (graphical.READY,"CaribeOS:~$ "+graphical.READY)):
+            with self.subTest(old=old),self.assertRaises(RuntimeError):
+                graphical.verify_work(serial.replace(old,new),result,resources)
+        for field,value in (("work_open",1),("work_nodes",1),("image_loans",1),("image_loans_peak",0)):
+            with self.assertRaises(RuntimeError):
+                graphical.verify_work(serial,result,{**resources,field:value})
+        with self.assertRaises(RuntimeError):
+            graphical.verify_work(serial,{**result,"consolePid":7},resources)
+
+    def test_direct_boot_scanout_set(self):
+        hashes=json.loads(graphical.WORK_ORACLE.read_text())["sha256"]
+        standard=json.loads(drop.ORACLE.read_text())["sha256"]
+        self.assertEqual(set(hashes),set(standard)-{"closed"})
+        self.assertEqual(len(set(hashes.values())),18)
+        for a,b in (("dragcancel","dragfirst"),("outside","cancel"),("undo","second")):
+            self.assertEqual(hashes[a],hashes[b])
+        self.assertTrue(all(hashes[k]!=standard[k] for k in hashes))

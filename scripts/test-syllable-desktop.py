@@ -308,6 +308,10 @@ def main():
                 runs[-1]["race"]=run_session(disk,dest/"race",smp,bios,race=True)
             if args.graphical and args.matrix:
                 from syllable_graphical import recover
+                workflow=run_session(disk,dest/"work",smp,bios,workflow=True)
+                if workflow["diskSha256"]!=runs[-1]["diskSha256"]:
+                    raise RuntimeError("Work was not tested on the graphical boot image")
+                runs[-1]["work"]=workflow
                 fallback={"opensbi-smp1":"console","opensbi-smp2":"invalid","securesbi-smp2":"missing"}[name]
                 runs[-1]["recovery"]=recover(KERNEL,initrd,dest/"recovery",smp,bios,fallback)
             if args.preferences and args.matrix:

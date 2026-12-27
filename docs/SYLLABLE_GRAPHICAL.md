@@ -65,3 +65,12 @@ The Linux ABI reports Linux to guest tools; it is not a Linux kernel.
 Each configuration also boots one isolated recovery image: console selected,
 duplicate startup directive or missing DesktopPrefs. These must not start
 the AppServer. Inspect the run's `serial.txt`, PNG files and `recovery/` logs.
+
+The `work/` case starts the **same disk** a second time. With no UART input
+before logout, the guest creates two files from the PTY, drags them from
+FileBrowser to AEdit and reads back the saved edits using an external
+`cat` launched by Bash. The new console shell independently checks both
+files after PID 1 reclaims the TTY. The gate checks 21 additional exact
+[RGB states](evidence/syllable-work-20261227/graphical-work.json), the
+parent of `cat`, the console PID, zero open Work handles and the release
+of all 629 private window pages. See [drag and drop](SYLLABLE_DROP.md).

@@ -1,0 +1,30 @@
+{
+  "format": "RGB",
+  "size": [
+    800,
+    600
+  ],
+  "sha256": {
+    "cancel": "9c8271d0c84f31763c175936a7aeef87be8e4fee61c263a849f9c259b5eb8887",
+    "cat": "f4c95d54feec8d18663da4a86839ad6f9b6d596f8987a6666fe1e4d194e3abe8",
+    "desktop": "3c01c47158fab76263e91888f68fa661ad0b53f257a2e2dc8023ae7b26a3ba53",
+    "dirty": "4b453c40d88ad96f39f8902df6820c6539990cda6794218332981e7614c1682a",
+    "dragcancel": "a0e1f32098a9ba6a42b22c64b2e07b4e4fc7d9112faa09c7a748226fcb6db714",
+    "dragfirst": "a0e1f32098a9ba6a42b22c64b2e07b4e4fc7d9112faa09c7a748226fcb6db714",
+    "dragkept": "21c156ef6ffe1259ef5cbe80e76fb792055c95cd01f86e092c1de8fc1534b6b9",
+    "dragoutside": "ea80cbbf39a07830592bf7341c19e5ccccc3d7c583ac402ef56f30a5dbfd6269",
+    "dragsecond": "6428f86a966e9204e9ad93f649422e95a475fe37e01f1c8ced63d790671137a8",
+    "first": "81da484140f15ef8234732890ccf79de80ea83faffe3f5025c3218f9f1a72a99",
+    "folder": "df42b7cdd88cf7c36889b520216bb9e0b92c0ade11330870077f6301de6b49fa",
+    "kept": "c6196daafd4b8be8c7873cbf1c93b1a6cb1d7785859d51b096fd7d54e5254103",
+    "menu": "eb587d98a5c886401bcff638f809552beeaffd718eda8edd5e12b877c1cae5f5",
+    "next": "d998b832eb1111db5c18609cad5cb863662f928e4e26e5090d49279062e166f3",
+    "outside": "9c8271d0c84f31763c175936a7aeef87be8e4fee61c263a849f9c259b5eb8887",
+    "quit": "07e2ec7b6bbd38bdd141dc3418a73ca4d7ba203958e398302d956bca352deb10",
+    "ready": "7d50ae1bc3d46c4f4432af7873d454e8f6ef9a21755bce38c90672f5f969dfd2",
+    "saved": "e36a279898e8c1da422e351dc5a1f9983a6bddd091bf783ccfda0cdb1bd72a8a",
+    "second": "0845e3b0cdfb7c4385d1afbec3b7735f4e0965bbe0a85ee0e8b1f705acfa81d2",
+    "seed": "b7e47b7a9badea9fa2180adbe06dfd87444ba20dac9e9dbebcbfe54fb5ebe99d",
+    "undo": "0845e3b0cdfb7c4385d1afbec3b7735f4e0965bbe0a85ee0e8b1f705acfa81d2"
+  }
+}
