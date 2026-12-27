@@ -71,6 +71,9 @@
                               "scripts/syllable_writer_edge.py",
                               "scripts/syllable_entries.py",
                               "scripts/syllable_logout.py",
+                              "scripts/syllable_spaces.py",
+                              "scripts/syllable_reveal.py",
+                              "tests/test_syllable_spaces.py",
                               "tests/test_syllable_logout.py",
                               "tests/test_syllable_entries.py",
                               "tests/test_syllable_writer.py",
@@ -430,6 +433,21 @@
                               }
                           ],
     "reviewedNonCodeBoundaries":  [
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-spaces.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Syllable server and window adaptations retain upstream GNU Library GPL version 2 notices."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-switcher.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Dock.cpp and Dock.h changes retain upstream GNU Library GPL version 2 notices."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-switcher-local.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Local insertions only. Switcher.cpp has no explicit license header. Review it and its arrow artwork separately; not BSD."
+                                      },
                                       {
                                           "path": "ports/syllable/server-patches/desktop-clock.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",

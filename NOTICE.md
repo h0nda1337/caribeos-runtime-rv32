@@ -256,3 +256,10 @@ loop, retaining their upstream notices and terms.
 The Dock also builds the original Syllable Clock view (based on the
 Launcher Clock plugin, copyright 2002 Andrew Kennan), GPL-2.0-or-later.
 It is not covered by the BSD grant for the separate native clock adapter.
+
+The optional workspace switcher builds the original Syllable Switcher
+(credited to The Knights of Syllable) and its arrow resources locally.
+They are not under the CaribeOS BSD grant. The related Dock (Arno Klenke,
+2003) and AppServer (Kurt Skauen, 1999-2001; Syllable Team, 2003-2004)
+adaptations retain their GNU Library GPL version 2 notices. See
+[Switcher provenance](THIRD_PARTY.md#workspace-switcher) before distributing.

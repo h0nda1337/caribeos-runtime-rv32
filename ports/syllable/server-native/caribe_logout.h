@@ -19,6 +19,7 @@ class Review {
     int32 ticket_=0;
     bigtime_t deadline_=0;
 public:
+    enum Decision { Ignore, Cancel, Approve };
     bool active() const { return editor_>0; }
     void expire(pid_t current) {
         if(active() && (current!=editor_ || get_system_time()>=deadline_)) {
@@ -41,14 +42,14 @@ public:
         deadline_=start+ResponseLimit;
         caribe_session::record("[session] logout review editor=%d ticket=%d\n",int(editor_),ticket_);
     }
-    bool accept(pid_t sender,uint32 code,const void *bytes,size_t size) {
+    Decision accept(pid_t sender,uint32 code,const void *bytes,size_t size) {
         const bigtime_t now=get_system_time();
         if(!active() || sender!=editor_ || (code!=Stay && code!=Leave) ||
-           size!=sizeof(ticket_) || memcmp(bytes,&ticket_,size) || now<0 || now>=deadline_) return false;
+           size!=sizeof(ticket_) || memcmp(bytes,&ticket_,size) || now<0 || now>=deadline_) return Ignore;
         caribe_session::record("[session] logout %s editor=%d ticket=%d\n",
                                code==Stay ? "cancelled" : "approved",int(editor_),ticket_);
         editor_=0;
-        return code==Leave;
+        return code==Leave ? Approve : Cancel;
     }
 };
 }

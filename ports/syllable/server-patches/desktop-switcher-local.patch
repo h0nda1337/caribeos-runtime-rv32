@@ -1,0 +1,138 @@
+--- a/dock_plugins/Switcher/Switcher.cpp
++++ b/dock_plugins/Switcher/Switcher.cpp
+@@ -0,0 +1,7 @@
++#ifdef CARIBE_SYLLABLE_READONLY
++#include <atheos/kernel.h>
++#include <gui/window.h>
++#include <util/application.h>
++#include <util/message.h>
++namespace os { class DockPlugin; }
++#else
+@@ -1,0 +9,1 @@
++#endif
+@@ -4,0 +13,1 @@
++#ifndef CARIBE_SYLLABLE_READONLY
+@@ -5,0 +15,1 @@
++#endif
+@@ -9,0 +20,1 @@
++#ifndef CARIBE_SYLLABLE_READONLY
+@@ -10,0 +22,1 @@
++#endif
+@@ -118,0 +131,2 @@
++	m_pcContextMenu=nullptr;
++	m_pcIcon=nullptr;
+@@ -124,0 +139,1 @@
++#ifndef CARIBE_SYLLABLE_READONLY
+@@ -128,0 +144,1 @@
++#endif
+@@ -147,0 +164,7 @@
++#ifdef CARIBE_SYLLABLE_READONLY
++	auto *font=new os::Font();
++	font->SetProperties(DEFAULT_FONT_REGULAR);
++	font->SetSize(7.5);
++	SetFont(font);
++	font->Release();
++#else
+@@ -171,0 +195,1 @@
++#endif
+@@ -175,0 +200,1 @@
++#ifndef CARIBE_SYLLABLE_READONLY
+@@ -177,0 +203,1 @@
++#endif
+@@ -187,0 +214,1 @@
++#ifndef CARIBE_SYLLABLE_READONLY
+@@ -223,0 +251,3 @@
++#else
++	View::HandleMessage(pcMessage);
++#endif
+@@ -280,0 +311,5 @@
++#ifdef CARIBE_SYLLABLE_READONLY
++	// Both arrows must fit inside the View, including the trailing pixel.
++	auto *right=m_nFirstVisibleDesktop<28 ? pcForwardImage : pcForwardGreyImage;
++	right->Draw(Point(GetBounds().right+1-right->GetSize().x,GetBounds().Height()/2-7),this);
++#else
+@@ -284,0 +320,1 @@
++#endif
+@@ -311,0 +348,1 @@
++#ifndef CARIBE_SYLLABLE_READONLY
+@@ -312,0 +350,1 @@
++#endif
+@@ -313,0 +352,3 @@
++#ifdef CARIBE_SYLLABLE_READONLY
++	char zLabel[16];
++#else
+@@ -314,0 +356,1 @@
++#endif
+@@ -328,0 +371,3 @@
++#ifdef CARIBE_SYLLABLE_READONLY
++	os::Resources cCol(get_image_id());
++#else
+@@ -334,0 +380,1 @@
++#endif
+@@ -353,0 +400,1 @@
++#ifndef CARIBE_SYLLABLE_READONLY
+@@ -354,0 +402,1 @@
++#endif
+@@ -360,0 +409,1 @@
++#ifndef CARIBE_SYLLABLE_READONLY
+@@ -375,0 +425,1 @@
++#endif
+@@ -382,0 +433,1 @@
++#ifndef CARIBE_SYLLABLE_READONLY
+@@ -383,0 +435,1 @@
++#endif
+@@ -388,0 +441,3 @@
++#ifdef CARIBE_SYLLABLE_READONLY
++	}
++#else
+@@ -390,0 +446,1 @@
++#endif
+@@ -397,0 +454,1 @@
++#ifndef CARIBE_SYLLABLE_READONLY
+@@ -410,0 +468,3 @@
++#else
++	if(nButtons==1 && m_bCanDrag && GetBounds().DoIntersect(cPosition)) {
++#endif
+@@ -414,0 +475,3 @@
++#ifdef CARIBE_SYLLABLE_READONLY
++	if(cPosition.x<13)
++#else
+@@ -415,0 +479,1 @@
++#endif
+@@ -429,0 +494,3 @@
++#ifdef CARIBE_SYLLABLE_READONLY
++	else if(cPosition.x>=53)
++#else
+@@ -430,0 +498,1 @@
++#endif
+@@ -443,0 +512,6 @@
++#ifdef CARIBE_SYLLABLE_READONLY
++	if(nDesktop<0 || nDesktop>31 || m_nDesktop==nDesktop) return;
++	Desktop cDesktop(nDesktop);
++	// Do not highlight on send. Wait for AppServer's activation event.
++	if(cDesktop.GetDesktop()==nDesktop) cDesktop.Activate();
++#else
+@@ -447,0 +522,1 @@
++#endif
+@@ -484,0 +560,3 @@
++#ifdef CARIBE_SYLLABLE_READONLY
++	Invalidate();
++#else
+@@ -485,0 +564,1 @@
++#endif
+@@ -488,0 +568,1 @@
++#ifndef CARIBE_SYLLABLE_READONLY
+@@ -526,0 +607,13 @@
++#else
++os::View* caribe_dock_switcher(float right)
++{
++	auto *view=new Switcher(os::Path("/bin/Dock"),nullptr,nullptr);
++	view->SetFrame(os::Rect(right-64,2,right,28));
++	return view;
++}
++
++void caribe_dock_activated(os::View* view,int index)
++{
++	static_cast<Switcher*>(view)->UpdateDesktop(index);
++}
++#endif

@@ -1,0 +1,60 @@
+--- a/dock/Dock.h
++++ b/dock/Dock.h
+@@ -169,6 +169,7 @@
+ private:
+ 	os::alignment m_eAlign;
+ 	DockView* m_pcView;
++	os::View* m_pcSwitcher = nullptr;
+ 	os::Desktop* m_pcDesktop;
+ 	os::BitmapImage* m_pcDefaultWindowIcon;
+ 	os::BitmapImage* m_pcTerminalIcon = nullptr;
+--- a/dock/Dock.cpp
++++ b/dock/Dock.cpp
+@@ -43,6 +43,8 @@
+ #include <cstring>
+ #include <cstdlib>
+ extern os::View* caribe_dock_clock(os::Looper*, float);
++extern os::View* caribe_dock_switcher(float);
++extern void caribe_dock_activated(os::View*,int);
+ // A popup must finish deleting its views and receiving its render
+ // acknowledgements before the supervisor starts another fork/exec.
+ static constexpr uint32 WakeAction=0x43444143;
+@@ -533,6 +535,11 @@
+ 	const char *clock=getenv("CARIBE_DOCK_CLOCK");
+ 	if(clock && !strcmp(clock,"1"))
+ 		m_pcView->AddChild(caribe_dock_clock(this, GetBounds().right));
++	const char *spaces=getenv("CARIBE_DOCK_SWITCHER");
++	if(spaces && !strcmp(spaces,"1")) {
++		m_pcSwitcher=caribe_dock_switcher(GetBounds().right-(clock && !strcmp(clock,"1") ? 154 : 3));
++		m_pcView->AddChild(m_pcSwitcher);
++	}
+ 	AddChild( m_pcView );
+ 	
+ 	
+@@ -1333,9 +1340,15 @@
+ 
+ void DockWin::DesktopActivated( int nDesktop, bool bActive )
+ {
++	if(!bActive || nDesktop<0 || nDesktop>=32) return;
+ 	/* Update desktop parameters */
+-	delete( m_pcDesktop );
+-	m_pcDesktop = new os::Desktop();
++	auto *active=new os::Desktop(nDesktop);
++	if(active->GetDesktop()!=nDesktop) { delete active; return; }
++	delete m_pcDesktop;
++	m_pcDesktop=active;
++	m_pcView->ClearTaskHover();
++	if(m_pcSwitcher) caribe_dock_activated(m_pcSwitcher,nDesktop);
++	caribe_syllable_debug("[Dock] desktop=%d active\n",nDesktop);
+ 	
+ #ifndef CARIBE_SYLLABLE_READONLY
+ 	/* Notify plugins */
+@@ -1345,7 +1358,7 @@
+ #endif
+ 	
+ 	/* Resize ourself */
+-	SetFrame( GetDockFrame() );
++	if(GetFrame()!=GetDockFrame()) SetFrame(GetDockFrame());
+ 	
+ 	
+ #ifndef CARIBE_SYLLABLE_READONLY

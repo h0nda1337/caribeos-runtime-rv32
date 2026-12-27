@@ -352,3 +352,20 @@ view to Dock, uses the native window looper timer, reads UTC via
 `get_real_time()` and omits dynamic plugin loading, fork and writable
 preferences. This does not relicense Dock or the linked executable.
 Neither the upstream binary nor a firmware or QEMU image is shipped here.
+
+### Workspace Switcher
+
+`scripts/syllable_desktop.py` obtains `system/apps/desktop/dock_plugins/Switcher/`
+from the same pinned tree. It verifies the SHA-256 of `Switcher.cpp`,
+`images/back.png` and `images/forward.png` before applying a local,
+insertions-only adaptation (`desktop-switcher-local.patch`). The plugin
+credits The Knights of Syllable. Its source has no explicit per-file
+license header. Do not infer a grant from the surrounding Dock. None of
+these three inputs is included here. Review source and artwork rights
+before redistributing the plugin, a linked Dock or an image.
+
+`desktop-switcher.patch` (Dock.cpp and Dock.h) and `desktop-spaces.patch`
+(server.cpp, swindow.cpp and sapplication.cpp) retain the upstream GNU
+Library GPL version 2 terms. The original session protocol and tests are
+separate; the runtime BSD license does not relicense the patches, plugin,
+artwork, linked programs or other Syllable files.

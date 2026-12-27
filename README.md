@@ -23,6 +23,13 @@ an authentic Syllable AppServer decorator running in userspace. See
 [graphics commands and boundaries](docs/GRAPHICS_V0_1.md). This is not yet a
 complete Syllable Desktop; Wayland and X11 remain unavailable.
 
+For [native Syllable workspaces](docs/SYLLABLE_SPACES.md), use matching
+`develop/syllable-native-v0.2` checkouts. Run
+`.\testproject.ps1 -Mode spaces-check` then
+`.\testproject.ps1 -Mode spaces -Smp 2`. Switch desktops in the Dock,
+edit in AEdit and inspect your file from Bash on another desktop.
+The same session owns all 32 workspaces. **Work files live only in RAM.**
+
 For [AEdit, FileBrowser and Bash sharing real guest files](docs/SYLLABLE_WORK.md),
 use the matching `develop/syllable-native-v0.2` kernel and runtime. Build
 with `.\testproject.ps1 -Mode writer-check`, then start

@@ -7,10 +7,12 @@ class SrvWindow;
 
 namespace caribe_tasks {
 constexpr uint32 Attach=0x43544154;
+constexpr uint32 Reveal=0x43545256;
 constexpr uint32 WindowEvent=10006; // Checked against DOCK_WINDOW_EV in Dock.cpp.
 
 // These entry points run on the AppServer controller, never an app worker.
 SrvWindow *attached_dock();
+SrvWindow *resolve_reveal(const CaribePeer &peer,const void *data,size_t bytes);
 bool dispatch(uint32 code,const void *data,size_t bytes,const CaribePeer &peer);
 void observe(SrvWindow &window,bool closing);
 void drain();

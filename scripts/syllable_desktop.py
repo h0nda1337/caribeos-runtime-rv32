@@ -15,6 +15,11 @@ from syllable_filebrowser import catalog_header, catalog_ids, encode_catalog, re
 
 DESK=OUT/"session"
 SRC="system/apps/desktop/"
+SWITCHER=SRC+"dock_plugins/Switcher/"
+SWITCHER_INPUTS={
+    "Switcher.cpp":"3829bf18ed09a6fcfb6818f49f4e9e183474658dd98f62be2a60ceb6b5cbf7a0",
+    "images/back.png":"5841709df9c907602207d25fb80e8b6efdc4147caebc433e6d9dbecadd739fcf",
+    "images/forward.png":"538b23179fd6194450db023f3096ace51f05a1ef7a7519caa49397e45c5f699c"}
 ATERM="system/apps/utils/aterm"
 PARTS=("services","desktop","supervisor","dock","keymap","terminal","editor","entries")
 KEYMAP={"system/apps/utils/keymapconv/keymapconv.cpp":"keymapconv.cpp",
@@ -106,7 +111,8 @@ class SessionBuild(Build):
         check(OUT/"FileBrowser-session.elf",self.base["imageSha256"])
         check(FB/"libsyllable.a",self.base["librarySha256"])
         for entry in subprocess.check_output([*GIT,"ls-tree","-rz",REV,SRC+"desktop",SRC+"dock",
-                                              SRC+"dock_plugins/clock/Clock.cpp",ATERM,AEDIT,*KEYMAP]).split(b"\0"):
+                                              SRC+"dock_plugins/clock/Clock.cpp",SRC+"dock_plugins/Switcher",
+                                              ATERM,AEDIT,*KEYMAP]).split(b"\0"):
             if entry:
                 fields,path=entry.split(b"\t",1)
                 self.blobs[path.decode()]=fields.split()[2].decode()
@@ -120,11 +126,22 @@ class SessionBuild(Build):
         return self.source(SRC+unit+"/"+name,"session/"+unit+"/"+name)
 
     def resources(self,unit,name):
+        # Fetch this pinned component in a batch. source() still checks every
+        # blob against its recorded Git identity before writing it.
+        prefix=SRC+unit+"/"
+        self.prefetch(path for path in self.blobs if path.startswith(prefix) and
+                      (path==prefix+"Makefile" or path.endswith((".cpp",".h",".png",".cd"))))
         make=self.fetch(unit,"Makefile").read_text()
         images=re.search(r"@rescopy \w+ -r ([^\n]+)",make)[1].split()
         locales=re.search(r"(?m)^CATALOGS = (.+)$",make)[1].split()
         items={}
         if unit=="dock":
+            for arrow in ("back.png","forward.png"):
+                icon=self.fetch("dock_plugins/Switcher","images/"+arrow).read_bytes()
+                if icon[:8]!=b"\x89PNG\r\n\x1a\n" or not all(
+                        0<n<=32 for n in struct.unpack_from(">II",icon,16)):
+                    raise ValueError("invalid Switcher arrow")
+                items[arrow]=icon
             for key,source in (("terminal",ATERM+"/icon48x48.png"),("editor",AEDIT+"pixmaps/icon48x48.png")):
                 icon=self.source(source,"session/dock/"+key+".png").read_bytes()
                 if icon[:8]!=b"\x89PNG\r\n\x1a\n" or struct.unpack_from(">II",icon,16)!=(48,48):
@@ -200,6 +217,7 @@ class SessionBuild(Build):
         self.apply("protocol")
         self.apply("flow")
         self.apply("paint")
+        self.apply("spaces")
         adapters=[]
         for name in ("caribe_tasks","caribe_clipboard"):
             source=ROOT/"ports/syllable/server-native"/(name+".cpp")
@@ -218,14 +236,28 @@ class SessionBuild(Build):
         self.link("session",[self.compile(ROOT/"userland/syllable_session.cpp")])
 
     def dock(self):
+        self.prefetch([ATERM+"/icon48x48.png",AEDIT+"pixmaps/icon48x48.png",
+                       SRC+"dock_plugins/clock/Clock.cpp",SRC+"dock_plugins/Switcher/Switcher.cpp",
+                       SRC+"dock_plugins/Switcher/images/back.png",SRC+"dock_plugins/Switcher/images/forward.png"])
         archive=self.resources("dock","Dock")
         for name in ("Dock.cpp","DockMenu.cpp","Dock.h","DockMenu.h"):
             self.fetch("dock",name)
         self.apply("dock")
+        switcher=self.fetch("dock_plugins/Switcher","Switcher.cpp")
+        self.apply("switcher")
+        # Insertions only: no upstream Switcher source or artwork is vendored.
+        # No context lines means the exact normalized input is mandatory.
+        for name,digest in SWITCHER_INPUTS.items():
+            check(switcher.parent/name,digest)
+        local=PATCHES/"desktop-switcher-local.patch"
+        subprocess.run(["git","apply","--unidiff-zero","--directory="+DESK.relative_to(ROOT).as_posix(),
+                        local],cwd=ROOT,check=True)
+        self.record["patches"][local.name]=sha(local)
         objects=[self.compile(DESK/"dock"/name) for name in ("Dock.cpp","DockMenu.cpp")]
         clock=self.fetch("dock_plugins/clock","Clock.cpp")
         self.apply("clock")
         objects.append(self.compile(clock))
+        objects.append(self.compile(switcher))
         check(OUT/"menu.o",self.base["units"]["menu.cpp"]["objectSha256"])
         objects.append(OUT/"menu.o")
         check(OUT/"font.o",self.base["units"]["font.cpp"]["objectSha256"])
@@ -234,6 +266,7 @@ class SessionBuild(Build):
 
     def terminal(self):
         names=("settings.cpp","tview.cpp")
+        self.prefetch(ATERM+"/"+name for name in (*names,"settings.h","tview.h"))
         for name in (*names,"settings.h","tview.h"):
             self.source(ATERM+"/"+name,"session/aterm/"+name)
         self.apply("terminal")

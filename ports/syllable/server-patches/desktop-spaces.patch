@@ -1,0 +1,147 @@
+--- a/server.cpp
++++ b/server.cpp
+@@ -66,6 +66,7 @@
+ #include "caribe_tasks.h"
+ #include "caribe_clipboard.h"
+ #include "caribe_paint.h"
++extern bool caribe_pointer_captured();
+ #include <uapi/caribe_ipc.h>
+ 
+ using namespace os;
+@@ -822,6 +823,15 @@
+ 
+ 
+ 	init_desktops();
++	// All desktops use the same fixed RV32 scanout. Switching a window
++	// list must never reopen the framebuffer or select a fallback mode.
++	int first=0;
++	screen_mode native;
++	get_desktop_config(&first,&native,nullptr);
++	for(int i=1;i<32;++i) {
++		set_desktop_config(i,native,"");
++		set_desktop_max_window_frame(i,Rect(0,31,native.m_nWidth-1,native.m_nHeight-1));
++	}
+ 
+ 	InitInputSystem();
+ 
+@@ -858,6 +868,44 @@
+ 			// Until each legacy handler has a validated wire contract, expose only these typed calls.
+ 			if( caribe_tasks::dispatch(nCode,pBuffer,received,peer) ||
+ 			    caribe_clipboard::dispatch(nCode,pBuffer,received,peer) ) continue;
++			if(nCode==DR_SET_DESKTOP || nCode==caribe_tasks::Reveal) {
++				if(caribe_pointer_captured() || InputNode::GetMouseButtons() ||
++				   get_active_window(false)!=get_active_window(true)) continue;
++				const int previous=get_active_desktop();
++				if(nCode==caribe_tasks::Reveal) {
++					auto *window=caribe_tasks::resolve_reveal(peer,pBuffer,received);
++					if(!window) continue;
++					const uint32 mask=window->GetDesktopMask();
++					if(!mask || (mask & (mask-1))) continue;
++					const int index=__builtin_ctz(mask);
++					const bool restore=window->IsMinimized();
++					if(previous!=index) SwitchDesktop(index,false);
++					if(get_active_desktop()!=index || !window->GetTopView()->GetParent()) continue;
++					Message activate(WR_ACTIVATE);
++					window->DispatchMessage(&activate);
++					printf("[spaces] reveal session=%d owner=%d from=%d to=%d restore=%d active=%d\n",
++					       int(peer.pid),int(window->GetApp()->GetOwner()),previous,index,restore,
++					       get_active_window(true)==window);
++					fflush(stdout);
++					continue;
++				}
++				// Application::SwitchDesktop is one-way. Only the registered
++				// Dock may use it, after release and outside popup capture.
++				auto *dock=caribe_tasks::attached_dock();
++				if(!dock || peer.pid!=dock->GetApp()->GetOwner() || peer.reply || peer.events ||
++				   received>256) continue;
++				Message request;
++				int32 next;
++				if(request.Unflatten(pBuffer,received) || request.GetCode()!=DR_SET_DESKTOP ||
++				   request.FindInt32("desktop",&next) || next<0 || next>=32) continue;
++				if(previous==next) continue;
++				SwitchDesktop(next,false);
++				auto *active=get_active_window(true);
++				printf("[spaces] switch dock=%d from=%d to=%d focus=%d\n",int(peer.pid),
++				       previous,get_active_desktop(),active ? int(active->GetApp()->GetOwner()) : 0);
++				fflush(stdout);
++				continue;
++			}
+ 			if( (nCode != DR_CREATE_APP && nCode != DR_GET_MOUSE_CFG && nCode != DR_GET_DEFAULT_FONT && nCode != AR_OPEN_WINDOW && nCode != DR_GET_DESKTOP_MAX_WINFRAME && nCode != DR_SET_DESKTOP_MAX_WINFRAME) ||
+ 			    !caribe_peer_reply_matches( pBuffer, received, peer ) ) continue;
+ 			switch ( nCode )
+--- a/sapplication.cpp
++++ b/sapplication.cpp
+@@ -43,6 +43,7 @@
+ #include <algorithm>
+ 
+ #include "caribe_surface.h"
++#include "caribe_tasks.h"
+ #include "caribe_peer.h"
+ #include "caribe_font_wire.h"
+ #include "thread_runtime.h"
+@@ -1730,7 +1731,18 @@
+ 			memcpy(&req,r.bytes,sizeof(req));
+ 			if(req.hReply==r.peer.reply && req.eColorSpc==CS_RGB32 && req.nFlags==Bitmap::SHARE_FRAMEBUFFER &&
+ 			   req.nWidth>0 && req.nWidth<=256 && req.nHeight>0 && req.nHeight<=256) {
+-				if(m_cBitmaps.size()<16) { CreateBitmap(r.peer.reply,req.nWidth,req.nHeight,req.eColorSpc,req.nFlags); return; }
++				// The panel has 16 resident bitmaps with both Switcher arrow
++				// pairs. Its five cached menu highlights, submenu arrow and four
++				// minimized tasks can each require another single-page icon.
++				constexpr size_t panelLimit=16+5+1+4;
++				const auto count=m_cBitmaps.size();
++				auto *panel=caribe_tasks::attached_dock();
++				if(count<16 || (count<panelLimit && req.nWidth<=32 && req.nHeight<=32 &&
++				                panel && panel->GetApp()==this)) {
++					if(count>=16) dbprintf("[spaces] dock bitmap=%u size=%dx%d\n",unsigned(count+1),req.nWidth,req.nHeight);
++					CreateBitmap(r.peer.reply,req.nWidth,req.nHeight,req.eColorSpc,req.nFlags);
++					return;
++				}
+ 				error=ENOSPC;
+ 			}
+ 		}
+@@ -1777,7 +1789,8 @@
+ 	int error = 0;
+ 	if(r.code==AR_LOCK_DESKTOP) {
+ 		int32 desktop;
+-		if(req.FindInt32("desktop",&desktop) || (desktop!=0 && desktop!=os::Desktop::ACTIVE_DESKTOP)) error=EINVAL;
++		if(req.FindInt32("desktop",&desktop) ||
++		   (desktop!=os::Desktop::ACTIVE_DESKTOP && (desktop<0 || desktop>=32))) error=EINVAL;
+ 	}
+ 	if( r.code == AR_SET_FONT_PROPERTIES || r.code == AR_SET_FONT_FAMILY_AND_STYLE ) {
+ 		int32 id = 0;
+--- a/swindow.cpp
++++ b/swindow.cpp
+@@ -1261,12 +1261,15 @@
+ // Single-level system popups own the entire click, including dismissal.
+ static unsigned s_nPopupButtons;
+ static port_id s_nPanelCapture[4];
++static unsigned s_nHeldButtons;
++bool caribe_pointer_captured() { return s_nHeldButtons!=0; }
+ void SrvWindow::HandleMouseDown( const Point & cMousePos, int nButton, Message * pcEvent )
+ {
+ 	SrvWindow *pcActiveWindow = NULL;
+ 	SrvWindow *pcMouseWnd = NULL;
+ 
+ 	const unsigned button = nButton >= 1 && nButton <= 3 ? 1U << nButton : 0;
++	s_nHeldButtons |= button;
+ 	s_nPopupButtons &= ~button;
+ 	if (button) s_nPanelCapture[nButton]=0;
+ 	pcActiveWindow = get_active_window(false);
+@@ -1296,7 +1299,8 @@
+ 			Layer *view=pcMouseWnd->GetClientView();
+ 			Point pos=cMousePos-pcMouseWnd->m_pcWndBorder->GetLeftTop();
+ 			while (view) {
+-				if (!std::strcmp(view->GetName(), "dock_clock")) {
++				if (!std::strcmp(view->GetName(), "dock_clock") ||
++				    !std::strcmp(view->GetName(), "switcher")) {
+ 					s_nPanelCapture[nButton]=pcMouseWnd->GetMsgPort();
+ 					pcMouseWnd->MouseDown(pcEvent);
+ 					return;
+@@ -1343,6 +1347,7 @@
+ 
+ void SrvWindow::HandleMouseUp( const Point & cMousePos, int nButton, Message * pcEvent )
+ {
++	if(nButton>=1 && nButton<=3) s_nHeldButtons &= ~(1U << nButton);
+ 	if( s_pcDragWindow != NULL )
+ 	{
+ 		Point cPos;

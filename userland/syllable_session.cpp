@@ -180,6 +180,14 @@ int main(int argc,char **argv) {
     bool ok=server.start() && server.wait_server() && (with_dock ? dock.start() : desktop.start());
     bigtime_t stop_deadline=0;
     const bool protect_edits=has_editor && caribe_work::available();
+    const char *spaces=getenv("CARIBE_DOCK_SWITCHER");
+    auto reveal=[&](const Child &child) {
+        if(!spaces || strcmp(spaces,"1") || child.pid<=0 || child.pending()) return;
+        const int32 pid=child.pid;
+        if(caribe_peer_send(get_app_server_port(),caribe_tasks::Reveal,&pid,sizeof(pid),
+                            200000,listener,0))
+            caribe_session::record("[session] reveal deferred pid=%d\n",int(pid));
+    };
     caribe_logout::Review review;
     while(ok) {
         review.expire(editor.pid);
@@ -224,7 +232,9 @@ int main(int argc,char **argv) {
                         ok=terminal.start();
                     }
                 } else if(!stop_deadline && source==&editor && source->events>0 && !peer.events) {
-                    if(review.accept(peer.pid,code,bytes,size)) {
+                    const auto decision=review.accept(peer.pid,code,bytes,size);
+                    if(decision==caribe_logout::Review::Cancel) reveal(editor);
+                    if(decision==caribe_logout::Review::Approve) {
                         ok=editor.stop();
                         if(ok) stop_deadline=get_system_time()+5000000;
                     }
@@ -237,6 +247,12 @@ int main(int argc,char **argv) {
                         else puts("[session] declined unsupported document");
                     }
                 } else if(!stop_deadline && source->events>0 && !peer.events && (source==&desktop || source==&dock)) {
+                    if(source==&dock) {
+                        if(code==caribe_session::Open && directory(bytes,size)) reveal(browser);
+                        if(!size && code==caribe_session::About) reveal(about);
+                        if(!size && code==caribe_session::Terminal) reveal(terminal);
+                        if(!size && code==caribe_session::Edit) reveal(editor);
+                    }
                     if(code==caribe_session::Open && !browser.pid && directory(bytes,size))
                         ok=browser.start(bytes);
                     if(source==&dock && code==caribe_session::About && !size && !about.pid)

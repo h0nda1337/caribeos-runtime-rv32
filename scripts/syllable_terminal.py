@@ -219,7 +219,7 @@ def exercise(display,expect,capture,serial):
 
 
 def drive_session(disk,dest,smp,bios,live,label,oracle,exercise,check_scanouts,*,rtc_base=None,
-                  work=False,post_session=None):
+                  work=False,post_session=None,switcher=False):
     """Shared QEMU lifecycle for profiles with a native Terminal on a PTY."""
     display=Display(dest)
     expected={} if live else json.loads(oracle.read_text())["sha256"]
@@ -242,7 +242,8 @@ def drive_session(disk,dest,smp,bios,live,label,oracle,exercise,check_scanouts,*
             raise RuntimeError("an empty native Work mount is required")
         start=len(serial)
         clock=b"CARIBE_DOCK_CLOCK=1 " if live or rtc_base is not None else b""
-        uart.sendall(clock+b"/bin/caribe-session; echo SESSION_STATUS=$?\n")
+        spaces=b"CARIBE_DOCK_SWITCHER=1 " if switcher else b""
+        uart.sendall(clock+spaces+b"/bin/caribe-session; echo SESSION_STATUS=$?\n")
         status=rb"^SESSION_STATUS=(\d+)\r?\n"
         def expect(pattern,mark=start):
             hit=wait(pattern+b"|"+status,mark,18)

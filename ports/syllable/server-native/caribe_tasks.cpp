@@ -22,7 +22,7 @@ struct Task {
     char title[256]{};
 };
 Task tasks[8];
-proc_id owner=0;
+proc_id owner=0,supervisor=0;
 SrvWindow *dock=nullptr;
 
 bool publish(Task &item) {
@@ -63,12 +63,28 @@ bool publish(Task &item) {
 
 SrvWindow *attached_dock() { return dock; }
 
+SrvWindow *resolve_reveal(const CaribePeer &peer,const void *data,size_t bytes) {
+    // The session can name one of its live application PIDs. It cannot
+    // provide a server address, choose a desktop or move arbitrary layers.
+    int32 pid=0;
+    if(!dock || !supervisor || peer.pid!=supervisor || peer.reply || peer.events<=0 ||
+       peer.events!=caribe_session::listener() || bytes!=sizeof(pid)) return nullptr;
+    memcpy(&pid,data,sizeof(pid));
+    if(pid<=0) return nullptr;
+    for(const auto &item:tasks) {
+        auto *w=item.window;
+        if(w && item.published && w->GetApp()->GetOwner()==pid && w->GetMsgPort()==item.target &&
+           (w->IsMinimized() || w->GetClientView()->IsVisible())) return w;
+    }
+    return nullptr;
+}
+
 void observe(SrvWindow &window,bool closing) {
     if(!owner) return;
     if(window.GetApp()->GetOwner()==owner) {
         if(closing && dock==&window) {
             dock=nullptr;
-            owner=0;
+            owner=supervisor=0;
             for(auto &item:tasks) item=Task{};
         } else if(!closing && window.GetFlags()==(os::WND_NO_BORDER|os::WND_SINGLEBUFFER)) {
             dock=&window;
@@ -111,6 +127,7 @@ bool dispatch(uint32 code,const void *data,size_t bytes,const CaribePeer &peer) 
         auto *app=SrvApplication::FindApp(token);
         if(!app || app->GetName()!="application/syllable-Dock") return true;
         owner=token;
+        supervisor=peer.pid;
         printf("[tasks] registered Dock pid=%d supervisor=%d\n",owner,peer.pid);
         fflush(stdout);
         return true;
