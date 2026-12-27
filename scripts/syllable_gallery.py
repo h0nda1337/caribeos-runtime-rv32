@@ -3,6 +3,7 @@
 """Verify the original BitmapImage draw path at the QEMU display, outside the guest."""
 import hashlib
 import io
+from functools import partial
 from pathlib import Path
 import runpy
 import subprocess
@@ -48,7 +49,9 @@ class Display:
         self.dest=dest
         self.port=api["free_port"]()
         self.open=api["Qmp"]
-        self.path=api["qmp_capture_path"]
+        # Parallel suites share case names and labels (e.g. opensbi-smp1/menu).
+        # Keep each QEMU instance's short PPM path separate until PIL closes it.
+        self.path=partial(api["qmp_capture_path"],f"{dest.resolve()}:{self.port}")
         self.qmp=None
     def options(self):
         return ["-qmp",f"tcp:127.0.0.1:{self.port},server=on,wait=off","-device","virtio-gpu-device",
@@ -82,11 +85,18 @@ class Display:
         self.pointer(0,0)
     def capture(self,name):
         time.sleep(.65)
-        path=self.path(self.dest.name,name)
+        path=self.path(name)
         try:
             self.qmp.call("screendump",filename=str(path))
             with Image.open(path) as frame: img=frame.convert("RGB")
-        finally: path.unlink(missing_ok=True)
+        finally:
+            for attempt in range(4):
+                try:
+                    path.unlink(missing_ok=True)
+                    break
+                except PermissionError:
+                    if attempt==3: raise
+                    time.sleep(.05*(attempt+1))
         if img.size!=(800,600): raise RuntimeError("incorrect scanout geometry")
         img.save(self.dest/(name+".png"))
         return img

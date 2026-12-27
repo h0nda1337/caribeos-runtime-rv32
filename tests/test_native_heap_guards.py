@@ -139,6 +139,25 @@ class HeapGuards(unittest.TestCase):
         self.assertLess(len(str(path)),240)
         self.assertNotEqual(path,runner.qmp_capture_path("different-case","05-session-restart"))
         with self.assertRaises(ValueError): runner.qmp_capture_path("case","../../outside")
+    def test_parallel_scanouts_are_isolated_even_with_identical_labels(self):
+        gallery=module("gallery_guards",ROOT/"scripts/syllable_gallery.py")
+        api={"free_port":lambda:1,"Qmp":None,"qmp_capture_path":runner.qmp_capture_path}
+        with patch.object(gallery.runpy,"run_path",return_value=api):
+            one=gallery.Display(ROOT/"build/drop/opensbi-smp1")
+            two=gallery.Display(ROOT/"build/graphical/opensbi-smp1")
+            api["free_port"]=lambda:2
+            three=gallery.Display(one.dest)
+        self.assertEqual(len({display.path("menu") for display in (one,two,three)}),3)
+        with self.assertRaises(ValueError): one.path("../menu")
+    def test_ppm_cleanup_retries_are_bounded(self):
+        gallery=module("gallery_cleanup",ROOT/"scripts/syllable_gallery.py")
+        screen=gallery.Display(ROOT/"build")
+        screen.qmp=SimpleNamespace(call=lambda *a,**kw:None)
+        with patch.object(gallery.time,"sleep"), patch.object(gallery.Image,"open") as source, \
+                patch.object(Path,"unlink",side_effect=PermissionError) as unlink:
+            with self.assertRaises(PermissionError): screen.capture("menu")
+            self.assertEqual(unlink.call_count,4)
+            source.assert_called_once()
     def test_paired_cross_hart_gate_records_use_one_console_write(self):
         path=ROOT.parent.parent/"xnu-2050.48.11/osfmk/riscv32/linux_syscall.c"
         if not path.exists(): self.skipTest("paired kernel required")
