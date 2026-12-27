@@ -6,6 +6,7 @@
 #include <gui/button.h>
 #include <gui/icondirview.h>
 #include <gui/stringview.h>
+#include <gui/window.h>
 
 namespace caribe_entries {
 class EntryBar final : public os::View {
@@ -23,9 +24,9 @@ class EntryBar final : public os::View {
     }
 public:
     explicit EntryBar(os::Window *owner)
-        :View(os::Rect(0,0,500,55),"work_entry",
+        :View(os::Rect(0,0,owner->GetBounds().right,55),"work_entry",
               os::CF_FOLLOW_LEFT|os::CF_FOLLOW_RIGHT|os::CF_FOLLOW_BOTTOM) {
-        AddChild(status_=new os::StringView(os::Rect(8,2,492,21),"status",""));
+        AddChild(status_=new os::StringView(os::Rect(8,2,GetBounds().right-8,21),"status",""));
         AddChild(field_=new caribe_work::NameField(Accept,Cancel));
         auto button=[&](const char *label,uint32 code) {
             auto *b=new os::Button(os::Rect(0,0,76,24),label,label,new os::Message(code));

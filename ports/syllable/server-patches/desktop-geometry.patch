@@ -1,0 +1,95 @@
+--- a/aterm/tview.h
++++ b/aterm/tview.h
+@@ -31,7 +31,7 @@
+ using namespace os;
+ 
+ void caribe_terminal_key(const char *bytes, int count);
+-void caribe_terminal_size(int columns,int rows);
++void caribe_terminal_size(int columns,int rows,int width,int height);
+ const char *caribe_terminal_paste(const char *text);
+ 
+ #define	ATTR_FG_MASK	0x000f
+--- a/aterm/tview.cpp
++++ b/aterm/tview.cpp
+@@ -328,10 +328,34 @@
+ {
+ 	int i;
+ 
+-	if( 0 != m_nMaxLineCount )
+-	{
+-		m_cCsrPos.y += cNewSize.y - m_cCurCharMapSize.y;
+-	}
++	// Index zero is the last screen row. On shrink remove unused bottom
++	// rows first, then let old top rows enter scrollback. Growth exposes
++	// available history before adding blank space below the cursor.
++	const int previous=m_cCurCharMapSize.y;
++	int trim=0;
++	while(trim<previous-cNewSize.y && trim<previous-m_cCsrPos.y-1) {
++		TextLine *line=m_pBuffer[trim];
++		bool blank=true;
++		for(int x=0;x<line->m_nMaxLength;++x)
++			if(line->m_pCharMap[x]!=' ' || line->m_pAttribMap[x]!=g_nDefaultAttribs) {
++				blank=false;
++				break;
++			}
++		if(!blank) break;
++		delete line;
++		++trim;
++	}
++	if(trim) {
++		m_nTotLineCnt-=trim;
++		memmove(m_pBuffer,m_pBuffer+trim,m_nTotLineCnt*sizeof(*m_pBuffer));
++	}
++	const int extra=std::max(0,int(cNewSize.y)-m_nTotLineCnt);
++	const int shift=cNewSize.y-previous+trim-extra;
++	for(IPoint *cursor : {&m_cCsrPos,&m_cSavedCsrPos}) {
++		cursor->x=std::clamp(int(cursor->x),0,int(cNewSize.x)-1);
++		cursor->y=std::clamp(int(cursor->y)+shift,0,int(cNewSize.y)-1);
++	}
++	m_cLastCsrPos=IPoint(-1,-1);
+ 
+ 	if( cNewSize.y > 0 )
+ 	{
+@@ -340,7 +364,7 @@
+ 			int nNewMaxHeight = cNewSize.y + 100;
+ 			TextLine **pNewBuf = new TextLine *[nNewMaxHeight];
+ 
+-			if (m_nTotLineCnt) memcpy( pNewBuf, m_pBuffer, sizeof( m_pBuffer[0] ) * m_nTotLineCnt );
++			if(m_nTotLineCnt) memcpy(pNewBuf+extra,m_pBuffer,sizeof(*m_pBuffer)*m_nTotLineCnt);
+ 
+ 			delete[]m_pBuffer;
+ 
+@@ -348,7 +372,7 @@
+ 
+ 			if( cNewSize.y > m_nTotLineCnt )
+ 			{
+-				for( i = m_nTotLineCnt; i < cNewSize.y; ++i )
++				for(i=0;i<extra;++i)
+ 				{
+ 					m_pBuffer[i] = new TextLine( ' ', m_nCurAttrib );
+ 				}
+@@ -406,17 +430,19 @@
+ 	IPoint cNewSize(nWidth,nHeight);
+ 
+ 
+-	if( 0 == m_nScrollTop && m_nScrollBottom == m_cCurCharMapSize.y - 1 || -1 == m_nScrollBottom )
+-	{
+-		m_nScrollBottom = cNewSize.y - 1;
++	if((m_nScrollTop==0 && m_nScrollBottom==m_cCurCharMapSize.y-1) ||
++	   m_nScrollTop<0 || m_nScrollTop>=m_nScrollBottom || m_nScrollBottom>=nHeight)
++	{
++		m_nScrollTop=0;
++		m_nScrollBottom=nHeight-1;
+ 	}
+ 
+ 	g_bDontRender = true;
+-	ExpandCharMap( cNewSize );
++	if(cNewSize!=m_cCurCharMapSize) ExpandCharMap(cNewSize);
+ 	m_nScrollPos = 0;
+ 	g_bDontRender = false;
+ 
+-	caribe_terminal_size(nWidth,nHeight);
++	caribe_terminal_size(nWidth,nHeight,int(cBounds.Width())+1,int(cBounds.Height())+1);
+ 	g_bDontRender = false;
+ 	Invalidate();
+ 

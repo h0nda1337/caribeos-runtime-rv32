@@ -218,6 +218,7 @@ class SessionBuild(Build):
         self.apply("flow")
         self.apply("paint")
         self.apply("spaces")
+        self.apply("grip")
         adapters=[]
         for name in ("caribe_tasks","caribe_clipboard"):
             source=ROOT/"ports/syllable/server-native"/(name+".cpp")
@@ -271,6 +272,7 @@ class SessionBuild(Build):
             self.source(ATERM+"/"+name,"session/aterm/"+name)
         self.apply("terminal")
         self.apply("selection")
+        self.apply("geometry")
         # Use AEdit's adapted libsyllable Clipboard, including CommitChecked.
         shared=OUT/"session/editor"
         clipboard=shared/"util/clipboard.o"
@@ -288,6 +290,7 @@ class SessionBuild(Build):
 
     def editor(self):
         build_editor(self)
+        self.record["saveBar"]=sha(ROOT/"ports/syllable/server-native/caribe_save_bar.h")
 
     def entries(self):
         # Keep standalone FileBrowser and all read-only regression images
@@ -306,6 +309,8 @@ class SessionBuild(Build):
         shutil.copyfile(OUT/"gui/icondirview.cpp",folder/"icondirview.cpp")
         shutil.copyfile(ROOT/"ports/syllable/server-native/caribe_directory.cpp",folder/"caribe_directory.cpp")
         self.apply("entries")
+        self.apply("browser-limits")
+        self.record["entryBar"]=sha(ROOT/"ports/syllable/server-native/caribe_entry_bar.h")
         compiler=list(self.compiler)
         try:
             self.compiler[2:2]=["-I"+str(DESK/"editor/include"),"-I"+str(OUT/"filebrowser"),

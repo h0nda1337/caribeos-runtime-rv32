@@ -157,6 +157,26 @@ bool window_request(SrvWindow &win,uint32 code,const void *wire,size_t size,cons
         const char *title=nullptr;
         if(req.FindString("title",&title) || !title || !*title || strlen(title)>255 ||
            !caribe_width::utf8(reinterpret_cast<const uint8_t*>(title),strlen(title))) return false;
+#ifdef CARIBE_SYLLABLE_DESKTOP
+    } else if(code==WR_SET_SIZE_LIMITS) {
+        Point lo,hi;
+        if(peer.events || win.GetFlags()!=WND_SINGLEBUFFER || !win.GetWndBorder() ||
+           req.FindPoint("min_size",&lo) || req.FindPoint("max_size",&hi)) return false;
+        const Rect frame=win.GetClientView()->GetBounds();
+        auto axis=[](float low,float size,float high,float floor) {
+            return low>=floor && low<=size && size<=high && high<=4096 &&
+                   low==int(low) && high==int(high);
+        };
+        if(!axis(lo.x,frame.Width(),hi.x,160) || !axis(lo.y,frame.Height(),hi.y,80)) return false;
+        // A single RV32 scanout backs all desktops. Keep the backing view bounded.
+        if(hi.x>800) hi.x=800;
+        if(hi.y>600) hi.y=600;
+        win.GetWndBorder()->SetSizeLimits(lo,hi);
+        printf("[AppServer] size limits pid=%d min=%dx%d max=%dx%d\n",
+               peer.pid,int(lo.x),int(lo.y),int(hi.x),int(hi.y));
+        fflush(stdout);
+        return true;
+#endif
     } else if(code==WR_MAKE_FOCUS) {
         bool focus=false;
         if(req.FindBool("focus",&focus) || !win.GetClientView()->IsVisible()) return false;
@@ -489,7 +509,7 @@ void SrvApplication::PollNativeWindows(bool shutdown) {
                 view_request(*win,code,&packet,len,peer);
             }
 #ifdef CARIBE_SYLLABLE_APPS
-            else if (code==WR_SET_TITLE || code==WR_MAKE_FOCUS) {
+            else if (code==WR_SET_TITLE || code==WR_MAKE_FOCUS || code==WR_SET_SIZE_LIMITS) {
                 window_request(*win,code,&packet,len,peer);
             }
             else if (code==WR_WND_MOVE_REPLY && !len && !peer.events && !peer.reply &&

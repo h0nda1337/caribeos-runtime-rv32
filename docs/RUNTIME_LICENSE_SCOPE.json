@@ -74,6 +74,8 @@
                               "scripts/syllable_spaces.py",
                               "scripts/syllable_reveal.py",
                               "scripts/syllable_transfer.py",
+                              "scripts/syllable_geometry.py",
+                              "tests/test_syllable_geometry.py",
                               "tests/test_syllable_transfer.py",
                               "tests/test_syllable_spaces.py",
                               "tests/test_syllable_logout.py",
@@ -435,6 +437,26 @@
                               }
                           ],
     "reviewedNonCodeBoundaries":  [
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-geometry.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Syllable aterm TermView sizing changes retain GPL-2.0-or-later."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-grip.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Syllable AppServer input and server window changes retain GNU Library GPL version 2."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-layout.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Syllable Window sizing changes retain GNU Library GPL version 2."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-browser-limits.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Syllable FileBrowser MainWindow changes retain GNU Library GPL version 2."
+                                      },
                                       {
                                           "path": "ports/syllable/server-patches/desktop-selection.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",

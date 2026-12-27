@@ -25,6 +25,7 @@ def transcripts():
         launch(pid,owner,"bash")
         lines.extend([f"[Terminal] controller={owner} worker={0x40000000+pid} shell={pid}",
                       "[Terminal] TermView columns=64 rows=20",
+                      f"[Terminal] PTY geometry owner={owner} cells=64x20 pixels=512x352 readback=1",
                       f"[Terminal] PTY master child={pid} sid=pgid=child"])
         if owner==11:
             for cmd_pid,name in enumerate(("tty","uname","ls","ls","cat","wc","cat",
@@ -52,6 +53,20 @@ class TerminalTests(unittest.TestCase):
 
     def test_shells(self):
         self.assertEqual([s["pid"] for s in verify_shells(*transcripts())],[8,10,12])
+
+    def test_resize_and_restore_match_their_own_pty(self):
+        data,pids=transcripts()
+        extra=("[Terminal] TermView columns=99 rows=31\n"
+               "[Terminal] PTY geometry owner=7 cells=99x31 pixels=792x543 readback=1\n"
+               "[Terminal] TermView columns=64 rows=20\n"
+               "[Terminal] PTY geometry owner=7 cells=64x20 pixels=512x352 readback=1\n")
+        marker="[Terminal] reaped Bash pid=8"
+        data=data.replace(marker,extra+marker)
+        self.assertEqual([len(shell["geometry"]) for shell in verify_shells(data,pids)],[3,1,1])
+        for old,new in [("cells=99","cells=98"),("owner=7 cells=99","owner=9 cells=99"),
+                        ("readback=1","readback=0"),("512x352","792x543"),("792x543","0x0")]:
+            with self.subTest(old=old), self.assertRaises(RuntimeError):
+                verify_shells(data.replace(old,new,1),pids)
 
     def test_wrong_owner_or_affinity(self):
         data,pids=transcripts()

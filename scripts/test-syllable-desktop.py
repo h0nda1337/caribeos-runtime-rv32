@@ -85,6 +85,15 @@ def session(disk,dest,smp,bios,live=False):
 
 
 def build_receipt(record,profile,provider=None):
+    if profile=="geometry":
+        native=ROOT/"ports/syllable/server-native"
+        required=("desktop-geometry.patch","desktop-grip.patch","desktop-layout.patch","desktop-browser-limits.patch")
+        if (any(record["patches"].get(name)!=sha(PATCHES/name) for name in required) or
+                record.get("server",{}).get("adapterSha256")!=sha(native/"caribe_window_service.cpp") or
+                record.get("saveBar")!=sha(native/"caribe_save_bar.h") or
+                record.get("entryBar")!=sha(native/"caribe_entry_bar.h")):
+            raise RuntimeError("unverified window geometry: run geometry-check")
+        profile="clipboard"
     if profile=="clipboard":
         required=("desktop-terminal.patch","desktop-editor.patch","desktop-selection.patch")
         units=record.get("units",{})
@@ -127,7 +136,7 @@ def build_receipt(record,profile,provider=None):
 
 
 def profile_name(argv):
-    for option,profile in (("--clipboard","clipboard"),("--spaces","spaces"),("--writer","writer"),
+    for option,profile in (("--geometry","geometry"),("--clipboard","clipboard"),("--spaces","spaces"),("--writer","writer"),
                            ("--panel","panel"),("--studio","studio"),("--terminal","terminal"),
                            ("--tasks","tasks"),("--stacked","workspace"),("--dock","dock")):
         if option in argv: return profile
@@ -149,19 +158,23 @@ def main():
     suite.add_argument("--writer",action="store_true")
     suite.add_argument("--spaces",action="store_true")
     suite.add_argument("--clipboard",action="store_true")
+    suite.add_argument("--geometry",action="store_true")
     suite.add_argument("--panel",action="store_true")
     suite.add_argument("--terminal",action="store_true")
     args=p.parse_args()
     if (args.stacked or args.tasks) and args.live: p.error("use --dock --live for an interactive session")
     if args.panel and args.live: p.error("use --studio --live for the host-clock session")
     if args.clipboard and args.live: p.error("use --spaces --live for the Clipboard session")
+    if args.geometry and args.live: p.error("use --spaces --live for window resizing")
     profile=profile_name(sys.argv[1:])
-    work=args.writer or args.spaces or args.clipboard
+    work=args.writer or args.spaces or args.clipboard or args.geometry
     studio=args.studio or args.panel or work
     image="writer" if work else "studio" if studio else profile if profile in ("desktop","terminal") else "dock"
     initrd=BUILD/("initrd-"+image+".img")
     run_session=session
-    if args.clipboard:
+    if args.geometry:
+        from syllable_geometry import session as run_session
+    elif args.clipboard:
         from syllable_transfer import session as run_session
     elif args.spaces:
         from syllable_spaces import session as run_session

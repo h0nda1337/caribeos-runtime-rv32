@@ -1,0 +1,10 @@
+--- a/workbrowser/mainwindow.cpp
++++ b/workbrowser/mainwindow.cpp
+@@ -39,6 +39,7 @@
+ 	caribe_session::studio() ? os::Rect(24,207,524,591) : os::Rect(149,108,649,492),
+ 	"main_wnd", zPath, os::WND_SINGLEBUFFER )
+ {
++	SetSizeLimits( os::Point(420,230), os::Point(800,600) );
+ 	
+ #ifndef CARIBE_SYLLABLE_READONLY
+ 	SetTitle( zPath );

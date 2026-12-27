@@ -379,3 +379,11 @@ GPL-2.0-or-later). Terminal links the same modified upstream libsyllable
 Clipboard object as AEdit, not a replacement host clipboard. Its GNU
 Library GPL v2 terms still apply. The original PTY queue and the test
 driver are separate from both upstream components.
+
+`desktop-geometry.patch` adapts the pinned aterm TermView resize and
+scrollback paths (Kurt Skauen, GPL-2.0-or-later). `desktop-grip.patch`
+adapts the AtheOS/Syllable AppServer input and window sources;
+`desktop-layout.patch` adapts libsyllable Window (Kurt Skauen and the
+Syllable Team); `desktop-browser-limits.patch` adapts FileBrowser's
+MainWindow (Arno Klenke). Those three patches retain the source files'
+GNU Library GPL version 2 notices. No upstream component is relicensed.

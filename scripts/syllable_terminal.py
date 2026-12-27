@@ -14,6 +14,41 @@ from syllable_session import guest
 ORACLE=DOCK_ORACLE.with_name("terminal-scanouts.json")
 
 
+def terminal_sizes(trace,controllers):
+    """Pair TermView notifications with the PTY readback of the same live owner."""
+    sizes={}
+    owner=pending=None
+    for line in trace.splitlines():
+        if not line.startswith("[Terminal] "): continue
+        if line.startswith("[Terminal] controller="):
+            current=int(line.split("=",1)[1].split()[0])
+            if owner is not None or current in sizes:
+                raise RuntimeError("overlapping Terminal controllers")
+            owner=current
+            sizes[owner]=[]
+        elif line.startswith("[Terminal] TermView "):
+            event=re.fullmatch(r"\[Terminal\] TermView columns=(\d+) rows=(\d+)",line)
+            if not owner or pending or not event: raise RuntimeError("unpaired TermView")
+            pending=tuple(map(int,event.groups()))
+        elif line.startswith("[Terminal] PTY geometry "):
+            event=re.fullmatch(r"\[Terminal\] PTY geometry owner=(\d+) cells=(\d+)x(\d+) "
+                               r"pixels=(\d+)x(\d+) readback=1",line)
+            if not event: raise RuntimeError("missing PTY readback")
+            pid,cols,rows,w,h=map(int,event.groups())
+            if (pid!=owner or (cols,rows)!=pending or not 10<=cols<=128 or not 2<=rows<=64 or
+                    not 1<=w<=2048 or not 1<=h<=2048):
+                raise RuntimeError("wrong PTY geometry or owner")
+            sizes[owner].append((cols,rows,w,h))
+            pending=None
+        elif line.startswith("[Terminal] window worker joined"):
+            if not owner or pending or sizes[owner][:1]!=[(64,20,512,352)]:
+                raise RuntimeError("missing initial Terminal size or readback")
+            owner=None
+    if owner is not None or list(sizes)!=controllers:
+        raise RuntimeError("unmatched PTY dimensions")
+    return sizes
+
+
 def verify_shells(trace,pids,live=False):
     def matches(pattern):
         return re.findall("^"+pattern+r"\r?$",trace,re.M)
@@ -31,9 +66,9 @@ def verify_shells(trace,pids,live=False):
     if (not controllers or controllers!=[int(b[0]) for b in bindings] or
             master!=[b[2] for b in bindings] or master!=[end[0] for end in ends] or
             len(joined)!=len(bindings) or len(set(master))!=len(bindings) or
-            len({b[1] for b in bindings})!=len(bindings) or
-            len(matches(r"\[Terminal\] TermView columns=64 rows=20"))!=len(bindings)):
+            len({b[1] for b in bindings})!=len(bindings)):
         raise RuntimeError("unmatched controllers, workers, PTYs or shells")
+    sizes=terminal_sizes(trace,controllers)
     shells=[]
     for binding,end,stats in zip(bindings,ends,joined):
         owner,worker,pid=map(int,binding)
@@ -42,7 +77,8 @@ def verify_shells(trace,pids,live=False):
             raise RuntimeError("invalid terminal identity or paint count")
         child(pid,owner,"bash")
         shells.append(dict(pid=pid,owner=owner,worker=worker,keys=keys,paints=paints,
-                           exit=int(end[1]),signal=int(end[2]),decoration=bool(closed)))
+                           exit=int(end[1]),signal=int(end[2]),decoration=bool(closed),
+                           geometry=sizes[owner]))
     if not live:
         # Each Ctrl+C contributes exactly one ETX. A modifier is not a NUL.
         if ([(s["exit"],s["signal"],s["decoration"],s["keys"]) for s in shells]!=

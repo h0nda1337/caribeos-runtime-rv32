@@ -16,6 +16,8 @@ profile omits the moving clock for exact full-screen RGB comparisons.
 
 To exchange text between Terminal and AEdit, see the
 [guest clipboard](SYLLABLE_TERMINAL.md#terminal-and-aedit).
+To test zoom, drag resizing, live save/rename controls and PTY sizes,
+see [window geometry](SYLLABLE_TERMINAL.md#window-geometry).
 
 1. Open **Work** from the desktop near Terminal on desktop 1.
 2. Switch to 2. Open AEdit in the Dock menu, type some text, press

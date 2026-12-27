@@ -1,0 +1,11 @@
+--- a/editor/window.cpp
++++ b/editor/window.cpp
+@@ -1632,6 +1632,8 @@
+ 					break;
+ 				}
+ 				SetFrame( cNewFrame, false );
++				// Submit child frames before the border may grant another resize.
++				Flush();
+ 				if( send_msg( m->m_hLayerPort, WR_WND_MOVE_REPLY, NULL, 0 ) < 0 )
+ 				{
+ 					dbprintf( "Error: Window::DispatchMessage() failed to send WR_WND_MOVE_REPLY to server\n" );

@@ -240,6 +240,11 @@ The selection and clipboard changes in `desktop-selection.patch` retain
 the same aterm GPL-2.0-or-later terms. They use the upstream libsyllable
 Clipboard provider, which retains its own GNU Library GPL v2 notice.
 
+The aterm resizing changes in `desktop-geometry.patch` also retain
+GPL-2.0-or-later. The AppServer, libsyllable Window and FileBrowser
+changes in `desktop-grip.patch`, `desktop-layout.patch` and
+`desktop-browser-limits.patch` retain GNU Library GPL version 2.
+
 The Studio profile additionally builds Syllable AEdit 2.3 by Kristian Van
 Der Vliet and Jonas Jarvoll (GPL-2.0-or-later). Its icons, catalogs and
 libsyllable dependencies retain their original terms. The CaribeOS grant

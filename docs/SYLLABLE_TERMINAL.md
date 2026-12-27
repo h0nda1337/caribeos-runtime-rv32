@@ -81,6 +81,31 @@ complete Unix tool suite are implied. Source patches keep their upstream
 terms; see [third-party licensing](../THIRD_PARTY.md). No upstream binary
 distribution is part of the source checkout.
 
+## Window geometry
+
+Run `.\testproject.ps1 -Mode geometry-check` and then
+`.\testproject.ps1 -Mode spaces -Smp 2`. In Terminal, try
+`echo $COLUMNS $LINES` before and after clicking the zoom button and
+after dragging the lower right corner. At the fixed 800x600 resolution
+the tested zoom sequence is 64x20, 99x31, 64x20. A 160x108 shrink then
+gives 44x14. This is Bash reading a real XNU PTY, not a local echo.
+
+- The TermView looper publishes a coherent four-field size. The PTY
+  controller applies TIOCSWINSZ and checks TIOCGWINSZ, including pixels.
+  Shrinking drops blank bottom rows before moving text into scrollback.
+  It bounds the active and saved cursor but does not reflow old lines.
+- AppServer validates WR_SET_SIZE_LIMITS from the window owner. During
+  a border drag it yields to rendering while a size or paint is pending,
+  with a 250 ms bound per deferred step. AEdit and Work FileBrowser
+  flush child frames before acknowledging the parent. Intermediate
+  motion may coalesce, but each final rectangle must be acknowledged.
+- The test shrinks windows past their minimum, resizes Save As and
+  Rename while open, and reads back `Desktop/Work/tiny` in Terminal
+  and from the outer Bash after logout. Work remains RAM-only. Each
+  of the three boot profiles checks [31 RGB states](evidence/syllable-work-20261227/geometry.json),
+  frame owners, PTY readbacks, file operations and resource balance.
+  The local UART, PNGs and report are under `build/syllable-geometry-gates`.
+
 ## Terminal and AEdit
 
 Run `.\testproject.ps1 -Mode clipboard-check`, then

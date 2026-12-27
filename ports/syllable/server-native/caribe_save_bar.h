@@ -24,7 +24,7 @@ class SaveBar final : public os::View {
     }
 public:
     explicit SaveBar(os::Window *target)
-        :View(os::Rect(0,0,511,30),"work_save") {
+        :View(os::Rect(0,0,target->GetBounds().right,30),"work_save") {
         AddChild(new os::StringView(os::Rect(6,4,88,26),"work_label","Work (RAM)"));
         AddChild(field_=new caribe_work::NameField(Accept,Cancel));
         auto button=[&](const char *label,uint32 code) {

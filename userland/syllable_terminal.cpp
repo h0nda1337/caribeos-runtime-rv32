@@ -21,6 +21,7 @@
 #include <termios.h>
 #include <unistd.h>
 #include "tview.h"
+#include "cxx_context.h"
 #include "caribe_font_wire.h"
 #include "caribe_session.h"
 #include "thread_runtime.h"
@@ -30,7 +31,10 @@ namespace {
 constexpr uint32 output=0x41544f55, repaint=0x41545054;
 constexpr int pump=1;
 constexpr unsigned capacity=1024;
-std::atomic<unsigned> sent{},queued{},size_request{},received{},paints{};
+std::atomic<unsigned> sent{},queued{},received{},paints{};
+caribe_context_mutex size_lock{};
+winsize size_request{};
+static_assert(sizeof(winsize)==8);
 std::atomic<bool> failed{},closed{};
 char keys[capacity],chunk[512];
 static_assert(std::atomic<unsigned>::is_always_lock_free);
@@ -129,6 +133,7 @@ public:
     TerminalWindow(TermSettings *settings):
         Window(caribe_session::studio() ? Rect(264,66,775,417) : Rect(144,119,655,470),
                "aterm","Terminal",WND_SINGLEBUFFER) {
+        SetSizeLimits(Point(240,100),Point(800,600));
         screen_=new Screen(GetBounds(),settings);
         AddChild(screen_);
         SetFocusChild(screen_);
@@ -152,7 +157,7 @@ public:
 class Terminal final : public Application {
     Shell &shell_;
     TerminalWindow *window_=nullptr;
-    unsigned geometry_=0;
+    winsize geometry_{};
     bool checked_=false,ending_=false;
     unsigned carry_=0;
     char bytes_[sizeof(chunk)]{};
@@ -209,12 +214,20 @@ public:
         if(id!=pump || ending_ || closed) return;
         caribe_looper_flush_debug();
         if(failed) { finish("worker"); return; }
-        unsigned dims=size_request.load();
-        if(dims && geometry_!=dims) {
-            winsize size{(unsigned short)(dims>>16),(unsigned short)dims,512,352};
+        caribe_context_lock(&size_lock);
+        const winsize size=size_request;
+        caribe_context_unlock(&size_lock);
+        if(size.ws_col && memcmp(&geometry_,&size,sizeof(size))) {
             if(ioctl(shell_.master(),TIOCSWINSZ,&size)) { finish("TIOCSWINSZ"); return; }
-            geometry_=dims;
+            winsize readback{};
+            if(ioctl(shell_.master(),TIOCGWINSZ,&readback) || memcmp(&size,&readback,sizeof(size))) {
+                finish("PTY geometry mismatch"); return;
+            }
+            geometry_=readback;
             caribe_session::record("[Terminal] TermView columns=%u rows=%u\n",size.ws_col,size.ws_row);
+            caribe_session::record("[Terminal] PTY geometry owner=%d cells=%ux%u pixels=%ux%u readback=1\n",
+                                   int(getpid()),readback.ws_col,readback.ws_row,
+                                   readback.ws_xpixel,readback.ws_ypixel);
             fflush(stdout);
         }
         unsigned start=sent.load(std::memory_order_relaxed),offset=start%capacity;
@@ -230,8 +243,14 @@ public:
 };
 }
 
-void caribe_terminal_size(int cols,int rows) {
-    size_request=(unsigned(rows)<<16)|unsigned(cols);
+void caribe_terminal_size(int cols,int rows,int width,int height) {
+    if(cols<10 || cols>128 || rows<2 || rows>64 || width<1 || width>65535 ||
+       height<1 || height>65535) return;
+    // Window and controller cannot exchange a 64-bit winsize atomically on RV32.
+    caribe_context_lock(&size_lock);
+    size_request={static_cast<unsigned short>(rows),static_cast<unsigned short>(cols),
+                  static_cast<unsigned short>(width),static_cast<unsigned short>(height)};
+    caribe_context_unlock(&size_lock);
 }
 
 void caribe_terminal_key(const char *bytes,int count) {
