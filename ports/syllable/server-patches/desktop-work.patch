@@ -1,0 +1,326 @@
+--- a/aedit/appwindow.h
++++ b/aedit/appwindow.h
+@@ -14,7 +14,7 @@
+ // You should have received a copy of the GNU General Public License
+ // along with this program; if not, write to the Free Software
+ // Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
+-// CaribeOS RV32, 2026-12-26: one in-memory document on a read-only initrd.
++// CaribeOS RV32, 2026-12-27: single-document AEdit with optional Work saves.
+ 
+ #ifndef __APPWINDOW_H_
+ #define __APPWINDOW_H_
+@@ -53,6 +53,7 @@
+ class GotoDialog;
+ class MyTabView;
+ #endif
++namespace caribe_editor { class SaveBar; }
+ class Buffer;
+ 
+ class AEditWindow : public os::Window
+@@ -74,6 +75,14 @@
+ 	private:
+ 		void _SetupMenus();
+ 		void _Layout();
++		caribe_editor::SaveBar* m_saveBar = nullptr;
++		bool m_prompt = false;
++		bool m_closing = false;
++		bool m_copy = false;
++		void Prompt(bool closing, bool copy);
++		void HidePrompt();
++		void StartSave(bool fromPrompt);
++		void FinishSave();
+ 
+ #ifndef CARIBE_SYLLABLE_READONLY
+ 		os::LayoutView* pcAppWindowLayout;
+--- a/aedit/buffer.h
++++ b/aedit/buffer.h
+@@ -14,7 +14,7 @@
+ // along with this program; if not, write to the Free Software
+ // Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
+ 
+-// CaribeOS RV32, 2026-12-26: one in-memory document on a read-only initrd.
++// CaribeOS RV32, 2026-12-27: single-document AEdit with optional Work saves.
+ #ifndef __BUFFER_H_
+ #define __BUFFER_H_
+ 
+@@ -54,6 +54,11 @@
+ 		void ContentChanged(bool iContent);
+ 		bool Save(void);
+ 		bool SaveAs(const char* pFileName);
++		const char* CurrentPath() const { return zFilename.c_str(); }
++		void Published(const char* path, bool stillDirty) {
++			zFilename = path;
++			ContentChanged(stillDirty);
++		}
+ 		void GotoLine(int32 iLineNo);
+ 		void MakeFocus(void);
+ 		void SetFontFamily(const char* cFam, const char* cStyle, const uint32 flags);
+--- a/aedit/editview.cpp
++++ b/aedit/editview.cpp
+@@ -14,7 +14,8 @@
+ // along with this program; if not, write to the Free Software
+ // Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
+ 
+-// CaribeOS RV32, 2026-12-26: one in-memory document on a read-only initrd.
++// CaribeOS RV32, 2026-12-27: route Save and Save As to the owning AEdit window.
++#include "caribe_editor.h"
+ #include "editview.h"
+ #include "messages.h"
+ 
+@@ -176,6 +177,14 @@
+ 
+ 	}
+ #endif
++	if(caribe_editor::enabled && (nQualifiers & QUAL_CTRL) &&
++	   !(nQualifiers & QUAL_ALT) && tolower((unsigned char)pzRawString[0])=='s') {
++		if(!(nQualifiers & QUAL_REPEAT)) {
++			Message action(nQualifiers & QUAL_SHIFT ? M_MENU_FILE_SAVE_AS : M_MENU_FILE_SAVE);
++			pcMainWindow->HandleMessage(&action);
++		}
++		return;
++	}
+ 	if((nQualifiers & QUAL_CTRL) && !(nQualifiers & (QUAL_ALT|QUAL_SHIFT)) && pzRawString[0]) {
+ 		int key=tolower((unsigned char)pzRawString[0]);
+ 		if(key=='a' || key=='q') {
+--- a/aedit/appwindow.cpp
++++ b/aedit/appwindow.cpp
+@@ -14,7 +14,7 @@
+ // You should have received a copy of the GNU General Public License
+ // along with this program; if not, write to the Free Software
+ // Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
+-// CaribeOS RV32, 2026-12-26: one in-memory document on a read-only initrd.
++// CaribeOS RV32, 2026-12-27: controller-backed saves on the volatile Work mount.
+ 
+ #include <gui/font.h>
+ #include <atheos/messages.h>
+@@ -31,6 +31,8 @@
+ #include "resources/aedit.h"
+ #include "buffer.h"
+ #include "editview.h"
++#include "caribe_save_bar.h"
++#include "caribe_menu.h"
+ 
+ using namespace os;
+ 
+@@ -98,7 +100,7 @@
+ 
+ 	// Set the window title etc.
+ 	SetTitle( AEDIT_RELEASE_STRING );
+-	SetSizeLimits( Point( 300, 250 ), Point( 4096, 4096 ) );
++	SetSizeLimits( Point(caribe_editor::enabled ? 430 : 300, 250), Point(4096,4096) );
+ 
+ #ifndef CARIBE_SYLLABLE_READONLY
+ 	// Set pointers to a well defined value
+@@ -167,9 +169,93 @@
+ 	_Layout();
+ }
+ 
++void AEditWindow::Prompt(bool closing, bool copy)
++{
++	if(!m_saveBar) {
++		m_saveBar=new caribe_editor::SaveBar(this);
++		AddChild(m_saveBar);
++	} else if(!m_prompt) m_saveBar->Show();
++	m_prompt=true;
++	m_closing=closing;
++	m_copy=copy;
++	_Layout();
++	const char* path=pcCurrentBuffer->CurrentPath();
++	const char* name=strrchr(path,'/');
++	m_saveBar->begin(name && caribe_work::name_ok(name+1) ? name+1 : "untitled.txt",closing);
++	pcStatusBar->SetText("message",closing ? "Unsaved changes" : "Save to Work (RAM)");
++	Flush();
++}
++
++void AEditWindow::HidePrompt()
++{
++	if(m_prompt) {
++		m_prompt=false;
++		m_saveBar->Hide();
++		_Layout();
++	}
++	m_closing=m_copy=false;
++	pcCurrentBuffer->MakeFocus();
++	pcCurrentBuffer->Invoked(TextView::EI_CURSOR_MOVED);
++}
++
++void AEditWindow::StartSave(bool fromPrompt)
++{
++	if(!caribe_editor::enabled || caribe_editor::phase.load()!=caribe_editor::Idle) return;
++	const char* original=caribe_work::leaf(pcCurrentBuffer->CurrentPath());
++	if(!fromPrompt && !original) {
++		Prompt(false,true);
++		return;
++	}
++	const char* name=fromPrompt ? m_saveBar->name() : original;
++	bool replace=original && !m_copy && !strcmp(name,original);
++	int error=caribe_editor::submit(name,replace,pcCurrentBuffer->GetEditView()->GetBuffer());
++	pcStatusBar->SetText("message",error ? caribe_editor::failure(error) : "Saving...");
++	Flush();
++}
++
++void AEditWindow::FinishSave()
++{
++	using namespace caribe_editor;
++	if(phase.load(std::memory_order_acquire)!=Done) return;
++	const int error=job.error;
++	const bool closing=m_closing;
++	if(!error) {
++		const bool changed=!matches(pcCurrentBuffer->GetEditView()->GetBuffer());
++		std::string path=std::string(caribe_work::root)+"/"+job.name;
++		pcCurrentBuffer->Published(path.c_str(),changed);
++		HidePrompt();
++		pcStatusBar->SetText("message",changed ? "Snapshot saved; further edits pending" :
++		    "Saved to Work (RAM)");
++		if(closing && !changed) Application::GetInstance()->PostMessage(M_QUIT);
++	} else {
++		if(error==ESTALE || error==EACCES) Prompt(closing,true);
++		pcStatusBar->SetText("message",failure(error));
++	}
++	phase.store(caribe_editor::Idle,std::memory_order_release);
++	Flush();
++}
++
+ void AEditWindow::HandleMessage(Message* pcMessage)
+ {
+ 	const auto code=pcMessage->GetCode();
++	if(code==caribe_menu::CloseBar) { pcMenuBar->WindowActivated(false); return; }
++	if(caribe_editor::enabled) {
++		if(code==caribe_editor::Completed) { FinishSave(); return; }
++		if(code==M_MENU_FILE_SAVE || code==M_MENU_FILE_SAVE_AS ||
++		   code==caribe_editor::Accept || code==caribe_editor::Cancel ||
++		   code==caribe_editor::Discard) {
++			if(caribe_editor::phase.load()==caribe_editor::Done) FinishSave();
++			if(caribe_editor::phase.load()!=caribe_editor::Idle) return;
++			if(code==M_MENU_FILE_SAVE_AS) Prompt(m_closing,true);
++			else if(code==M_MENU_FILE_SAVE) StartSave(m_prompt);
++			else if(m_prompt) {
++				if(code==caribe_editor::Cancel) HidePrompt();
++				else if(code==caribe_editor::Accept) StartSave(true);
++				else if(m_closing) Application::GetInstance()->PostMessage(M_QUIT);
++			}
++			return;
++		}
++	}
+ 	if(code>=M_MENU_EDIT_CUT && code<=M_MENU_EDIT_REDO && pcCurrentBuffer)
+ 		pcCurrentBuffer->MakeFocus();
+ 	switch(pcMessage->GetCode())	//Get the message code from the message
+@@ -929,6 +1015,13 @@
+ 
+ // Set the status bar
+ #endif
++	if(caribe_editor::enabled) {
++		if(caribe_editor::phase.load()!=caribe_editor::Idle) return false;
++		if(pcCurrentBuffer && pcCurrentBuffer->NeedToSave()) {
++			Prompt(true,false);
++			return false;
++		}
++	}
+ 	Application::GetInstance()->PostMessage(M_QUIT);
+ 	return false;
+ }
+@@ -937,7 +1030,8 @@
+ {
+ 	char label[96];
+ 	snprintf(label, sizeof(label), format.c_str(), col, row);
+-	pcStatusBar->SetText("message", String("RAM   |   ") + label);
++	pcStatusBar->SetText("message", String(caribe_editor::enabled &&
++	    caribe_work::leaf(pcCurrentBuffer->CurrentPath()) ? "Work (RAM)   |   " : "RAM   |   ") + label);
+ }
+ 
+ #ifndef CARIBE_SYLLABLE_READONLY
+@@ -1045,6 +1139,12 @@
+ 	status.top=status.bottom-22;
+ 	pcStatusBar->SetFrame(status);
+ 	cFrame.bottom=status.top-2;
++	if(m_prompt) {
++		Rect bar=cFrame;
++		bar.top=bar.bottom-30;
++		m_saveBar->SetFrame(bar);
++		cFrame.bottom=bar.top-1;
++	}
+ 	if(pcCurrentBuffer) pcCurrentBuffer->GetEditView()->SetFrame(cFrame);
+ }
+ 
+@@ -1146,6 +1246,14 @@
+ #endif
+ 	// Attach the menus.  Attach the menu bar to the window
+ 	pcMenuBar->AddItem( pcAppMenu );
++	if(caribe_editor::enabled) {
++		auto* file=new Menu(Rect(),MSG_MENU_FILE,ITEMS_IN_COLUMN);
++		file->AddItem(MSG_MENU_FILE_SAVE,new Message(M_MENU_FILE_SAVE),"Ctrl+S",
++		    GetStockIcon(STOCK_SAVE,STOCK_SIZE_MENUITEM));
++		file->AddItem(MSG_MENU_FILE_SAVE_AS,new Message(M_MENU_FILE_SAVE_AS),"Ctrl+Shift+S",
++		    GetStockIcon(STOCK_SAVE_AS,STOCK_SIZE_MENUITEM));
++		pcMenuBar->AddItem(file);
++	}
+ 	pcMenuBar->AddItem( pcEditMenu );
+ 	AddChild( pcMenuBar );
+ 	pcMenuBar->SetTargetForItems( this );
+--- a/editor/gui/button.cpp
++++ b/editor/gui/button.cpp
+@@ -291,16 +291,17 @@
+ 
+ 	if( GetValue().AsBool(  ) )
+ 	{
+-		cBounds.MoveTo( 1, 1 );
++		cBounds.Resize( 2, 2, 0, 0 );
+ 	}
+ 
+-	DrawText( cBounds, GetLabel(), DTF_ALIGN_CENTER | DTF_UNDERLINES );
++	// CaribeOS RV32, 2026-12-27: plain labels, kept inside the button's layer.
++	DrawText( cBounds, GetLabel(), DTF_ALIGN_CENTER );
+ 	if( IsEnabled() == false )
+ 	{
+ 		SetFgColor( 100, 100, 100 );
+ 		SetDrawingMode( DM_OVER );
+-		cBounds.MoveTo( -1, -1 );
+-		DrawText( cBounds, GetLabel(), DTF_ALIGN_CENTER | DTF_UNDERLINES );
++		cBounds.Resize( 0, 0, -2, -2 );
++		DrawText( cBounds, GetLabel(), DTF_ALIGN_CENTER );
+ 		SetDrawingMode( DM_COPY );
+ 	}
+ }
+--- a/editor/gui/textview.cpp
++++ b/editor/gui/textview.cpp
+@@ -892,6 +892,10 @@
+ 			m_pcEditor->SetFrame( cFrame );
+ 			MakeCsrVisible();
+ 		}
++		// CaribeOS RV32, 2026-12-27: a single-line field has no ScrollBar
++		// object to move its child. Keep long names and the caret visible.
++		else if( vDeltaX != 0 )
++			m_pcEditor->ScrollTo( cScrollOffset.x < 0 ? floor(cScrollOffset.x) : 0, 0 );
+ 		return;
+ 	}
+ 	Point cSize = m_pcEditor->m_cPreferredSize;
+--- a/editor/window.cpp
++++ b/editor/window.cpp
+@@ -1584,7 +1584,8 @@
+ 				{
+ 					pcView->_BeginUpdate();
+ 					pcView->_ConstrictRectangle( &cRect, Point( 0, 0 ) );
+-					if( cRect.IsValid() )			
++					// CaribeOS RV32, 2026-12-27: acknowledge pre-hide paint tickets without drawing.
++					if( pcView->IsVisible() && cRect.IsValid() )
+ 						pcView->Paint( cRect );
+ 					pcView->_EndUpdate();
+ 					if( m->m_bDidScrollRect )
+--- a/editor/menu.cpp
++++ b/editor/menu.cpp
+@@ -2414,7 +2414,14 @@
+ 
+ 		if( pcParent != NULL )
+ 		{
+-			pcParent->_Close( false, true );
++			// CaribeOS RV32, 2026-12-27: never interleave this popup's
++			// highlight redraw with a paint packet owned by the main window.
++			auto *owner = pcParent->GetWindow();
++			if( owner && pcParent->GetLayout() == ITEMS_IN_ROW &&
++			    owner->GetThread() != get_thread_id(nullptr) ) {
++				if( owner->PostMessage(caribe_menu::CloseBar,owner) )
++					dbprintf("Menu: bar close delivery failed\n");
++			} else pcParent->_Close( false, true );
+ 		}
+ 	}
+ 	Flush();

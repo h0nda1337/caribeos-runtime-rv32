@@ -53,8 +53,14 @@
                               "ports/syllable/server-native/caribe_clipboard.cpp",
                               "ports/syllable/server-native/caribe_clipboard.h",
                               "ports/syllable/server-native/caribe_document.h",
+                              "ports/syllable/server-native/caribe_editor.h",
+                              "ports/syllable/server-native/caribe_save_bar.h",
+                              "ports/syllable/server-native/caribe_workfile.h",
                               "userland/syllable_editor.cpp",
                               "scripts/syllable_studio.py",
+                              "scripts/syllable_writer.py",
+                              "scripts/syllable_writer_edge.py",
+                              "tests/test_syllable_writer.py",
                               "tests/test_syllable_studio.py",
                               "scripts/test-syllable-tools.py",
                               "tests/test_syllable_tools.py",
@@ -415,6 +421,16 @@
                                           "path": "ports/syllable/server-patches/desktop-clock.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",
                                           "reason": "Adaptations of Syllable DockClock retain its GPL-2.0-or-later terms, not runtime BSD."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-flow.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "The AppServer input dispatch adaptation retains the upstream Library GPL v2 notice."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-work.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Work saves adapt AEdit and libsyllable. Their GPL and Library GPL notices remain applicable per file."
                                       },
                                       {
                                           "path": "ports/syllable/server-patches/desktop-editor.patch",

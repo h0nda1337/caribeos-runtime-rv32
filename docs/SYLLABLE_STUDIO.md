@@ -15,6 +15,10 @@ virtio-gpu display and receives virtio keyboard and tablet events. No X11
 or Wayland server is involved. The actual guest Bash runs on a PTY in
 Terminal; the serial shell remains independent.
 
+This profile keeps the original read-only test session. To save a
+document in guest RAM and open it in another process, use the separate
+[Writer session](SYLLABLE_WORK.md) instead.
+
 ## Clock
 
 The interactive Terminal and Studio profiles enable Syllable's original

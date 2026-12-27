@@ -23,6 +23,15 @@ an authentic Syllable AppServer decorator running in userspace. See
 [graphics commands and boundaries](docs/GRAPHICS_V0_1.md). This is not yet a
 complete Syllable Desktop; Wayland and X11 remain unavailable.
 
+For [AEdit, FileBrowser and Bash sharing real guest files](docs/SYLLABLE_WORK.md),
+use the matching `develop/syllable-native-v0.2` kernel and runtime. Build
+with `.\testproject.ps1 -Mode writer-check`, then start
+`.\testproject.ps1 -Mode writer -Smp 2`. Open AEdit from the Dock,
+type a note, press Ctrl+S and choose a name. Open **Work** on the
+desktop or run `cat Desktop/Work/note.txt` in Terminal. **Work is RAM
+only: quitting the VM loses these documents.** Neither HFS+ nor the
+initrd is modified by the guest.
+
 For the [Studio profile](docs/SYLLABLE_STUDIO.md), run
 `.\testproject.ps1 -Mode studio -Smp 2` from this directory on the matching
 development branch. Use the Syllable Dock to open FileBrowser, then

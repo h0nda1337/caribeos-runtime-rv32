@@ -41,8 +41,9 @@ inline bool valid(const char *data,size_t bytes) {
 }
 
 // Called in the single-threaded supervisor and again in the editor controller.
-// The initrd is immutable. No descriptor crosses exec or reaches a window thread.
-inline int load(const char *path,size_t length,Buffer &document) {
+// No descriptor crosses exec or reaches a window thread. A volatile document
+// must not change while its data and version are being captured.
+inline int load(const char *path,size_t length,Buffer &document,struct stat *snapshot=nullptr) {
     struct stat info{};
     if(!path_ok(path,length) || lstat(path,&info) || !S_ISREG(info.st_mode) ||
        info.st_size<0 || info.st_size>off_t(limit)) return -1;
@@ -59,7 +60,12 @@ inline int load(const char *path,size_t length,Buffer &document) {
         if(n<=0) { close(fd); return -1; }
         bytes+=size_t(n);
     }
-    if(close(fd) || !valid(document,bytes)) return -1;
+    struct stat after{};
+    bool stable=!fstat(fd,&after) && after.st_ino==info.st_ino && after.st_dev==info.st_dev &&
+                after.st_size==info.st_size && after.st_mtim.tv_sec==info.st_mtim.tv_sec &&
+                after.st_mtim.tv_nsec==info.st_mtim.tv_nsec;
+    if(close(fd) || !stable || !valid(document,bytes)) return -1;
+    if(snapshot) *snapshot=info;
     size_t used=0;
     for(size_t i=0;i<bytes;++i)
         if(document[i]!='\r') document[used++]=document[i];

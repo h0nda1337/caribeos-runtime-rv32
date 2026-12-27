@@ -318,8 +318,15 @@ Syllable Team's 2005 Library GPL version 2 notice; statusbar.cpp has no
 separate file header. Do not infer independent license grants for the
 catalogs, icons or unmarked files. The Dock uses the upstream AEdit icon.
 
+The Work profile also uses the original libsyllable Button (Kurt Skauen,
+1999-2001; The Syllable Team, 2003-2004) and Window (Kurt Skauen,
+1999-2001; The Syllable Team, 2003), both GNU Library GPL version 2.
+The changes to the AppServer input loop in `desktop-flow.patch` retain
+its Library GPL version 2 notice (Kurt Skauen, 1999-2001).
+
 The original runtime adapter, document checks, supervisor and test code
-are separate from the derived changes in `desktop-editor.patch`. The
+are separate from the derived changes in `desktop-editor.patch`,
+`desktop-work.patch` and `desktop-flow.patch`. The
 BSD-2-Clause grant does not relicense those changes. The build records
 source and patch digests locally; no editor binary or extracted art is
 included here. As above, check all notices, source and relinking duties

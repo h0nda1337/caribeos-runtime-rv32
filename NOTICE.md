@@ -241,6 +241,9 @@ The Studio profile additionally builds Syllable AEdit 2.3 by Kristian Van
 Der Vliet and Jonas Jarvoll (GPL-2.0-or-later). Its icons, catalogs and
 libsyllable dependencies retain their original terms. The CaribeOS grant
 does not apply to the linked editor, the upstream changes or the assets.
+The Work save controls use original libsyllable Button, TextView and
+Window code. These and the AppServer input changes retain the upstream
+GNU Library GPL version 2 notices, separate from the native Work adapter.
 
 The Dock also builds the original Syllable Clock view (based on the
 Launcher Clock plugin, copyright 2002 Andrew Kennan), GPL-2.0-or-later.

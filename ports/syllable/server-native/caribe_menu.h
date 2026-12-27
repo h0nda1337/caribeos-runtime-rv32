@@ -13,7 +13,7 @@
 // application controller can create/join its native worker. The message is
 // a doorbell: never deserialize a Menu pointer or a thread ID from IPC.
 namespace caribe_menu {
-enum : uint32 { Open=0x434d4f50, Reap=0x434d5250 };
+enum : uint32 { Open=0x434d4f50, Reap=0x434d5250, CloseBar=0x434d4342 };
 enum State : unsigned { Idle, Filling, Queued, Showing, Finished, Joining };
 inline std::atomic<unsigned> state{Idle};
 inline os::Menu *menu;

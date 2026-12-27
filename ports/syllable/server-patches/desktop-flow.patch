@@ -1,0 +1,19 @@
+--- a/input.cpp
++++ b/input.cpp
+@@ -213,8 +213,14 @@
+ 
+ void InputNode::PollNativeInput()
+ {
+-	caribe_collect_input();
+-	for( int budget = 0; budget < 64; ++budget )
++	// CaribeOS RV32, 2026-12-27: leave space for paint tickets and replies.
++	// A single owner dispatches input. Drain the previous batch in order
++	// before reading any more from virtio or advancing key repeat.
++	s_cEventQueue.Lock();
++	const bool drained = !s_cEventQueue.FindMessage(0);
++	s_cEventQueue.Unlock();
++	if( drained ) caribe_collect_input();
++	for( int budget = 0; budget < 2; ++budget )
+ 	{
+ 		Message *pcEvent;
+ 		int nKeyCode = 0;

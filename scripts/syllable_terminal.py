@@ -116,9 +116,9 @@ class Keyboard:
 
     def tap(self,name,mod=None):
         def key(n,d): return {"type":"key","data":{"key":{"type":"qcode","data":n},"down":d}}
+        chord=([mod] if isinstance(mod,str) else list(mod or ()))+[name]
         for down in (True,False):
-            ops=[key(name,down)]
-            if mod: ops.insert(0 if down else 1,key(mod,down))
+            ops=[key(n,down) for n in (chord if down else reversed(chord))]
             self.display.qmp.call("input-send-event",events=ops)
             time.sleep(.04)
 
@@ -218,7 +218,8 @@ def exercise(display,expect,capture,serial):
     select(150,rb"^\[session\] stop Terminal pid=\d+ via M_QUIT","quit")
 
 
-def drive_session(disk,dest,smp,bios,live,label,oracle,exercise,check_scanouts,*,rtc_base=None):
+def drive_session(disk,dest,smp,bios,live,label,oracle,exercise,check_scanouts,*,rtc_base=None,
+                  work=False,post_session=None):
     """Shared QEMU lifecycle for profiles with a native Terminal on a PTY."""
     display=Display(dest)
     expected={} if live else json.loads(oracle.read_text())["sha256"]
@@ -232,11 +233,13 @@ def drive_session(disk,dest,smp,bios,live,label,oracle,exercise,check_scanouts,*
         frames[name]={"png":sha(dest/(name+".png")),"rgb":digest}
         return image
     with guest(disk,smp,bios,dest,display,visible=live,native_pty=True,exec_pool=True,
-               desktop_limits=True,rtc_base=rtc_base) as (uart,wait,serial):
+               desktop_limits=True,rtc_base=rtc_base,work=work) as (uart,wait,serial):
         if b"[linux-exec] pooled image slots=12 frames=3968" not in serial:
             raise RuntimeError("wrong exec profile")
         display.qmp=display.open(display.port)
-        before=resource_snapshot(uart,wait,serial)
+        before=resource_snapshot(uart,wait,serial,full=work)
+        if work and before.get("work_nodes")!=0:
+            raise RuntimeError("an empty native Work mount is required")
         start=len(serial)
         clock=b"CARIBE_DOCK_CLOCK=1 " if live or rtc_base is not None else b""
         uart.sendall(clock+b"/bin/caribe-session; echo SESSION_STATUS=$?\n")
@@ -256,7 +259,9 @@ def drive_session(disk,dest,smp,bios,live,label,oracle,exercise,check_scanouts,*
                 capture("closed")
                 check_scanouts(frames,expected)
             wait(rb"bash-5\.3\$ ",end.end())
-            after=resource_snapshot(uart,wait,serial)
+            if not live and post_session:
+                post_session(uart,wait,serial)
+            after=resource_snapshot(uart,wait,serial,full=work)
             if before["image_free"]!=after["image_free"] or (not live and not after["image_loans_peak"]):
                 raise RuntimeError("image leak or missed memory pressure")
             uart.sendall(b"exit 0\n")

@@ -12,23 +12,42 @@
 #include <unistd.h>
 #include "appwindow.h"
 #include "caribe_document.h"
+#include "caribe_editor.h"
 #include "caribe_menu.h"
 #include "caribe_session.h"
 #include "looper_runtime.h"
 
 namespace {
 class Editor final : public os::Application {
+    caribe_work::Document file_;
+    AEditWindow *window_=nullptr;
 public:
     Editor():Application("application/x-vnd.syllable-AEdit") {
         if(!SetCatalog("aedit.catalog")) throw std::runtime_error("missing aedit.catalog");
         os::TranslatorFactory::GetDefaultFactory()->LoadAll();
     }
+    void attach(AEditWindow *window,const char *path,const struct stat &snapshot) {
+        window_=window;
+        file_.opened(path,snapshot);
+    }
     void HandleMessage(os::Message *message) override {
+        using namespace caribe_editor;
+        if(message->GetCode()==Submit) {
+            unsigned expected=Queued;
+            if(!enabled || !window_ || !phase.compare_exchange_strong(expected,Writing)) return;
+            job.error=file_.publish(job.name,job.data,job.length,job.replace);
+            caribe_session::record("[AEdit] publish pid=%d name=%s bytes=%u replace=%d error=%d\n",
+                int(getpid()),job.name,unsigned(job.length),int(job.replace),job.error);
+            phase.store(Done,std::memory_order_release);
+            if(window_->PostMessage(Completed,window_))
+                fprintf(stderr,"[AEdit] save completion delivery failed\n");
+            return;
+        }
         if(!caribe_menu::dispatch(this,message)) os::Application::HandleMessage(message);
     }
 };
 
-// Only the controller touches the initrd. The Window worker edits a private copy.
+// Only the controller touches files. The Window worker edits a private copy.
 caribe_document::Buffer document;
 }
 
@@ -36,11 +55,14 @@ int main(int argc,char **argv) try {
     setbuf(stdout,nullptr);
     if(argc>2) return 2;
     char *path=argc==2 ? argv[1] : nullptr;
-    int bytes=path ? caribe_document::load(path,strlen(path)+1,document) : 0;
+    struct stat snapshot{};
+    int bytes=path ? caribe_document::load(path,strlen(path)+1,document,&snapshot) : 0;
     if(bytes<0) { fprintf(stderr,"[AEdit] load failed\n"); return 2; }
     std::unique_ptr<Editor> app(new Editor);
+    caribe_editor::enabled=caribe_work::available();
     auto frame=caribe_session::studio() ? os::Rect(276,207,787,582) : os::Rect(101,125,612,500);
     auto *win=new AEditWindow(frame,path,document);
+    app->attach(win,path,snapshot);
     win->Show();
     win->MakeFocus();
     if(caribe_session::listener()>0) caribe_session::ready(app->GetMsgPort());

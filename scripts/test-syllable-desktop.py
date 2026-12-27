@@ -85,8 +85,10 @@ def session(disk,dest,smp,bios,live=False):
 
 
 def build_receipt(record,profile):
-    if profile in ("studio","panel") and not {"AEdit-session.elf","Terminal.elf"}<=record["images"].keys():
+    if profile in ("studio","panel","writer") and not {"AEdit-session.elf","Terminal.elf"}<=record["images"].keys():
         raise RuntimeError("unverified Studio applications: run studio-check")
+    if profile=="writer" and not {"desktop-work.patch","desktop-flow.patch"}<=record["patches"].keys():
+        raise RuntimeError("unverified Work profile: run writer-check")
     if profile=="panel" and "desktop-clock.patch" not in record["patches"]:
         raise RuntimeError("unverified DockClock: run panel-check")
     if profile=="terminal" and "Terminal.elf" not in record["images"]:
@@ -97,7 +99,7 @@ def build_receipt(record,profile):
 
 
 def profile_name(argv):
-    for option,profile in (("--panel","panel"),("--studio","studio"),("--terminal","terminal"),
+    for option,profile in (("--writer","writer"),("--panel","panel"),("--studio","studio"),("--terminal","terminal"),
                            ("--tasks","tasks"),("--stacked","workspace"),("--dock","dock")):
         if option in argv: return profile
     return "desktop"
@@ -115,17 +117,20 @@ def main():
     suite.add_argument("--stacked",action="store_true")
     suite.add_argument("--tasks",action="store_true")
     suite.add_argument("--studio",action="store_true")
+    suite.add_argument("--writer",action="store_true")
     suite.add_argument("--panel",action="store_true")
     suite.add_argument("--terminal",action="store_true")
     args=p.parse_args()
     if (args.stacked or args.tasks) and args.live: p.error("use --dock --live for an interactive session")
     if args.panel and args.live: p.error("use --studio --live for the host-clock session")
     profile=profile_name(sys.argv[1:])
-    studio=args.studio or args.panel
+    studio=args.studio or args.panel or args.writer
     image="studio" if studio else profile if profile in ("desktop","terminal") else "dock"
     initrd=BUILD/("initrd-"+image+".img")
     run_session=session
-    if args.panel:
+    if args.writer:
+        from syllable_writer import session as run_session
+    elif args.panel:
         from syllable_panel import session as run_session
     elif args.studio:
         from syllable_studio import session as run_session
@@ -184,6 +189,9 @@ def main():
             if args.studio and args.matrix:
                 check(fixture,digests["editorEdgeInitrd"])
                 runs[-1]["edge"]=edge_session(KERNEL,fixture,dest/"edge",smp,bios)
+            if args.writer and args.matrix:
+                from syllable_writer_edge import session as writer_edge
+                runs[-1]["edge"]=writer_edge(disk,dest/"edge",smp,bios)
             print(name,"PASS",flush=True)
     for name,path in inputs.items(): check(path,digests[name])
     result.write_text(json.dumps({"result":"PASS","runs":runs,"live":args.live,

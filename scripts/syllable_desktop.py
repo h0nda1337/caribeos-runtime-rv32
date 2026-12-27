@@ -32,7 +32,9 @@ def session_receipt(serial,smp,secure,live=False,*,dock=False):
     if any(marker in trace for marker in ("[AppServer] rejected ","forgot to delete","failed to send",
                                            "failed to load keymap","input event loss","unexpected trap","fatal user signal",
                                            "fork setup FAIL","Window::Sync: render not acknowledged","[Terminal] failure",
-                                           "IconView: label measurement failed","Error: Looper::_Loop()","panic(cpu")):
+                                           "IconView: label measurement failed","Error: Looper::_Loop()","panic(cpu)",
+                                           "bar close delivery failed","save completion delivery failed",
+                                           "directory delivery failed")):
         raise RuntimeError("guest fault, rendering or cleanup failure")
     for marker in ("HFS+ native boot via virtio-blk","MMU Sv32","[Desktop] window worker joined PASS",
                    "[session] all clients reaped, shared areas back to baseline PASS",
@@ -194,6 +196,7 @@ class SessionBuild(Build):
         check(OUT/"sapplication.cpp",self.base["units"]["sapplication.cpp"]["sourceSha256"])
         shutil.copyfile(OUT/"sapplication.cpp",DESK/"sapplication.cpp")
         self.apply("protocol")
+        self.apply("flow")
         adapters=[]
         for name in ("caribe_tasks","caribe_clipboard"):
             source=ROOT/"ports/syllable/server-native"/(name+".cpp")

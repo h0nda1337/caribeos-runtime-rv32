@@ -56,8 +56,30 @@ unsigned count_views(Layer *root) {
     for(Layer *c=root->GetBottomChild(); c; c=c->GetHigherSibling()) count+=count_views(c);
     return count;
 }
+constexpr unsigned max_views=48;
+// The server applies WR_RENDER only after validating every command. Project
+// earlier resizes in this packet, never changes in later packets or peers.
+struct FrameProjection {
+    struct Size { Layer *view; float right,bottom; } sizes[max_views];
+    unsigned used=0;
+    Rect bounds(Layer *view) const {
+        for(unsigned i=0;i<used;++i)
+            if(sizes[i].view==view) return Rect(0,0,sizes[i].right,sizes[i].bottom);
+        return view->GetBounds();
+    }
+    bool resize(Layer *view,Rect frame) {
+        const Rect limit=bounds(view->GetParent());
+        if(!bounded(frame,0,0,limit.right,limit.bottom)) return false;
+        unsigned i=0;
+        while(i<used && sizes[i].view!=view) ++i;
+        if(i==max_views) return false;
+        sizes[i]={view,frame.Width(),frame.Height()};
+        if(i==used) ++used;
+        return true;
+    }
+};
 bool accepts_child(Layer *root, Layer *parent) {
-    if(!parent || count_views(root)>=48) return false;
+    if(!parent || count_views(root)>=max_views) return false;
     for(int depth=0;parent && depth<6;depth++,parent=parent->GetParent())
         if(parent==root) return true;
     return false;
@@ -163,9 +185,17 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
                       peer.reply,size>=header?int(packet.hReply):-1,size>=header?int(packet.nCount):-1,size};
     Layer *scrolled=nullptr;
     Point projected(0,0);
+    FrameProjection frames;
     constexpr float scroll_limit=262144; // 4096 tab stops, up to 64 pixels each.
     const bool editor=win.GetApp()->GetName()=="application/x-vnd.syllable-AEdit";
 #endif
+    auto boundsOf=[&](Layer *target) {
+#ifdef CARIBE_SYLLABLE_APPS
+        return frames.bounds(target);
+#else
+        return target->GetBounds();
+#endif
+    };
     if (size < header || packet.m_hTopView != view->GetHandle() ||
         (peer.reply ? packet.hReply != peer.reply : packet.hReply != -1) ||
         packet.nCount < 0 || uint32(packet.nCount) > RENDER_BUFFER_SIZE/sizeof(GRndHeader_s)) return false;
@@ -189,8 +219,13 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
         visible=view->IsVisible();
 #endif
 #ifdef CARIBE_SYLLABLE_APPS
-        const bool text=editor && view!=root && view->GetParent() && !view->GetBottomChild() &&
-                        !strcmp(view->GetName(),"edit_box") && !strcmp(view->GetParent()->GetName(),"edit_view");
+        auto *parent=view->GetParent();
+        const bool field=editor && view!=root && parent && !view->GetBottomChild() &&
+                         !strcmp(view->GetName(),"edit_box");
+        const bool filename=field && !strcmp(parent->GetName(),"work_name") && parent->GetParent() &&
+                            !strcmp(parent->GetParent()->GetName(),"work_save") &&
+                            parent->GetParent()->GetParent()==root;
+        const bool text=field && (filename || !strcmp(parent->GetName(),"edit_view"));
         const float edge=text ? scroll_limit+2048 : 2048;
 #endif
         if (cmd.hViewToken != uint32(view->GetHandle()) || cmd.nSize > size-used ||
@@ -207,6 +242,7 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
             memcpy(delta,p+sizeof(cmd),sizeof(delta));
             if(!scrolled) { scrolled=view; projected=view->GetScrollOffset(); }
             projected+=Point(delta[0],delta[1]);
+            if(filename && (projected.y!=0 || projected.x < -2048)) return false;
             for(float v:{projected.x,projected.y})
                 if(!(v>=-scroll_limit && v<=0) || v!=int(v)) return false;
             break;
@@ -227,8 +263,7 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
         case DRC_SET_FRAME: {
             static_assert(sizeof(GRndSetFrame_s)==sizeof(cmd)+4*sizeof(float));
             if(cmd.nSize!=sizeof(GRndSetFrame_s) || view==root || updating || !view->GetParent()) return false;
-            auto bounds=view->GetParent()->GetBounds();
-            if(!bounded(wire_rect(p+sizeof(cmd)),0,0,bounds.right,bounds.bottom)) return false;
+            if(!frames.resize(view,wire_rect(p+sizeof(cmd)))) return false;
             break;
         }
         case DRC_INVALIDATE_RECT:
@@ -266,7 +301,7 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
             if (cmd.nSize != sizeof(GRndFillRect32_s) || !visible) return false;
             float r[4];
             memcpy(r,p+offsetof(GRndFillRect32_s,sRect),sizeof(r));
-            Rect bounds=view->GetBounds();
+            Rect bounds=boundsOf(view);
 #ifdef CARIBE_SYLLABLE_APPS
             if(text) bounds-=scrolled==view ? projected : view->GetScrollOffset();
 #endif
@@ -291,8 +326,9 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
             memcpy(r,p+offsetof(GRndDrawBitmap_s,cSrcRect),sizeof(r));
             auto *bitmap=win.GetApp()->OwnedBitmap(token);
             Rect s(r[0],r[1],r[2],r[3]),d(r[4],r[5],r[6],r[7]);
+            const Rect bounds=boundsOf(view);
             if(!bitmap || !bounded(s,0,0,bitmap->m_nWidth-1,bitmap->m_nHeight-1) ||
-               !bounded(d,0,0,view->GetBounds().right,view->GetBounds().bottom) ||
+               !bounded(d,0,0,bounds.right,bounds.bottom) ||
                s.Size()!=d.Size()) return false;
             for(float v:{s.left,s.top,s.right,s.bottom,d.left,d.top,d.right,d.bottom})
                 if(v!=static_cast<int>(v)) return false;
@@ -322,7 +358,8 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
 #endif
             if (!visible || !caribe_label::text(p,cmd.nSize,menu)) return false;
             float r[4]; memcpy(r,p+offsetof(GRndDrawText_s,cPos),sizeof(r));
-            if (!bounded(Rect(r[0],r[1],r[2],r[3]),0,0,view->GetBounds().right,view->GetBounds().bottom)) return false;
+            const Rect bounds=boundsOf(view);
+            if (!bounded(Rect(r[0],r[1],r[2],r[3]),0,0,bounds.right,bounds.bottom)) return false;
             break;
         }
         case DRC_INVALIDATE_VIEW:
@@ -423,7 +460,13 @@ void SrvApplication::OpenNativeWindow(Message &req, const CaribePeer &peer) {
 }
 
 void SrvApplication::PollNativeWindows(bool shutdown) {
-    // One controller, one packet per window per pass: keep input and other apps live.
+    // A key can return several render and paint-complete packets. Drain a
+    // bounded burst per window so neither side waits on a full reverse queue.
+#ifdef CARIBE_SYLLABLE_DESKTOP
+    constexpr unsigned burst=6;
+#else
+    constexpr unsigned burst=1;
+#endif
     static WR_Render_s packet;
     for (auto it=m_cWindows.begin(); it!=m_cWindows.end();) {
         auto current = it++;
@@ -431,13 +474,13 @@ void SrvApplication::PollNativeWindows(bool shutdown) {
         bool close = shutdown;
         Message close_req;
         bool ack_close = false;
-        if (!close) {
 #ifdef CARIBE_SYLLABLE_DESKTOP
-            caribe_tasks::observe(*win,false);
+        if (!close) caribe_tasks::observe(*win,false);
 #endif
+        for (unsigned i=0; !close && i<burst; ++i) {
             CaribePeer peer; uint32 code; size_t len;
             if (caribe_peer_receive(win->GetMsgPort(),&code,&packet,sizeof(packet),0,&len,&peer)) {
-                if (errno != ENOENT) continue;
+                if (errno != ENOENT) break;
                 close = true; // XNU revoked the peer event anchor.
             } else if (peer.pid != m_hOwner) continue;
 #ifdef CARIBE_SYLLABLE_WIDGET

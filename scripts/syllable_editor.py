@@ -2,13 +2,14 @@
 # SPDX-License-Identifier: BSD-2-Clause
 """Build AEdit and its original TextView, StatusBar and Clipboard providers."""
 import re
+import shutil
 
-from syllable_apps import LIB, OUT, ROOT, check, sha
+from syllable_apps import BASE, LIB, OUT, ROOT, check, sha
 from syllable_filebrowser import catalog_header, catalog_ids, encode_catalog, resource_bytes
 
 DESK=OUT/"session"
 AEDIT="system/apps/utils/aedit/"
-WIDGETS=("gui/textview","gui/statusbar","util/clipboard","gui/scrollbar")
+WIDGETS=("gui/textview","gui/statusbar","util/clipboard","gui/scrollbar","gui/button")
 
 
 def sources(build):
@@ -55,15 +56,22 @@ def sources(build):
 
 def editor(build):
     archive=sources(build)
+    # Reuse the already adapted native Window, not a second upstream revision.
+    check(BASE/"window.cpp","afb563ee810962fad4449d4b0fa1285a7986ddd65145e89f87b2953e71fd373a")
+    shutil.copyfile(BASE/"window.cpp",DESK/"editor/window.cpp")
+    check(OUT/"menu.cpp",build.base["units"]["menu.cpp"]["sourceSha256"])
+    shutil.copyfile(OUT/"menu.cpp",DESK/"editor/menu.cpp")
     build.apply("editor")
+    build.apply("work")
     flags=list(build.compiler)
     try:
         build.compiler[2:2]=["-I"+str(DESK/"editor/include"),"-I"+str(DESK/"aedit")]
-        objects=[build.compile(DESK/"editor"/(name+".cpp")) for name in (*WIDGETS,"gui/stdbitmaps")]
+        objects=[build.compile(DESK/"editor"/(name+".cpp"))
+                 for name in (*WIDGETS,"gui/stdbitmaps","window","menu")]
         objects.extend(build.compile(DESK/"aedit"/(name+".cpp"))
                        for name in ("icons","editview","buffer","appwindow"))
         objects.append(build.compile(ROOT/"userland/syllable_editor.cpp"))
-        for name in ("menu","font","storage/memfile"):
+        for name in ("font","storage/memfile"):
             obj=OUT/(name+".o")
             check(obj,build.base["units"][name+".cpp"]["objectSha256"])
             objects.append(obj)

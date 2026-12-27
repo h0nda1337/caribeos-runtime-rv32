@@ -6,6 +6,66 @@ guest RAM. **All documents disappear when QEMU exits or reboots.** The
 initrd and HFS+ disk are not writable. The feature is independent of the
 window server, Wayland and X11.
 
+## Graphical Session
+
+From the runtime tree with the matching XNU self-image, follow the
+[Studio prerequisites](SYLLABLE_STUDIO.md). Then run:
+
+```powershell
+.\testproject.ps1 -Mode writer-check
+.\testproject.ps1 -Mode writer -Smp 2
+```
+
+1. Open AEdit from the Dock. Type a note and press Ctrl+S. Replace the
+   selected name with `demo.txt`, then press Enter or click Save.
+2. Close AEdit and double-click **Work** on the desktop. Double-click
+   the file in FileBrowser to reopen it. Refresh an already-open folder
+   with the circular arrows on its toolbar.
+3. Edit and save with Ctrl+S. In Terminal try `cd Desktop/Work` and
+   `cat demo.txt; echo`. Ctrl+Shift+S or File > Save as creates a new copy.
+4. Try `echo external > demo.txt` while the document is still open. Edit
+   the original text in AEdit and save. The editor now asks for a different
+   name. Save as `copy.txt` and compare the files with `cat`.
+5. Closing a modified document or pressing Ctrl+Q offers Save, Cancel
+   and Discard. Escape cancels. Quit in the Dock ends the **whole**
+   session, including this virtual machine; it is not a save command.
+
+The Work bar uses Syllable's own Button, TextView and StringView in the
+existing AEditWindow. This is not a general file requester. Only one
+document is open at a time. Names are single UTF-8 components, 1-63 bytes,
+with no leading dot, outer spaces, slashes, backslashes or control
+characters. AEdit normalizes CRLF input to LF. Read-only documents open
+as source material; Save asks for a new name in Work.
+
+### Publication and Rendering
+
+The window worker captures the bytes, name and intent before it asks the
+Application controller to save. Neither an IPC payload nor a window
+worker supplies a file descriptor. The controller writes an unnamed
+Work file. XNU publishes it under the Work lock, checking either absence
+or the inode and modification time of the last read or committed version.
+The visible file is never truncated to stage an edit. A changed or
+deleted original returns ESTALE; a duplicate copy returns EEXIST.
+Failed staging is reclaimed on close. The editor compares the buffer
+again on completion, so typing during a save cannot mark newer edits
+as saved or close the changed document.
+
+AppServer drains up to six queued requests per window and dispatches
+two input events per pass. It finishes each input batch before fetching
+another. Its render validator projects parent resizes in packet order
+before checking child rectangles. The application still acknowledges
+pending paint events on hidden views, without drawing stale controls.
+Popup menu dismissal runs on the menu bar's owning looper.
+
+The writer matrix uses the real QEMU keyboard and tablet, private HFS+
+images, the production session and separate 800x600 RGB references for
+the [main session](evidence/syllable-work-20261227/writer-scanouts.json)
+and [name limits](evidence/syllable-work-20261227/writer-boundaries.json).
+Each expected screen must match twice. After logout the independent
+serial Bash checks the files again before process, descriptor, memory
+and Work accounting is verified. Traces, images and the report are in
+`build/syllable-writer-gates/`. No graphical binary or artwork is bundled.
+
 ## Check the Kernel
 
 Use matching development branches of the XNU and runtime repositories.
