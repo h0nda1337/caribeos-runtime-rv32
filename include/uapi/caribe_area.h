@@ -15,6 +15,11 @@
 #define CARIBE_AREA_STATS 5U
 /* Surface ECALL only: unique objects, views and pages in the caller's pmap. */
 #define CARIBE_SURFACE_LOCAL_STATS 6U
+/* Server-private Mach pages. BACKBUFFER requires a live server-owned
+ * application port in id. STATS reports slots/id and max pages/source. */
+#define CARIBE_SURFACE_BACKBUFFER 7U
+#define CARIBE_SURFACE_BACKBUFFER_STATS 8U
+#define CARIBE_BACKBUFFER_SLOTS 8U
 /* Surface CREATE/CLONE: id is the app channel on input, local view on output.
  * CLONE also supplies the creator view in source and its rounded byte size. */
 #define CARIBE_SURFACE_ECALL 0x05000005U

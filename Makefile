@@ -1131,6 +1131,17 @@ build/date-utc.elf: build/date.elf
 build/initrd-tools.img build/initrd-terminal.img build/initrd-studio.img: build/date-utc.elf
 build/initrd-tools.img: Makefile build/initrd.img build/caribe-tools.elf build/desktop_abi_probe.elf build/clock_probe.elf
 build/initrd-local.img: Makefile build/initrd.img build/local_socket_probe.elf build/local_rights_probe.elf
+build/backbuffer-probe.elf: userland/backbuffer_probe.cpp ports/syllable/server-native/caribe_peer.cpp \
+  ports/syllable/server-native/caribe_peer.h ports/syllable/server-native/caribe_surface.h \
+  include/uapi/caribe_area.h include/uapi/caribe_ipc.h include/uapi/caribe_thread.h \
+  build/syllable_raw_msgport.o $(MUSL_SYSROOT)/usr/lib/libc.a $(CXX_LIBRARY)
+	bash scripts/riscv32-musl-cxx.sh $(CXX_RUNTIME_FLAGS) -fno-exceptions -fno-rtti \
+	  -Iinclude -Iports/syllable/native -Ibuild/syllable-native/include -Iports/syllable/server-native \
+	  -Wl,--gc-sections userland/backbuffer_probe.cpp ports/syllable/server-native/caribe_peer.cpp \
+	  build/syllable_raw_msgport.o -o $@
+
+build/initrd-buffer.img: Makefile build/initrd.img build/backbuffer-probe.elf
+
 build/initrd-shared.img: Makefile build/initrd.img build/memfd_probe.elf
 build/work_probe.o build/watch_probe.o: include/uapi/caribe_work.h
 build/initrd-watch.img: Makefile build/initrd.img build/watch_probe.elf LICENSE
@@ -1152,7 +1163,7 @@ build/initrd-label.img: ports/syllable/server-native/appserver.conf build/initrd
 
 build/initrd-display.img: build/initrd.img build/syllable-server-display/syllable-display-probe.elf
 
-build/initrd-watch.img build/initrd-work.img build/initrd-events.img build/initrd-shared.img build/initrd-local.img build/initrd-tools.img build/initrd-limits.img build/initrd-pool.img build/initrd-pty.img $(STUDIO_IMAGES) build/initrd-terminal.img build/initrd-dock.img build/initrd-desktop.img build/initrd-browser.img build/initrd-png.img build/initrd-resources.img build/initrd-label.img build/initrd-widget.img build/initrd-window.img build/initrd-type.img build/initrd-app.img build/initrd-peer.img build/initrd-session.img build/initrd-display.img build/initrd-raster.img build/initrd.img build/initrd-cxx.img build/initrd-syllable.img build/initrd-message.img build/initrd-sync.img build/initrd-fonts.img build/initrd-threads.img build/initrd-futex.img build/initrd-tcb.img build/initrd-locker.img build/initrd-threadapi.img build/initrd-queue.img build/initrd-heap.img build/initrd-looper.img build/initrd-messenger.img build/initrd-variant.img: $(INIT_ELF) $(CARIBED_ELF) $(CARIBECTL_ELF) $(MUSL_PROBE_ELF) $(INTERACTIVE_INIT_ELF) $(PIPELINE_PRODUCER_ELF) $(PIPELINE_CONSUMER_ELF) $(PIPELINE_SIGPIPE_ELF) $(JOBCTL_WAIT_ELF) $(CPU1_PROBE_ELF) $(GATE14_STRESS_ELF) $(GATE14_WORKER_ELF) $(GATE15_PROCESS_STRESS_ELF) $(GATE15_WORKER_ELF) $(GATE15_PIPE_STRESS_ELF) $(GATE15_SIGNAL_STRESS_ELF) $(GATE15_PIPELINE_STRESS_ELF) $(GATE15_BATCH_STRESS_ELF) $(GATE15_TTY_STRESS_ELF) $(PROCESS_EXIT7_ELF) $(PROCESS_TWO_TASK_ELF) $(PROCESS_FORK_VM_ELF) $(PROCESS_FD_PARENT_ELF) $(PROCESS_FD_EXEC_ELF) $(PROCESS_EXEC_PARENT_ELF) $(PROCESS_EXEC_CHILD_ELF) $(PROCESS_EXEC_BADINTERP_ELF) $(PROCESS_WAIT_PARENT_ELF) $(PROCESS_SIGNAL_PARENT_ELF) $(PROCESS_SIGNAL_SELF_ELF) $(PROCESS_TTY_INPUT_ELF) $(MUSL_SYSROOT)/usr/lib/libc.a $(BASH_ELF) $(INTERP_PROBE_ELF) $(DYNAMIC_PROBE_ELF) $(DYNAMIC_BIAS_PROBE_ELF) $(LD_CARIBE_ELF) $(LIBCARIBE_PROBE_ELF) $(LIBCARIBE_EXTRA_ELF) $(LIBCARIBE_CHAIN_ELF) $(LIBCARIBE_BUCKETS_ELF) scripts/make-newc-initrd.py $(STAGE1_FILES)
+build/initrd-buffer.img build/initrd-watch.img build/initrd-work.img build/initrd-events.img build/initrd-shared.img build/initrd-local.img build/initrd-tools.img build/initrd-limits.img build/initrd-pool.img build/initrd-pty.img $(STUDIO_IMAGES) build/initrd-terminal.img build/initrd-dock.img build/initrd-desktop.img build/initrd-browser.img build/initrd-png.img build/initrd-resources.img build/initrd-label.img build/initrd-widget.img build/initrd-window.img build/initrd-type.img build/initrd-app.img build/initrd-peer.img build/initrd-session.img build/initrd-display.img build/initrd-raster.img build/initrd.img build/initrd-cxx.img build/initrd-syllable.img build/initrd-message.img build/initrd-sync.img build/initrd-fonts.img build/initrd-threads.img build/initrd-futex.img build/initrd-tcb.img build/initrd-locker.img build/initrd-threadapi.img build/initrd-queue.img build/initrd-heap.img build/initrd-looper.img build/initrd-messenger.img build/initrd-variant.img: $(INIT_ELF) $(CARIBED_ELF) $(CARIBECTL_ELF) $(MUSL_PROBE_ELF) $(INTERACTIVE_INIT_ELF) $(PIPELINE_PRODUCER_ELF) $(PIPELINE_CONSUMER_ELF) $(PIPELINE_SIGPIPE_ELF) $(JOBCTL_WAIT_ELF) $(CPU1_PROBE_ELF) $(GATE14_STRESS_ELF) $(GATE14_WORKER_ELF) $(GATE15_PROCESS_STRESS_ELF) $(GATE15_WORKER_ELF) $(GATE15_PIPE_STRESS_ELF) $(GATE15_SIGNAL_STRESS_ELF) $(GATE15_PIPELINE_STRESS_ELF) $(GATE15_BATCH_STRESS_ELF) $(GATE15_TTY_STRESS_ELF) $(PROCESS_EXIT7_ELF) $(PROCESS_TWO_TASK_ELF) $(PROCESS_FORK_VM_ELF) $(PROCESS_FD_PARENT_ELF) $(PROCESS_FD_EXEC_ELF) $(PROCESS_EXEC_PARENT_ELF) $(PROCESS_EXEC_CHILD_ELF) $(PROCESS_EXEC_BADINTERP_ELF) $(PROCESS_WAIT_PARENT_ELF) $(PROCESS_SIGNAL_PARENT_ELF) $(PROCESS_SIGNAL_SELF_ELF) $(PROCESS_TTY_INPUT_ELF) $(MUSL_SYSROOT)/usr/lib/libc.a $(BASH_ELF) $(INTERP_PROBE_ELF) $(DYNAMIC_PROBE_ELF) $(DYNAMIC_BIAS_PROBE_ELF) $(LD_CARIBE_ELF) $(LIBCARIBE_PROBE_ELF) $(LIBCARIBE_EXTRA_ELF) $(LIBCARIBE_CHAIN_ELF) $(LIBCARIBE_BUCKETS_ELF) scripts/make-newc-initrd.py $(STAGE1_FILES)
 	@mkdir -p $(dir $@)
 	$(PYTHON) scripts/make-newc-initrd.py $@ \
 	  init=$(INIT_ELF) \
@@ -1175,6 +1186,7 @@ build/initrd-watch.img build/initrd-work.img build/initrd-events.img build/initr
 	  $(if $(filter build/initrd-tools.img $(STUDIO_IMAGES) build/initrd-terminal.img,$@),$(foreach tool,$(CARIBE_TOOLS),bin/$(tool)=build/caribe-tools.elf)) \
 	  $(if $(filter build/initrd-limits.img,$@),tests/limits=build/native-limits-probe.elf bin/native-sync-probe=build/native-sync-probe.elf) \
 	  $(if $(filter build/initrd-local.img,$@),tests/rights=build/local_rights_probe.elf tests/unix=build/local_socket_probe.elf) \
+	  $(if $(filter build/initrd-buffer.img,$@),tests/buffer=build/backbuffer-probe.elf) \
 	  $(if $(filter build/initrd-shared.img,$@),tests/memfd=build/memfd_probe.elf) \
 	  $(if $(filter build/initrd-watch.img,$@),home/guest/Desktop/Documents/LICENSE=LICENSE tests/watch=build/watch_probe.elf) \
 	  $(if $(filter build/initrd-work.img,$@),home/guest/Desktop/Documents/LICENSE=LICENSE tests/work=build/work_probe.elf) \

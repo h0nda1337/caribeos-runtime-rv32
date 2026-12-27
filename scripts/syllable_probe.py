@@ -77,14 +77,15 @@ def task_receipts(text, program, codes, exec_indices):
     return pids
 
 
-def headless_rounds(disk, out, smp, bios, enabled, rounds, *, programs, accounting, label, work=False):
+def headless_rounds(disk, out, smp, bios, enabled, rounds, *, programs, accounting, label, work=False,
+                    native_surfaces=False):
     from syllable_session import guest
     name = ("opensbi" if bios == "default" else "securesbi") + f"-smp{smp}" + ("" if enabled else "-base")
     dest = out / name
     dest.mkdir(exist_ok=True)
     seen, samples = set(), []
     with guest(disk, smp, bios, dest, None, native_pty=enabled, desktop_limits=enabled,
-               exec_pool=enabled, work=work) as (uart, wait, serial):
+               exec_pool=enabled, work=work, native_surfaces=native_surfaces) as (uart, wait, serial):
         banner = boot_banner(serial, name, smp, bios)
         for _ in range(rounds):
             before = resource_snapshot(uart, wait, serial, pooled=enabled, full=True)
