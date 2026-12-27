@@ -23,6 +23,14 @@ an authentic Syllable AppServer decorator running in userspace. See
 [graphics commands and boundaries](docs/GRAPHICS_V0_1.md). This is not yet a
 complete Syllable Desktop; Wayland and X11 remain unavailable.
 
+On matching `develop/syllable-native-v0.2` checkouts, try
+[Syllable Desktop Preferences](docs/SYLLABLE_PREFERENCES.md) with
+`.\testproject.ps1 -Mode preferences-check`, then
+`.\testproject.ps1 -Mode preferences -Smp 2`. Right-click empty
+desktop space to change the background and click behavior. Alt+Tab
+uses [Syllable WinSelect](docs/SYLLABLE_BACKBUFFERS.md). Settings and
+Work files are temporary. The two wallpapers are local-build inputs only.
+
 For [native Syllable workspaces](docs/SYLLABLE_SPACES.md), use matching
 `develop/syllable-native-v0.2` checkouts. Run
 `.\testproject.ps1 -Mode spaces-check` then

@@ -1,0 +1,23 @@
+--- a/sapplication.cpp
++++ b/sapplication.cpp
+@@ -43,6 +43,7 @@
+ #include <algorithm>
+ 
+ #include "caribe_surface.h"
++#include "caribe_wallpaper.h"
+ #include "caribe_tasks.h"
+ #include "caribe_peer.h"
+ #include "caribe_font_wire.h"
+@@ -1729,8 +1730,11 @@
+ 		int error=EINVAL;
+ 		if(r.size==sizeof(req)) {
+ 			memcpy(&req,r.bytes,sizeof(req));
++			// Same per-image and per-client budgets as small application bitmaps.
++			const bool stripe=caribe_wallpaper::enabled() && req.nWidth==caribe_wallpaper::Width &&
++			                  req.nHeight==caribe_wallpaper::Rows && GetName()=="application/syllable-Desktop";
+ 			if(req.hReply==r.peer.reply && req.eColorSpc==CS_RGB32 && req.nFlags==Bitmap::SHARE_FRAMEBUFFER &&
+-			   req.nWidth>0 && req.nWidth<=256 && req.nHeight>0 && req.nHeight<=256) {
++			   (stripe || (req.nWidth>0 && req.nWidth<=256 && req.nHeight>0 && req.nHeight<=256))) {
+ 				// The panel has 16 resident bitmaps with both Switcher arrow
+ 				// pairs. Its five cached menu highlights, submenu arrow and four
+ 				// minimized tasks can each require another single-page icon.

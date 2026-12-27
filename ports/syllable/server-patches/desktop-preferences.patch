@@ -1,0 +1,413 @@
+--- a/prefs/Prefs.cpp
++++ b/prefs/Prefs.cpp
+@@ -21,10 +21,13 @@
+  
+ #include "Prefs.h" 
+ #include <appserver/protocol.h>
+-#include <util/event.h>
++#include "caribe_preferences.h"
++#include "thread_runtime.h"
++#include "looper_runtime.h"
++#include <translation/translator.h>
++#include <stdexcept>
+ #include <iostream>
+ #include "resources/Desktop.h"
+-#include <syllable/time.h>
+ 
+ enum {
+ 	DP_APPLY,
+@@ -38,45 +41,10 @@
+ };
+ 
+ 
+-class EventReceiver : public os::Looper
+-{
+-public:
+-	EventReceiver() : os::Looper( "event_receiver" )
+-	{
+-		m_bReceived = false;
+-	}
+-	
+-	void HandleMessage( os::Message* pcMsg )
+-	{
+-		if( m_bReceived )
+-			return;
+-		m_cMsg = *pcMsg;
+-		m_bReceived = true;
+-	}
+-	
+-	os::Message GetMessage()
+-	{
+-		Lock();
+-		while( !m_bReceived )
+-		{
+-			Unlock();
+-			snooze( 1000 );
+-			Lock();
+-		}
+-		m_bReceived = false;
+-		os::Message cMsg = m_cMsg;
+-		Unlock();
+-		return( cMsg );
+-	}
+-	
+-private:
+-	bool m_bReceived;
+-	os::Message m_cMsg;
+-};
+-
+-
++static caribe_preferences::Settings initial;
++
+ PrefsDesktopWin::PrefsDesktopWin( os::Rect cFrame )
+-			: os::Window( cFrame, "desktop_prefs_win", MSG_MAINWND_TITLE, 0/*os::WND_NOT_RESIZABLE*/ )
++			: os::Window( cFrame, "desktop_prefs_win", MSG_MAINWND_TITLE, os::WND_SINGLEBUFFER )
+ {
+ 	/* Create root view */
+ 	m_pcRoot = new os::LayoutView( GetBounds(), "desktop_prefs_root" );
+@@ -92,7 +60,7 @@
+ 	
+ 	
+ 	/* Create background list */
+-	m_pcBackgroundList = new os::ListView( os::Rect(), "desktop_prefs_plist", os::ListView::F_RENDER_BORDER );
++	m_pcBackgroundList = new os::ListView( os::Rect(), "desktop_prefs_plist", os::ListView::F_RENDER_BORDER | os::ListView::F_DONT_SCROLL );
+ 	m_pcBackgroundList->SetAutoSort( false );
+ 	m_pcBackgroundList->SetSelChangeMsg( new os::Message( DP_BACKGROUND_CHANGED ) );
+ 	m_pcBackgroundList->InsertColumn( MSG_MAINWND_BACKGROUND_IMAGE.c_str(), (int)GetBounds().Width() );
+@@ -143,6 +111,12 @@
+ 	m_pcRoot->SetRoot( m_pcVLayout );
+ 	AddChild( m_pcRoot );
+ 	
++	m_pcBackgroundList->SetTarget(this);
++	m_pcApply->SetTarget(this);
++	m_pcUndo->SetTarget(this);
++	m_pcDefault->SetTarget(this);
++	SetSizeLimits(os::Point(340,350),os::Point(681,521));
++
+ 	/* Set Tab order and default button */
+ 	int nTabOrder = 0;
+ 	m_pcPopupWindows->SetTabOrder( nTabOrder++ );
+@@ -163,58 +137,14 @@
+ 	delete( pcIcon );
+ 	delete( pcStream );
+ 	
+-	/* Connect to the desktop and get the currently activated wallpaper */
+-	try
+-	{
+-	os::Message cReply;
+-	os::Message cDummy;
+-	m_zBackground = MSG_MAINWND_BACKGROUND_NONE;
+-	m_bSingleClickSave = false;
+-	m_bFontShadowSave = true;
+-	
+-	os::Event cEvent;
+-	os::Message cMsg;
+-	EventReceiver* pcReceiver = new EventReceiver();
+-	pcReceiver->Run();
+-	
+-	if( cEvent.SetToRemote( "os/Desktop/GetSingleClickInterface", 0 ) == 0 )
+-	{
+-		if( cEvent.PostEvent( &cMsg, pcReceiver, 0 ) == 0 )
+-		{
+-			cReply = pcReceiver->GetMessage();
+-			cReply.FindBool( "single_click", &m_bSingleClickSave );
+-		}
+-	}
+-	if( cEvent.SetToRemote( "os/Desktop/GetBackgroundImage", 0 ) == 0 )
+-	{
+-		if( cEvent.PostEvent( &cMsg, pcReceiver, 0 ) == 0 )
+-		{
+-			cReply = pcReceiver->GetMessage();
+-			cReply.FindString( "background_image", &m_zBackground );
+-		}
+-	}
+-	if( cEvent.SetToRemote( "os/Desktop/GetDesktopFontShadow", 0 ) == 0 )
+-	{
+-		if( cEvent.PostEvent( &cMsg, pcReceiver, 0 ) == 0 )
+-		{
+-			cReply = pcReceiver->GetMessage();
+-			cReply.FindBool( "desktop_font_shadow", &m_bFontShadowSave );
+-		}
+-	}
+-	pcReceiver->Quit();
+-	m_pcFontShadow->SetValue( m_bFontShadowSave );
+-	
+-	} catch(...) {
+-	}
+-	m_pcSingleClick->SetValue( m_bSingleClickSave );
+-	
+-	/* Get appserver configuration */
+-	os::Message cMessage;
+-	if( os::Messenger( os::Application::GetInstance()->GetServerPort(  ) ).SendMessage( os::DR_GET_APPSERVER_CONFIG, &cMessage ) == 0 )
+-	{
+-		cMessage.FindBool( "popoup_sel_win", &m_bPopupWindowSave );
+-	}
+-	m_pcPopupWindows->SetValue( m_bPopupWindowSave );
++	// A snapshot from the supervisor replaces the unavailable Event registrar.
++	m_zBackground=initial.file();
++	m_bSingleClickSave=initial.single;
++	m_bPopupWindowSave=initial.raise;
++	m_bFontShadowSave=initial.shadow;
++	m_pcFontShadow->SetValue(m_bFontShadowSave);
++	m_pcSingleClick->SetValue(m_bSingleClickSave);
++	m_pcPopupWindows->SetValue(m_bPopupWindowSave);
+ 	
+ 	/* Create a backup of the list */
+ 	m_zSavedBackground = m_zBackground;
+@@ -250,6 +180,12 @@
+ 	{
+ 		return;
+ 	}
++	os::String actual;
++	if(pcDir->GetPath(&actual) || actual!="/system/resources/wallpapers") {
++		delete pcDir;
++		caribe_session::record("[prefs] unresolved directory\n");
++		return;
++	}
+ 	pcDir->Rewind();
+ 	
+ 	/* Iterate through the directory */
+@@ -264,6 +200,7 @@
+ 		os::Path cFilePath( cPath );
+ 		cFilePath.Append( zFile.c_str() );
+ 		
++		if(caribe_preferences::picture(zFile.c_str())<1) continue;
+ 		/* Validate entry */
+ 		os::FSNode* pcNode;
+ 		try {
+@@ -293,6 +230,8 @@
+ 	}
+ 	
+ 	m_pcBackgroundList->Select( nSelect );
++	caribe_session::record("[prefs] list rows=%u selected=%d image=%s\n",
++	                       unsigned(m_pcBackgroundList->GetRowCount()),nSelect,m_zBackground.c_str());
+ 	
+ 	delete( pcDir );
+ }
+@@ -300,7 +239,7 @@
+ bool PrefsDesktopWin::OkToQuit()
+ {
+ 	os::Application::GetInstance()->PostMessage( os::M_QUIT );
+-	return( true );
++	return false;
+ }
+ 
+ void PrefsDesktopWin::HandleMessage( os::Message* pcMessage )
+@@ -310,56 +249,40 @@
+ 
+ 		case DP_APPLY:
+ 		{
+-			/* Tell the Desktop about the change */
+-			try
+-			{
+-			os::Event cEvent;
+-			os::Message cReply;
+-			os::Message cFontShadow;
+-			os::Message cSingleClick;
+-			os::Message cBackgroundImage;
+-			cFontShadow.AddBool( "desktop_font_shadow", m_pcFontShadow->GetValue().AsBool() );
+-			cSingleClick.AddBool( "single_click", m_pcSingleClick->GetValue().AsBool() );
+-			cBackgroundImage.AddString( "background_image", m_zBackground );
+-			
+-			if( cEvent.SetToRemote( "os/Desktop/SetDesktopFontShadow", 0 ) == 0 )
+-			{
+-				cEvent.PostEvent( &cFontShadow, NULL, 0 );
+-			}
+-			if( cEvent.SetToRemote( "os/Desktop/SetSingleClickInterface", 0 ) == 0 )
+-			{
+-				cEvent.PostEvent( &cSingleClick, NULL, 0 );
+-			}
+-			if( cEvent.SetToRemote( "os/Desktop/SetBackgroundImage", 0 ) == 0 )
+-			{
+-				cEvent.PostEvent( &cBackgroundImage, NULL, 0 );
+-			}
+-			} catch( ... ) {
+-			}
+-			
+-			/* Get appserver configuration */
+-			os::Message cMessage( os::DR_SET_APPSERVER_CONFIG );
+-			cMessage.AddBool( "popoup_sel_win", m_pcPopupWindows->GetValue().AsBool() );
+-			os::Application* pcApp = os::Application::GetInstance();
+-			os::Messenger( pcApp->GetServerPort(  ) ).SendMessage( &cMessage );
++			caribe_preferences::Settings value;
++			value.picture=caribe_preferences::picture(m_zBackground.c_str());
++			value.raise=m_pcPopupWindows->GetValue().AsBool();
++			value.single=m_pcSingleClick->GetValue().AsBool();
++			value.shadow=m_pcFontShadow->GetValue().AsBool();
++			if(!value.send(caribe_preferences::Apply))
++				caribe_session::record("[prefs] apply failed\n");
+ 			break;
+ 		}
+ 		case DP_UNDO:
+ 		{
+ 			/* Revert to a previous background */
+ 			m_zBackground = m_zSavedBackground;
+-			UpdateBackgroundList();
++			// The controller already enumerated this read-only directory.
++			for(uint i=0;i<m_pcBackgroundList->GetRowCount();++i) {
++				auto *row=static_cast<os::ListViewStringRow*>(m_pcBackgroundList->GetRow(i));
++				if(row->GetString(0)==m_zSavedBackground) {
++					m_pcBackgroundList->Select(i);
++					break;
++				}
++			}
+ 			m_pcPopupWindows->SetValue( m_bPopupWindowSave );
+ 			m_pcSingleClick->SetValue( m_bSingleClickSave );
++			m_pcFontShadow->SetValue( m_bFontShadowSave );
+ 			break;
+ 		}
+ 		case DP_DEFAULT:
+ 		{
+ 			/* Revert to the default */
+ 			m_zBackground = "None";
+-			UpdateBackgroundList();
++			m_pcBackgroundList->Select(0);
+ 			m_pcPopupWindows->SetValue( true );
+ 			m_pcSingleClick->SetValue( false );
++			m_pcFontShadow->SetValue( true );
+ 			break;
+ 		}
+ 		case DP_BACKGROUND_CHANGED:
+@@ -367,6 +290,7 @@
+ 			/* Check the selected listview entry */
+ 			int nSelected;
+ 			nSelected = m_pcBackgroundList->GetFirstSelected();
++			if(nSelected<0 || nSelected>=int(m_pcBackgroundList->GetRowCount())) break;
+ 			os::ListViewStringRow* pcRow = static_cast<os::ListViewStringRow*>( m_pcBackgroundList->GetRow( nSelected ) );
+ 			if( pcRow )
+ 			{
+@@ -383,13 +307,16 @@
+  
+ PrefsDesktopApp::PrefsDesktopApp():os::Application( "application/x-vnd-DesktopPreferences" )
+ {
+-	SetCatalog("Desktop.catalog");
++	if(!SetCatalog("Desktop.catalog")) throw std::runtime_error("DesktopPrefs: catalog");
++	os::TranslatorFactory::GetDefaultFactory()->LoadAll();
+ 
+ 	/* Show main window */
+-	PrefsDesktopWin* pcWindow = new PrefsDesktopWin( os::Rect( 0, 0, 340, 350 ) );
+-	pcWindow->CenterInScreen();
++	PrefsDesktopWin* pcWindow = new PrefsDesktopWin( os::Rect( 230, 125, 570, 475 ) );
+ 	pcWindow->Show();
+ 	pcWindow->MakeFocus();
++	caribe_session::ready(GetMsgPort());
++	caribe_session::record("[prefs] ready pid=%d image=%s raise=%d single=%d shadow=%d\n",
++	                       int(getpid()),initial.file(),initial.raise,initial.single,initial.shadow);
+ }
+ 
+ bool PrefsDesktopApp::OkToQuit()
+@@ -405,8 +332,13 @@
+ 
+ int main( int argc, char *argv[] )
+ {
++	if(argc!=2 || !initial.parse(argv[1])) return 1;
+ 	PrefsDesktopApp *pcPrefsDesktopApp;
+ 
+ 	pcPrefsDesktopApp = new PrefsDesktopApp();
+ 	pcPrefsDesktopApp->Run();
++	caribe_looper_flush_debug();
++	if(os::Application::GetInstance() || caribe_syllable_threads_shutdown()) return 2;
++	puts("[DesktopPrefs] window worker joined PASS");
++	return 0;
+ }
+--- a/gui/listview.cpp
++++ b/gui/listview.cpp
+@@ -686,7 +686,7 @@
+ // SEE ALSO:
+ //----------------------------------------------------------------------------
+ 
+-ListViewContainer::ListViewContainer( ListView * pcListView, const Rect & cFrame, uint32 nModeFlags ):View( cFrame, "main_view", CF_FOLLOW_NONE, WID_WILL_DRAW | WID_DRAW_ON_CHILDREN )
++ListViewContainer::ListViewContainer( ListView * pcListView, const Rect & cFrame, uint32 nModeFlags ):View( cFrame, "main_view", CF_FOLLOW_NONE, WID_WILL_DRAW )
+ {
+ 	m_pcListView = pcListView;
+ 	m_vVSpacing = 3.0f;
+@@ -1496,7 +1496,7 @@
+ 
+ int ListViewContainer::InsertColumn( const char *pzTitle, int nWidth, int nPos )
+ {
+-	ListViewCol *pcCol = new ListViewCol( this, Rect( 0, 0, nWidth - 1, 16000000.0f ), pzTitle );
++	ListViewCol *pcCol = new ListViewCol( this, Rect( 0, 0, nWidth - 1, std::max(0.0f,GetBounds().bottom) ), pzTitle );
+ 
+ 	AddChild( pcCol );
+ 	int nIndex;
+@@ -1847,8 +1847,7 @@
+ 		cFrame.left = cLastCol.right + 1.0f;
+ 	}
+ 	SetFgColor( 255, 255, 255 );
+-	cFrame.bottom = COORD_MAX;
+-	FillRect( cFrame );
++	if(cFrame.IsValid()) FillRect(cFrame);
+ }
+ 
+ //----------------------------------------------------------------------------
+@@ -2346,7 +2345,7 @@
+ 		cFrame.bottom = sHeight.ascender + sHeight.descender + 6 - 1;
+ 		if( i == m_pcMainView->m_cColMap.size() - 1 )
+ 		{
+-			cFrame.right = COORD_MAX;
++			cFrame.right = GetBounds().right;
+ 		}
+ 		DrawButton( pcCol->m_cTitle.c_str(), cFrame, pcFont, &sHeight );
+ 	}			/*
+@@ -2620,8 +2619,11 @@
+ 
+ 	cFrame.Floor();
+ 	cFrame.top += m_vHeaderHeight;
+-	cFrame.right = COORD_MAX;
+-	m_pcMainView->SetFrame( cFrame );
++	// This build uses a single, non-scrollable column. AppServer needs
++	// physical child frames, not the unbounded virtual canvas.
++	m_pcMainView->SetFrame( cFrame );
++	if(m_pcMainView->m_cColMap.size()==1)
++		m_pcMainView->GetColumn(0)->SetFrame(m_pcMainView->GetBounds());
+ }
+ 
+ //----------------------------------------------------------------------------
+@@ -3085,16 +3087,6 @@
+ 
+ void ListView::FrameSized( const Point & cDelta )
+ {
+-	if( m->m_pcMainView->m_cColMap.empty() == false )
+-	{
+-		ListViewCol *pcCol = m->m_pcMainView->m_cCols[m->m_pcMainView->m_cColMap[m->m_pcMainView->m_cColMap.size() - 1]];
+-		Rect cFrame = pcCol->GetFrame();
+-
+-		cFrame.right = GetBounds().right - m->m_pcHeaderView->GetScrollOffset(  ).x;
+-
+-		pcCol->SetFrame( cFrame );
+-	}
+-
+ 	Layout();
+ 	Flush();
+ }
+--- a/prefs/window.cpp
++++ b/prefs/window.cpp
+@@ -447,7 +447,7 @@
+ 		Message cReply;
+ 		cReq.AddInt32( "handle", pcIcon->m_hHandle );
+ 
+-		if( Messenger( m->m_hLayerPort ).SendMessage( &cReq, &cReply ) < 0 )
++		if( Messenger( m->m_hLayerPort ).SendMessage( &cReq, &cReply, 2000000, 2000000 ) || cReply.GetCode() != M_REPLY )
+ 		{
+ 			dbprintf( "Error: Window::SetIcon() failed to send request to server\n" );
+ 		}
+--- a/gui/button.cpp
++++ b/gui/button.cpp
+@@ -291,7 +291,7 @@
+ 
+ 	if( GetValue().AsBool(  ) )
+ 	{
+-		cBounds.MoveTo( 1, 1 );
++		cBounds.Resize( 2, 2, 0, 0 );
+ 	}
+ 
+ 	DrawText( cBounds, GetLabel(), DTF_ALIGN_CENTER | DTF_UNDERLINES );
+@@ -299,7 +299,7 @@
+ 	{
+ 		SetFgColor( 100, 100, 100 );
+ 		SetDrawingMode( DM_OVER );
+-		cBounds.MoveTo( -1, -1 );
++		cBounds.Resize( 0, 0, -2, -2 );
+ 		DrawText( cBounds, GetLabel(), DTF_ALIGN_CENTER | DTF_UNDERLINES );
+ 		SetDrawingMode( DM_COPY );
+ 	}

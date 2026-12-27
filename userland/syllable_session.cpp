@@ -5,6 +5,8 @@
 #include "caribe_logout.h"
 #include "caribe_workfile.h"
 #include "caribe_tasks.h"
+#include "caribe_preferences.h"
+#include "caribe_wallpaper.h"
 #include "caribe_surface.h"
 #include <atheos/messages.h>
 #include <atheos/msgport.h>
@@ -136,6 +138,72 @@ struct Child {
         return false;
     }
 };
+
+// Session settings are committed only after both the Desktop and AppServer
+// acknowledge their own state. Coalesce clicks while the PNG is being decoded.
+struct Preferences {
+    enum Stage { Idle,Initial,Desktop,Server } stage=Idle;
+    bigtime_t deadline=0;
+    caribe_preferences::Settings current,request,next;
+    bool queued=false;
+    bool busy() const { return stage!=Idle; }
+    void reset() { stage=Idle; queued=false; }
+    void fail() {
+        caribe_session::record("[prefs] transaction failed stage=%d\n",int(stage));
+        reset();
+    }
+    bool query(port_id listener,bool initial) {
+        const int32 token=initial ? caribe_preferences::ReadRaise : 1+request.raise;
+        stage=initial ? Initial : Server;
+        deadline=get_system_time()+3000000;
+        return !caribe_peer_send(get_app_server_port(),caribe_preferences::Raise,&token,
+                                 sizeof(token),200000,listener,0);
+    }
+    bool start(port_id desktop) {
+        request=next;
+        queued=false;
+        stage=Desktop;
+        deadline=get_system_time()+4000000;
+        char encoded[5];
+        request.encode(encoded);
+        os::Message change(caribe_preferences::Apply);
+        return !change.AddString("options",encoded) &&
+               !os::Messenger(desktop).SendMessage(&change,static_cast<os::Handler*>(nullptr),200000);
+    }
+    void submit(const void *data,size_t bytes,port_id desktop) {
+        if(!next.read(data,bytes)) return;
+        if(busy()) queued=true;
+        else if(!start(desktop)) fail();
+    }
+    void applied(const void *data,size_t bytes,port_id listener) {
+        if(stage!=Desktop) return;
+        caribe_preferences::Settings actual;
+        if(!actual.read(data,bytes) || actual.single!=request.single ||
+           actual.shadow!=request.shadow || actual.raise!=request.raise ||
+           (actual.picture && actual.picture!=request.picture)) { fail(); return; }
+        // The image loader can fall back to the plain background.
+        request=actual;
+        if(!query(listener,false)) fail();
+    }
+    void report(const void *data,size_t bytes,port_id desktop) {
+        if(stage!=Server && stage!=Initial) return;
+        int32 value;
+        if(bytes!=sizeof(value)) return;
+        memcpy(&value,data,bytes);
+        if(value!=0 && value!=1) return;
+        if(stage==Initial) current.raise=value;
+        else {
+            if(value!=request.raise) { fail(); return; }
+            current=request;
+        }
+        char encoded[5];
+        current.encode(encoded);
+        caribe_session::record("[prefs] %s options=%s\n",stage==Initial ? "initial" : "committed",encoded);
+        stage=Idle;
+        if(queued && !start(desktop)) fail();
+    }
+};
+
 bool directory(const char *path,size_t length) {
     if(length<2 || length>caribe_session::MaxPath || path[0]!='/' ||
        path[length-1] || memchr(path,0,length-1)) return false;
@@ -177,6 +245,10 @@ int main(int argc,char **argv) {
     if(setenv("CARIBE_SESSION_PORT",value,1) || setenv("HOME","/home/guest",1) ||
        caribe_surface::stats(before)) return 3;
     Child desktop{"Desktop","/bin/Desktop"},dock{"Dock","/bin/Dock"},browser{"FileBrowser","/bin/FileBrowser"};
+    Child prefs{"DesktopPrefs","/bin/DesktopPrefs"};
+    Preferences options;
+    const bool has_prefs=caribe_wallpaper::enabled() && !stat(prefs.executable,&st) && S_ISREG(st.st_mode);
+    if(caribe_wallpaper::enabled() && (!has_prefs || !with_dock || !composed)) return 3;
     Child about{"About","/bin/About"};
     Child terminal{"Terminal","/bin/Terminal"};
     Child editor{"AEdit","/bin/AEdit"};
@@ -199,11 +271,16 @@ int main(int argc,char **argv) {
     caribe_logout::Review review;
     while(ok) {
         review.expire(editor.pid);
+        if(options.busy() && get_system_time()>=options.deadline) {
+            const bool startup=options.stage==Preferences::Initial;
+            options.fail();
+            if(startup) { ok=false; break; }
+        }
         // An exec can still be registering its Application port when Logout
         // arrives. Accept registrations, but no more launches, during the drain.
         if(stop_deadline) {
             if(!desktop.pending() && !dock.pending() && !browser.pending() && !about.pending() &&
-               !terminal.pending() && !editor.pending()) break;
+               !terminal.pending() && !editor.pending() && !prefs.pending() && !options.busy()) break;
             if(get_system_time()>=stop_deadline) {
                 fprintf(stderr,"session: application registration timeout\n");
                 ok=false;
@@ -218,9 +295,16 @@ int main(int argc,char **argv) {
         char bytes[8192];
         uint32 code=0; size_t size=0; CaribePeer peer{};
         if(!caribe_peer_receive(listener,&code,bytes,sizeof(bytes),100000,&size,&peer)) {
+            if(has_prefs && peer.pid==server.pid && !peer.events && !peer.reply &&
+               code==caribe_preferences::Report) {
+                const bool startup=options.stage==Preferences::Initial;
+                options.report(bytes,size,desktop.events);
+                if(startup && !options.busy() && !stop_deadline) ok=desktop.start();
+            }
             Child *source=peer.pid==desktop.pid ? &desktop : peer.pid==dock.pid ? &dock :
                           peer.pid==browser.pid ? &browser : peer.pid==about.pid ? &about :
-                          peer.pid==terminal.pid ? &terminal : peer.pid==editor.pid ? &editor : nullptr;
+                          peer.pid==terminal.pid ? &terminal : peer.pid==editor.pid ? &editor :
+                          peer.pid==prefs.pid ? &prefs : nullptr;
             if(source && source->pid>0 && !peer.reply) {
                 if(code==caribe_session::Ready && !size && peer.events>0 && source->events==-1) {
                     // XNU attests the sending PID and ownership of the event endpoint.
@@ -235,10 +319,24 @@ int main(int argc,char **argv) {
                             ok=!caribe_peer_send(get_app_server_port(),caribe_tasks::Attach,
                                                   &pid,sizeof(pid),200000,listener,0);
                         }
-                        if(ok) ok=desktop.start();
+                        if(ok) ok=has_prefs ? options.query(listener,true) : desktop.start();
                     } else if(source==&desktop && has_terminal && !stop_deadline && !terminal.pid) {
                         ok=terminal.start();
                     }
+                } else if(has_prefs && source->events>0 && !peer.events && source==&desktop &&
+                          code==caribe_preferences::Applied) {
+                    options.applied(bytes,size,listener);
+                } else if(has_prefs && !stop_deadline && source->events>0 && !peer.events &&
+                          source==&desktop && code==caribe_preferences::Open && !size) {
+                    if(prefs.pid) reveal(prefs);
+                    else if(!options.busy()) {
+                        char option[5];
+                        options.current.encode(option);
+                        ok=prefs.start(option);
+                    }
+                } else if(has_prefs && !stop_deadline && source->events>0 && !peer.events &&
+                          source==&prefs && code==caribe_preferences::Apply && desktop.events>0) {
+                    options.submit(bytes,size,desktop.events);
                 } else if(!stop_deadline && source==&editor && source->events>0 && !peer.events) {
                     const auto decision=review.accept(peer.pid,code,bytes,size);
                     if(decision==caribe_logout::Review::Cancel) reveal(editor);
@@ -279,10 +377,11 @@ int main(int argc,char **argv) {
             perror("session: receive"); ok=false;
         }
         int result=browser.poll();
-        if(result<0 || about.poll()<0 || terminal.poll()<0 || editor.poll()<0 ||
+        if(result<0 || about.poll()<0 || terminal.poll()<0 || editor.poll()<0 || prefs.poll()<0 ||
            desktop.poll() || dock.poll() || server.poll()) ok=false;
         if(result==1 && once) stop_deadline=get_system_time()+5000000;
     }
+    if(!prefs.stop()) ok=false;
     if(!editor.stop()) ok=false;
     if(!terminal.stop()) ok=false;
     if(!browser.stop()) ok=false;

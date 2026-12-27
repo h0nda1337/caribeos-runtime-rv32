@@ -1,0 +1,162 @@
+--- a/desktop/application.cpp
++++ b/desktop/application.cpp
+@@ -24,6 +24,7 @@
+ #include <iostream>
+ #include "caribe_directory.h"
+ #include "caribe_session.h"
++#include "caribe_preferences.h"
+ #include <translation/translator.h>
+ #include <stdexcept>
+ 
+@@ -48,6 +49,15 @@
+ void App::HandleMessage( os::Message* pcMessage )
+ {
+ 	if(os_priv::DirKeeper::Dispatch(pcMessage,m_cDirectory,"Desktop")) return;
++	if(pcMessage->GetCode()==caribe_preferences::Apply) {
++		// Only the controller can open the PNG. Hold the looper while
++		// replacing its image, as for the other Desktop settings.
++		if(m_pcDesktop->Lock(2000000)==0) {
++			struct Guard { Desktop *window; ~Guard() { window->Unlock(); } } guard{m_pcDesktop};
++			m_pcDesktop->HandleMessage(pcMessage);
++		} else caribe_session::record("[prefs] desktop busy\n");
++		return;
++	}
+ 	//dbprintf( "Got message!\n" );
+ 	switch( pcMessage->GetCode() )
+ 	{
+--- a/desktop/desktop.cpp
++++ b/desktop/desktop.cpp
+@@ -31,6 +31,8 @@
+ #include "messages.h"
+ #include "resources/desktop.h"
+ #include "caribe_session.h"
++#include "caribe_wallpaper.h"
++#include "caribe_preferences.h"
+ #include <stdexcept>
+ 
+ #undef NEW_FILESYSTEM
+@@ -59,6 +61,34 @@
+ }
+ #endif
+ 
++class DesktopIcons final : public os::IconDirectoryView
++{
++public:
++	using os::IconDirectoryView::IconDirectoryView;
++	bool pending=false;
++	void OpenContextMenu(os::Point at,bool over) override {
++		if(over || !caribe_wallpaper::enabled()) return IconDirectoryView::OpenContextMenu(at,over);
++		pending=true;
++	}
++};
++
++void Desktop::DispatchMessage(os::Message *message,os::Handler *target)
++{
++	auto *icons=static_cast<DesktopIcons*>(m_pcView);
++	if(message->GetCode()==os::M_MOUSE_DOWN) icons->pending=false;
++	int32 button=0;
++	const bool release=message->GetCode()==os::M_MOUSE_UP && icons->pending &&
++	                   !message->FindInt32("_button",&button);
++	os::Window::DispatchMessage(message,target);
++	// Revealing an existing panel may switch workspaces. AppServer
++	// deliberately refuses that while a pointer button is held.
++	if(release) {
++		icons->pending=false;
++		if(button==2 && caribe_peer_send(caribe_session::listener(),caribe_preferences::Open,nullptr,0,200000,0,0))
++			caribe_session::record("[prefs] open failed\n");
++	}
++}
++
+ Desktop::Desktop() : os::Window( desktop_frame(), "desktop", MSG_DESKTOP_TITLE, os::WND_NO_BORDER | os::WND_BACKMOST | os::WND_SINGLEBUFFER, os::ALL_DESKTOPS )
+ {
+ 	const char *pzHome = getenv( "HOME" );
+@@ -72,7 +102,7 @@
+ #endif
+ 	
+ 	/* Create icon view */
+-	m_pcView = new os::IconDirectoryView( GetBounds(), pzHome, os::CF_FOLLOW_ALL );
++	m_pcView = new DesktopIcons( GetBounds(), pzHome, os::CF_FOLLOW_ALL );
+ 	m_pcView->SetPath( cPath.GetPath() );
+ 	m_pcView->SetDirChangeMsg( new os::Message( M_CHANGE_DIR ) );
+ 	m_pcView->SetDirectoryLocked( true );
+@@ -85,7 +115,7 @@
+ 	
+ 	/* Set background */
+ 	m_pcBackground = NULL;
+-	m_zBackground = "None";
++	m_zBackground = caribe_wallpaper::enabled() ? "Curve.png" : "None";
+ 	m_bSingleClick = false;
+ 	m_bFontShadows = true;
+ 	
+@@ -224,6 +254,24 @@
+ {
+ 	switch( pcMessage->GetCode() )
+ 	{
++		case caribe_preferences::Apply:
++		{
++			os::String option;
++			caribe_preferences::Settings value;
++			if(!caribe_wallpaper::enabled() || pcMessage->FindString("options",&option) ||
++			   !value.parse(option.c_str())) break;
++			if(m_zBackground!=value.file()) SetBackground(value.file());
++			SetSingleClick(value.single);
++			SetDesktopFontShadow(value.shadow);
++			m_pcView->Layout();
++			m_pcView->Invalidate();
++			m_pcView->Flush();
++			if(!m_pcBackground) value.picture=0;
++			caribe_session::record("[prefs] Desktop image=%s raise=%d single=%d shadow=%d\n",
++			                       value.file(),value.raise,value.single,value.shadow);
++			value.send(caribe_preferences::Applied);
++			break;
++		}
+ 		case M_CHANGE_DIR:
+ 		{
+ 			os::String zPath;
+@@ -371,6 +419,10 @@
+ void Desktop::LoadBackground()
+ {
+ 	/* Load/reload background image */
++	if(m_pcBackground) {
++		m_pcView->SetBackground(NULL);
++		m_pcBackground=NULL;
++	}
+ 	bool bNone = false;
+ 
+ 	os::File cFile;
+@@ -383,11 +435,14 @@
+ 			os::Path cPath = os::Path( "/system/resources/wallpapers/" );
+ 			cPath.Append( m_zBackground.c_str() );
+ 			cFile.SetTo( cPath );
+-			m_pcBackground = new os::BitmapImage( &cFile );
++			m_pcBackground = caribe_wallpaper::load(cFile);
++			caribe_session::record("[wallpaper] Desktop pid=%d image=%s source=1024x768 target=800x600 bands=8\n",
++			                       getpid(),m_zBackground.c_str());
+ 		}
+ 	} catch( ... )
+ 	{
+ 		bNone = true;
++		caribe_session::record("[wallpaper] fallback image=%s\n",m_zBackground.c_str());
+ 	}
+ 	
+ 	
+--- a/desktop/desktop.h
++++ b/desktop/desktop.h
+@@ -37,6 +37,7 @@
+ 	Desktop();
+ 	~Desktop();
+ 	os::Messenger DirectoryTarget() const { return os::Messenger(m_pcView); }
++	void DispatchMessage(os::Message*,os::Handler*) override;
+ 	void HandleMessage( os::Message* );
+ 	bool OkToQuit();
+ 	void ScreenModeChanged( const os::IPoint& cRes, os::color_space eSpace );
+@@ -58,7 +59,7 @@
+ 	void LoadBackground();
+ 	os::IconDirectoryView* m_pcView;
+ 	os::String m_zBackground;
+-	os::BitmapImage* m_pcBackground;
++	os::Image* m_pcBackground;
+ 	bool m_bSingleClick;
+ 	bool m_bFontShadows;
+ 	
+ 	

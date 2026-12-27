@@ -275,3 +275,11 @@ They are not under the CaribeOS BSD grant. The related Dock (Arno Klenke,
 2003) and AppServer (Kurt Skauen, 1999-2001; Syllable Team, 2003-2004)
 adaptations retain their GNU Library GPL version 2 notices. See
 [Switcher provenance](THIRD_PARTY.md#workspace-switcher) before distributing.
+
+The optional Desktop Preferences port builds Syllable's Desktop,
+Desktop Preferences and GUI/storage library sources (Arno Klenke,
+Andreas Benzler, Kurt Skauen and the Syllable Team) under their original
+GNU Library GPL version 2 notices. The original catalogs, icon and two
+local wallpaper inputs are not CaribeOS BSD works. No wallpaper files
+or redistribution grant are included. See
+[Desktop Preferences provenance](THIRD_PARTY.md#desktop-preferences-and-local-artwork).

@@ -62,6 +62,10 @@
                               "ports/syllable/server-native/caribe_editor.h",
                               "ports/syllable/server-native/caribe_save_bar.h",
                               "ports/syllable/server-native/caribe_backbuffer.h",
+                              "ports/syllable/server-native/caribe_directory_fd.cpp",
+                              "ports/syllable/server-native/caribe_preferences.h",
+                              "ports/syllable/server-native/caribe_wallpaper.h",
+                              "ports/syllable/server-native/caribe_wallpaper.cpp",
                               "ports/syllable/server-native/caribe_workfile.h",
                               "ports/syllable/server-native/caribe_watch.h",
                               "ports/syllable/server-native/caribe_name_field.h",
@@ -80,6 +84,8 @@
                               "scripts/syllable_transfer.py",
                               "scripts/syllable_geometry.py",
                               "scripts/syllable_compose.py",
+                              "scripts/syllable_preferences.py",
+                              "tests/test_syllable_preferences.py",
                               "tests/test_syllable_geometry.py",
                               "tests/test_syllable_compose.py",
                               "tests/test_syllable_transfer.py",
@@ -457,6 +463,21 @@
                                           "path": "ports/syllable/server-patches/desktop-winselect.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",
                                           "reason": "Syllable AppServer WinSelect, keyboard and window changes retain GNU Library GPL version 2."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-wallpaper.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Syllable Desktop background and application changes retain GNU Library GPL version 2."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-stripes.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Syllable AppServer bitmap handling changes retain GNU Library GPL version 2."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-preferences.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "Syllable Desktop Preferences, ListView, Button and Window changes retain GNU Library GPL version 2."
                                       },
                                       {
                                           "path": "ports/syllable/server-patches/desktop-grip.patch",

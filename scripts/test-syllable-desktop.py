@@ -85,6 +85,21 @@ def session(disk,dest,smp,bios,live=False):
 
 
 def build_receipt(record,profile,provider=None):
+    if profile=="preferences":
+        from syllable_desktop import BACKGROUNDS,WALLPAPERS,preferences_inputs
+        units=record.get("units",{})
+        required=("desktop-wallpaper.patch","desktop-stripes.patch","desktop-preferences.patch")
+        inputs=("session/prefs/Prefs.cpp","session/prefs/window.cpp","session/desktop/desktop.cpp",
+                "session/gui/checkbox.cpp","session/gui/listview.cpp","session/gui/button.cpp",
+                "session/storage/directory.cpp","native/caribe_wallpaper.cpp","native/caribe_directory_fd.cpp")
+        if (record.get("preferencesInputs")!=preferences_inputs() or
+                not record.get("images",{}).get("DesktopPrefs-session.elf") or
+                any(not units.get(name,{}).get("objectSha256") for name in inputs) or
+                any(record.get("patches",{}).get(name)!=sha(PATCHES/name) for name in required) or
+                any(record["images"].get(name)!=digest or record["sources"].get(WALLPAPERS+path)!=digest
+                    for name,(path,digest) in BACKGROUNDS.items())):
+            raise RuntimeError("unverified DesktopPrefs: run preferences-check")
+        profile="compose"
     if profile=="compose":
         native=ROOT/"ports/syllable/server-native"
         paths=(native/"caribe_backbuffer.h",native/"caribe_session.h",native/"caribe_surface.h",
@@ -150,7 +165,8 @@ def build_receipt(record,profile,provider=None):
 
 
 def profile_name(argv):
-    for option,profile in (("--compose","compose"),("--geometry","geometry"),("--clipboard","clipboard"),("--spaces","spaces"),("--writer","writer"),
+    for option,profile in (("--preferences","preferences"),
+                           ("--compose","compose"),("--geometry","geometry"),("--clipboard","clipboard"),("--spaces","spaces"),("--writer","writer"),
                            ("--panel","panel"),("--studio","studio"),("--terminal","terminal"),
                            ("--tasks","tasks"),("--stacked","workspace"),("--dock","dock")):
         if option in argv: return profile
@@ -172,6 +188,7 @@ def main():
     suite.add_argument("--writer",action="store_true")
     suite.add_argument("--spaces",action="store_true")
     suite.add_argument("--clipboard",action="store_true")
+    suite.add_argument("--preferences",action="store_true")
     suite.add_argument("--compose",action="store_true")
     suite.add_argument("--geometry",action="store_true")
     suite.add_argument("--panel",action="store_true")
@@ -182,12 +199,14 @@ def main():
     if args.clipboard and args.live: p.error("use --spaces --live for the Clipboard session")
     if args.geometry and args.live: p.error("use --spaces --live for window resizing")
     profile=profile_name(sys.argv[1:])
-    work=args.writer or args.spaces or args.clipboard or args.geometry or args.compose
+    work=args.writer or args.spaces or args.clipboard or args.geometry or args.compose or args.preferences
     studio=args.studio or args.panel or work
-    image="writer" if work else "studio" if studio else profile if profile in ("desktop","terminal") else "dock"
+    image="preferences" if args.preferences else "writer" if work else "studio" if studio else profile if profile in ("desktop","terminal") else "dock"
     initrd=BUILD/("initrd-"+image+".img")
     run_session=session
-    if args.compose:
+    if args.preferences:
+        from syllable_preferences import session as run_session
+    elif args.compose:
         from syllable_compose import session as run_session
     elif args.geometry:
         from syllable_geometry import session as run_session
@@ -224,8 +243,9 @@ def main():
     check(OUT/"FileBrowser-session.elf",provider["imageSha256"])
     if (browser or not (DESK/"result.json").exists() or
             ((studio or args.terminal) and not (DESK/"Terminal.elf").exists()) or
-            (studio and not (DESK/"AEdit-session.elf").exists())):
-        run([sys.executable,"scripts/syllable_desktop.py"])
+            (studio and not (DESK/"AEdit-session.elf").exists()) or
+            (args.preferences and not (DESK/"DesktopPrefs-session.elf").exists())):
+        run([sys.executable,"scripts/syllable_desktop.py",*(["--preferences"] if args.preferences else [])])
     record=json.loads((DESK/"result.json").read_text())
     if not record.get("linked") or record.get("browserBuild")!=sha(OUT/"result.json"):
         raise RuntimeError("stale desktop providers: run desktop-check")
@@ -263,6 +283,9 @@ def main():
                 runs[-1]["edge"]=writer_edge(disk,dest/"edge",smp,bios)
                 runs[-1]["entries"]=entries(disk,dest/"entries",smp,bios)
                 runs[-1]["logout"]=logout(disk,dest/"logout",smp,bios)
+            if args.preferences and args.matrix:
+                from syllable_preferences import pressure
+                runs[-1]["pressure"]=pressure(disk,dest/"pressure",smp,bios)
             if args.compose and args.matrix:
                 from syllable_geometry import session as geometry
                 (dest/"geometry").mkdir(exist_ok=True)

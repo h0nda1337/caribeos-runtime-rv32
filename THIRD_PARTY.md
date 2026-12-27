@@ -394,3 +394,24 @@ swindow.cpp and server.cpp (Kurt Skauen and the Syllable Team, GNU
 Library GPL version 2). They use the existing WinSelect painter and
 TopLayer damage tracking. The separate CaribeOS private-area bridge
 and guest verifier do not change those licenses.
+
+### Desktop Preferences and Local Artwork
+
+The preferences profile builds `system/apps/utils/Preferences/Desktop`
+(Arno Klenke, 2003; font work by Andreas Benzler, 2006) at Syllable
+revision `579e480a005321cc320e7e355e8dff398b689be8`. On 2026-12-27
+CaribeOS adapted its event exchange, window, lists and controls, the
+Desktop background path and AppServer's bitmap admission checks. See
+`desktop-preferences.patch`, `desktop-wallpaper.patch` and
+`desktop-stripes.patch`. The Desktop, AppServer and library notices
+(Arno Klenke, Kurt Skauen and the Syllable Team) remain GNU Library GPL
+version 2. The panel's catalogs and original icon stay with that component.
+
+Only a local build requests two wallpapers from that revision under
+`system/apps/utils/Builder/resources/wallpapers/`: `Adrian/Syllable Curve.png`
+and `Dmitry/Syllable-dark-RGB.png`. Directory names are provenance, not
+license grants. Their redistribution rights have not been established.
+The source tree includes SHA-256 checks, not the files, rendered copies
+or a redistributable image. Do not publish the resulting initrd, disk
+or captures as release assets. The decoder uses the existing libpng and
+zlib providers under their original terms.

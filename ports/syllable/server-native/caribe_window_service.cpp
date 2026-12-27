@@ -150,6 +150,29 @@ bool view_request(SrvWindow &win, uint32 code, const void *wire, size_t size, co
 }
 #endif
 #ifdef CARIBE_SYLLABLE_APPS
+#ifdef CARIBE_SYLLABLE_DESKTOP
+bool icon_request(SrvWindow &win,const void *wire,size_t size,const CaribePeer &peer) {
+    if(peer.events || !caribe_peer_reply_matches(wire,size,peer)) return false;
+    Message req;
+    if(req.Unflatten(static_cast<const uint8*>(wire),size) || req.GetCode()!=WR_SET_ICON ||
+       !req.IsSourceWaiting()) return false;
+    int32 handle=-1;
+    auto *icon=!req.FindInt32("handle",&handle) ? win.GetApp()->OwnedBitmap(handle) : nullptr;
+    if(win.GetFlags()!=WND_SINGLEBUFFER || !icon || !icon->m_bCaribeSurface ||
+       icon->m_nWidth<1 || icon->m_nWidth>64 || icon->m_nHeight<1 || icon->m_nHeight>64) {
+        Message denied;
+        denied.AddInt32("error",-EINVAL);
+        req.SendReply(&denied,static_cast<Handler*>(nullptr),200000);
+        return false;
+    }
+    win.DispatchMessage(&req);
+    if(win.GetIcon()!=icon) return false;
+    printf("[AppServer] window icon pid=%d size=%dx%d\n",peer.pid,icon->m_nWidth,icon->m_nHeight);
+    fflush(stdout);
+    return true;
+}
+#endif
+
 bool window_request(SrvWindow &win,uint32 code,const void *wire,size_t size,const CaribePeer &peer) {
     Message req;
     if(peer.reply || req.Unflatten(static_cast<const uint8*>(wire),size) || req.GetCode()!=code) return false;
@@ -375,6 +398,9 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
 #ifdef CARIBE_SYLLABLE_DESKTOP
             if(!menu && view->GetParent()==root && !strcmp(view->GetName(),"_menu_") &&
                win.GetApp()->GetName()=="application/x-vnd.syllable-AEdit") menu=true;
+            if(!menu && win.GetFlags()==WND_SINGLEBUFFER &&
+               win.GetApp()->GetName()=="application/x-vnd-DesktopPreferences" &&
+               !strncmp(view->GetName(),"desktop_prefs_",14)) menu=true;
 #endif
 #endif
             if (!visible || !caribe_label::text(p,cmd.nSize,menu)) return false;
@@ -509,6 +535,12 @@ void SrvApplication::PollNativeWindows(bool shutdown) {
                 view_request(*win,code,&packet,len,peer);
             }
 #ifdef CARIBE_SYLLABLE_APPS
+#ifdef CARIBE_SYLLABLE_DESKTOP
+            else if(code==WR_SET_ICON) {
+                if(!icon_request(*win,&packet,len,peer))
+                    fprintf(stderr,"[AppServer] rejected icon owner=%d\n",peer.pid);
+            }
+#endif
             else if (code==WR_SET_TITLE || code==WR_MAKE_FOCUS || code==WR_SET_SIZE_LIMITS) {
                 window_request(*win,code,&packet,len,peer);
             }

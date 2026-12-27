@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include "caribe_tasks.h"
 #include "caribe_session.h"
+#include "caribe_preferences.h"
+#include "config.h"
 #include <appserver/protocol.h>
 #include <gui/window.h>
 #include <util/messenger.h>
@@ -116,11 +118,23 @@ void drain() {
 }
 
 bool dispatch(uint32 code,const void *data,size_t bytes,const CaribePeer &peer) {
-    if(code!=Attach && code!=os::WR_ACTIVATE) return false;
+    if(code!=Attach && code!=os::WR_ACTIVATE && code!=caribe_preferences::Raise) return false;
     int32 token=0;
     if(bytes!=sizeof(token) || peer.reply) return true;
     memcpy(&token,data,sizeof(token));
     if(token<=0) return true;
+    if(code==caribe_preferences::Raise) {
+        if(peer.pid!=supervisor || peer.events<=0 || peer.events!=caribe_session::listener() ||
+           token>caribe_preferences::ReadRaise)
+            return true;
+        auto *config=AppserverConfig::GetInstance();
+        if(token!=caribe_preferences::ReadRaise) config->SetPopoupSelectedWindows(token==2);
+        const int32 result=config->GetPopoupSelectedWindows();
+        caribe_session::record("[prefs] AppServer raise=%d supervisor=%d\n",int(result),int(peer.pid));
+        if(caribe_peer_send(peer.events,caribe_preferences::Report,&result,sizeof(result),200000,0,0))
+            caribe_session::record("[prefs] report failed\n");
+        return true;
+    }
     if(code==Attach) {
         // XNU attests the sender's ownership of the inherited session listener.
         if(owner || peer.events<=0 || peer.events!=caribe_session::listener()) return true;

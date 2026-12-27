@@ -256,7 +256,7 @@ def exercise(display,expect,capture,serial):
 
 
 def drive_session(disk,dest,smp,bios,live,label,oracle,exercise,check_scanouts,*,rtc_base=None,
-                  work=False,post_session=None,switcher=False,compose=False):
+                  work=False,post_session=None,switcher=False,compose=False,wallpaper=False):
     """Shared QEMU lifecycle for profiles with a native Terminal on a PTY."""
     display=Display(dest)
     expected={} if live else json.loads(oracle.read_text())["sha256"]
@@ -271,7 +271,7 @@ def drive_session(disk,dest,smp,bios,live,label,oracle,exercise,check_scanouts,*
         return image
     with guest(disk,smp,bios,dest,display,visible=live,native_pty=True,exec_pool=True,
                desktop_limits=True,rtc_base=rtc_base,work=work) as (uart,wait,serial):
-        if b"[linux-exec] pooled image slots=12 frames=3968" not in serial:
+        if b"[linux-exec] pooled image slots=16 frames=3840" not in serial:
             raise RuntimeError("wrong exec profile")
         display.qmp=display.open(display.port)
         before=resource_snapshot(uart,wait,serial,full=work)
@@ -281,7 +281,8 @@ def drive_session(disk,dest,smp,bios,live,label,oracle,exercise,check_scanouts,*
         clock=b"CARIBE_DOCK_CLOCK=1 " if live or rtc_base is not None else b""
         spaces=b"CARIBE_DOCK_SWITCHER=1 " if switcher else b""
         buffers=b"CARIBE_COMPOSE=1 " if compose else b""
-        uart.sendall(clock+spaces+buffers+b"/bin/caribe-session; echo SESSION_STATUS=$?\n")
+        picture=b"CARIBE_WALLPAPER=1 " if wallpaper else b""
+        uart.sendall(clock+picture+spaces+buffers+b"/bin/caribe-session; echo SESSION_STATUS=$?\n")
         status=rb"^SESSION_STATUS=(\d+)\r?\n"
         def expect(pattern,mark=start):
             hit=wait(pattern+b"|"+status,mark,18)
