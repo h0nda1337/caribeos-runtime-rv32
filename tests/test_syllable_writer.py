@@ -22,7 +22,13 @@ class WorkTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,"unverified Work"):
                 runner["build_receipt"](record,"writer")
             record["patches"][patch_name]="sha"
-        runner["build_receipt"](record,"writer")
+        watch="browser-watch.patch"
+        provider={"patches":{watch:runner["sha"](runner["PATCHES"]/watch)},
+                  "browserAdapter":runner["browser_adapter"]()}
+        runner["build_receipt"](record,"writer",provider)
+        for changed in (None,{},dict(provider,patches={}),dict(provider,browserAdapter={})):
+            with self.assertRaisesRegex(RuntimeError,"unverified FileBrowser"):
+                runner["build_receipt"](record,"writer",changed)
 
     def test_shortcut_order(self):
         display=Mock()
@@ -47,7 +53,7 @@ class WorkTests(unittest.TestCase):
                                 "process_live","zombies","memfds","memfd_views","memfd_pages","ofd_alloc",
                                 "ofd_free","ofd_retain","ofd_release","pmap_created","pmap_destroyed",
                                 "process_created","process_removed","process_exited","process_reaped"),0)
-        final=dict(baseline,work_nodes=2,work_bytes=56)
+        final=dict(baseline,work_nodes=3,work_bytes=62)
         writer.check_accounting(baseline,final,False)
         for field in final:
             with self.subTest(field=field),self.assertRaises(RuntimeError):
@@ -58,23 +64,41 @@ class WorkTests(unittest.TestCase):
 
     def test_expected_collisions_are_not_successes(self):
         trace="""[AEdit] publish pid=10 name=demo.txt bytes=31 replace=0 error=0
+[FileBrowser] watch armed generation=1
 [FileBrowser] entry generation=1 type=f name=demo.txt
 [FileBrowser] layout generation=1 path=/home/guest/Desktop/Work icons=1 error=0
 [AEdit] publish pid=12 name=demo.txt bytes=46 replace=1 error=0
 [AEdit] publish pid=12 name=demo.txt bytes=47 replace=1 error=116
 [AEdit] publish pid=12 name=demo.txt bytes=47 replace=0 error=17
 [AEdit] publish pid=12 name=copy.txt bytes=47 replace=0 error=0
+[FileBrowser] watch changed generation=1 records=1 overflow=0
 [FileBrowser] entry generation=2 type=f name=copy.txt
 [FileBrowser] entry generation=2 type=f name=demo.txt
 [FileBrowser] layout generation=2 path=/home/guest/Desktop/Work icons=2 error=0
+[FileBrowser] entry generation=3 type=f name=copy.txt
+[FileBrowser] entry generation=3 type=f name=demo.txt
+[FileBrowser] layout generation=3 path=/home/guest/Desktop/Work icons=2 error=0
+[FileBrowser] watch changed generation=3 records=1 overflow=0
+[FileBrowser] entry generation=4 type=f name=copy.txt
+[FileBrowser] entry generation=4 type=f name=demo.txt
+[FileBrowser] entry generation=4 type=f name=shell.txt
+[FileBrowser] layout generation=4 path=/home/guest/Desktop/Work icons=3 error=0
+[FileBrowser] watch detached generation=4
+[FileBrowser] entry generation=5 type=d name=CaribeOS
+[FileBrowser] entry generation=5 type=d name=Documents
+[FileBrowser] entry generation=5 type=d name=Work
+[FileBrowser] layout generation=5 path=/home/guest/Desktop icons=3 error=0
 """+"[linux-exec] execve path=/bin/cat transactional commit\n"*3
         editors=[dict(pid=10,bytes=0,path="(new)"),dict(pid=12,bytes=31,path=writer.WORK+"/demo.txt")]
         def check(text):
             with patch.object(writer,"verify_menu_actions"):
-                return writer.receipts(text,editors,[dict(keys=87,signal=1)])
+                return writer.receipts(text,editors,[dict(keys=110,signal=1)])
         self.assertEqual([p["error"] for p in check(trace)],[0,0,116,17,0])
         for mutated in (trace+trace.splitlines()[0],trace.replace("error=116","error=0"),
                         trace.replace("error=17","error=0"),trace.replace("icons=2","icons=1"),
+                        trace.replace("records=1","records=2"),trace.replace("watch detached","stale"),
+                        trace.replace("generation=3 records","generation=1 records"),
+                        trace.replace("name=shell.txt","name=demo.txt"),
                         trace.replace("pid=12","pid=10"),trace.replace("bin/cat","bin/echo")):
             with self.assertRaises(RuntimeError):
                 check(mutated)

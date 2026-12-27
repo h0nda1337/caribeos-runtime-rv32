@@ -10,7 +10,8 @@ from syllable_terminal import Keyboard, drive_session
 
 ORACLE=ROOT/"docs/evidence/syllable-work-20261227/writer-scanouts.json"
 WORK="/home/guest/Desktop/Work"
-SHELL=("cd Desktop/Work","cat demo.txt; echo","echo external > demo.txt","cat demo.txt; cat copy.txt")
+SHELL=("cd Desktop/Work","cat demo.txt; echo","echo external > demo.txt","cat demo.txt; cat copy.txt",
+       "echo Ready > shell.txt")
 
 
 def exercise(display,expect,capture,serial):
@@ -78,6 +79,7 @@ def exercise(display,expect,capture,serial):
     capture("exists")
     keys.tap("a","ctrl")
     publication(lambda: keys.line("copy.txt"),0)
+    expect(layout%(2,2))
     capture("copied")
     keys.line("unsaved",False)
     display.click(283,196)
@@ -88,11 +90,15 @@ def exercise(display,expect,capture,serial):
     capture("again")
     click(602,543,reaped)
     capture("discarded")
-    click(126,227,layout%(2,2))
+    click(126,227,layout%(3,2))
     capture("refreshed")
     display.click(407,119)
     action(lambda: keys.line(SHELL[3]),cat)
     capture("final")
+    action(lambda: keys.line(SHELL[4]),layout%(4,3))
+    capture("shell")
+    click(89,225,rb"^\[FileBrowser\] layout generation=5 path=/home/guest/Desktop icons=3 error=0")
+    capture("parent")
     menu(186,"quit")
 
 
@@ -100,7 +106,8 @@ def readback(uart,wait,serial):
     # This is the original console Bash, not Terminal's shell. No GUI client
     # is still alive, and read is a builtin (no extra helper processes).
     for name,lines in (("demo.txt",["external"]),
-                       ("copy.txt",["Notes from XNU","Syllable Desktop","Bash and AEdit"])):
+                       ("copy.txt",["Notes from XNU","Syllable Desktop","Bash and AEdit"]),
+                       ("shell.txt",["Ready"])):
         mark=len(serial)
         command=f'while IFS= read -r l; do echo "XNU_LINE $l"; done <{WORK}/{name}\n'
         uart.sendall(command.encode())
@@ -112,7 +119,7 @@ def readback(uart,wait,serial):
 
 def check_scanouts(frames,expected):
     pixels={name:entry["rgb"] for name,entry in frames.items()}
-    if pixels!=expected or len(pixels)!=25:
+    if pixels!=expected or len(pixels)!=27:
         raise RuntimeError("unexpected Work scanouts")
     if pixels["desktop"]!=pixels["dismissed"] or pixels["prompt"]!=pixels["again"]:
         raise RuntimeError("window or prompt not restored")
@@ -120,10 +127,11 @@ def check_scanouts(frames,expected):
         raise RuntimeError("unchanged Work screen")
 
 
-def check_accounting(before,after,live,*,expected_bytes=56):
+def check_accounting(before,after,live,*,expected_bytes=62,expected_nodes=3):
     def work(snapshot):
         return tuple(snapshot.get(k) for k in ("work_nodes","work_open","work_bytes"))
-    if work(before)!=(0,0,0) or after.get("work_open")!=0 or (not live and work(after)!=(2,0,expected_bytes)):
+    if (work(before)!=(0,0,0) or after.get("work_open")!=0 or
+            (not live and work(after)!=(expected_nodes,0,expected_bytes))):
         raise RuntimeError("Work node, byte or open-file mismatch")
     for key in ("fd_refs","ofds","pipes","process_live","zombies","memfds","memfd_views","memfd_pages"):
         if before[key]!=after[key]:
@@ -147,13 +155,19 @@ def receipts(trace,editors,shells):
     lines=trace.splitlines()
     if [line for line in lines if line.startswith("[AEdit] publish")]!=saved:
         raise RuntimeError("unexpected document publication sequence")
-    files=["[FileBrowser] entry generation=1 type=f name=demo.txt",
-           f"[FileBrowser] layout generation=1 path={WORK} icons=1 error=0",
-           "[FileBrowser] entry generation=2 type=f name=copy.txt",
-           "[FileBrowser] entry generation=2 type=f name=demo.txt",
-           f"[FileBrowser] layout generation=2 path={WORK} icons=2 error=0"]
-    if [line for line in lines if line.startswith(("[FileBrowser] entry","[FileBrowser] layout"))]!=files:
-        raise RuntimeError("FileBrowser snapshot mismatch")
+    def snapshot(gen,names,folder=WORK,kind="f"):
+        return [*(f"[FileBrowser] entry generation={gen} type={kind} name={name}" for name in names),
+                f"[FileBrowser] layout generation={gen} path={folder} icons={len(names)} error=0"]
+    pair=["copy.txt","demo.txt"]
+    files=["[FileBrowser] watch armed generation=1",*snapshot(1,["demo.txt"]),
+           "[FileBrowser] watch changed generation=1 records=1 overflow=0",*snapshot(2,pair),
+           *snapshot(3,pair),  # Explicit reload while already up to date.
+           "[FileBrowser] watch changed generation=3 records=1 overflow=0",*snapshot(4,[*pair,"shell.txt"]),
+           "[FileBrowser] watch detached generation=4",
+           *snapshot(5,["CaribeOS","Documents","Work"],WORK.rsplit("/",1)[0],"d")]
+    if [line for line in lines if line.startswith(("[FileBrowser] watch","[FileBrowser] entry",
+                                                  "[FileBrowser] layout"))]!=files:
+        raise RuntimeError("FileBrowser notification or snapshot mismatch")
     if (len(shells)!=1 or shells[0]["keys"]!=sum(len(cmd)+1 for cmd in SHELL) or shells[0]["signal"]!=1 or
             trace.count("[linux-exec] execve path=/bin/cat transactional commit")!=3):
         raise RuntimeError("incomplete PTY round trip")

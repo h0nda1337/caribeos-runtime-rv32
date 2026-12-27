@@ -291,6 +291,10 @@ Git blob IDs and records the source and patch digests. The Desktop, Dock,
 FileBrowser, keymap, menu, AppServer and library units retain the terms
 and attribution of the respective files. Resources extracted during the
 build (including icons, catalogues and keymaps) are not original BSD code.
+The FileBrowser watch patch adapts the Application (Arno Klenke, 2003)
+and libsyllable IconDirectoryView (Kurt Skauen, 1999-2001, and The Syllable
+Team, 2003). Both retain their GNU Library GPL version 2 terms. The
+separate native XNU event adapter is original CaribeOS code.
 
 The terminal profile additionally compiles the upstream
 `system/apps/utils/aterm/tview.cpp` (Kurt Skauen, GPL-2.0-or-later) and

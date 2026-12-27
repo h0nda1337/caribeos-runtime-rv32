@@ -28,6 +28,12 @@ PATCHES=ROOT/"ports/syllable/server-patches"
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
+def browser_adapter():
+    base=ROOT/"ports/syllable/server-native"
+    return {name:sha(base/name) for name in (
+        "caribe_watch.h","caribe_directory.h","caribe_directory.cpp","caribe_icons.h",
+        "caribe_session.h","caribe_workfile.h")}
+
 def check(path,digest):
     if sha(path)!=digest:
         raise ValueError("stale input: "+str(path))
@@ -152,7 +158,8 @@ class Build:
         self.patch("font-query")
         self.patch("display")
 
-    def server(self,folder=OUT,overrides=None,extra=()):
+    def server(self,folder=None,overrides=None,extra=()):
+        if folder is None: folder=OUT
         # Reuse audited objects except the explicitly rebuilt protocol units.
         overrides=overrides or {"sapplication.o":OUT/"sapplication.cpp"}
         shutil.copyfile(BASE/"layer.cpp",OUT/"layer.cpp")
@@ -195,14 +202,23 @@ class Build:
             (OUT/"result.json").write_text(json.dumps(self.record,indent=2)+"\n")
             return 0
         (OUT/"result.json").write_text('{"linked":false}\n')
-        for name in ("nodemonitor.h","operations.h","registrar.h","volumes.h"):
-            self.source("system/sys/include/storage/"+name,"include/storage/"+name)
-        for name in ("menu.cpp","pixmaps/submenu.hex"):
-            self.source(LIB+"gui/"+name,name)
-        self.patch("menu","desktop")
+        headers=("nodemonitor.h","operations.h","registrar.h","volumes.h")
+        menu=("menu.cpp","pixmaps/submenu.hex")
         gui=("button","imagebutton","popupmenu","iconview","icondirview")
         files=[*("gui/"+n+".cpp" for n in gui),"storage/memfile.cpp"]
-        for name in files+["gui/pixmaps/"+n for n in ("cd.h","disk.h","file.h","floppy.h","folder.h","arrow.hex")]:
+        images=["gui/pixmaps/"+n for n in ("cd.h","disk.h","file.h","floppy.h","folder.h","arrow.hex")]
+        app=["main.cpp","application.cpp","mainwindow.cpp","toolbar.cpp"]
+        browser=app+["application.h","mainwindow.h","toolbar.h","messages.h","resources/FileBrowser.cd"]
+        self.prefetch([*("system/sys/include/storage/"+name for name in headers),
+                       *(LIB+"gui/"+name for name in menu),
+                       *(LIB+name for name in (*files,*images,"catalogs/libsyllable.cd")),
+                       *(PREFIX+name for name in browser)])
+        for name in headers:
+            self.source("system/sys/include/storage/"+name,"include/storage/"+name)
+        for name in menu:
+            self.source(LIB+"gui/"+name,name)
+        self.patch("menu","desktop")
+        for name in files+images:
             self.source(LIB+name,name)
         catalog=self.source(LIB+"catalogs/libsyllable.cd","catalogs/libsyllable.cd")
         # Only IDs are needed here. The library has escaped newlines in its fallback strings.
@@ -211,11 +227,12 @@ class Build:
             "".join(f"#define ID_{name} {key}\n" for name,key in ids.items()))
         self.patch("iconview")
         self.patch("directory")
-        app=["main.cpp","application.cpp","mainwindow.cpp","toolbar.cpp"]
-        for name in app+["application.h","mainwindow.h","toolbar.h","messages.h","resources/FileBrowser.cd"]:
+        for name in browser:
             self.source(PREFIX+name,"filebrowser/"+name)
         shutil.copyfile(FB/"resources/FileBrowser.h",OUT/"filebrowser/resources/FileBrowser.h")
         self.patch("application")
+        self.patch("watch")
+        self.record["browserAdapter"]=browser_adapter()
         self.metrics()
         inputs=[OUT/"font.cpp",OUT/"menu.cpp",*(OUT/name for name in files),ROOT/"ports/syllable/server-native/caribe_directory.cpp",
                 *(OUT/"filebrowser"/n for n in app)]

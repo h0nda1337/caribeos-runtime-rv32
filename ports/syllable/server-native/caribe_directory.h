@@ -9,7 +9,8 @@
 namespace os_priv {
 class DirKeeper {
 public:
-    enum { Read=0x43424452, Presented=0x43424450, PageSize=12, MaxEntries=128 };
+    enum { Read=0x43424452, Presented=0x43424450, Changed=0x43424443,
+           PageSize=12, MaxEntries=128 };
     static bool Dispatch(os::Message *request, const os::Messenger &target,const char *app="FileBrowser");
 };
 }

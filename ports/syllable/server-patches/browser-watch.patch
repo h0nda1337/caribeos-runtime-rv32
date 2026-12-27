@@ -1,0 +1,92 @@
+--- a/filebrowser/application.h
++++ b/filebrowser/application.h
+@@ -24,6 +24,7 @@
+ #include <gui/window.h>
+ #include <util/messenger.h>
+ #include <util/string.h>
++#include "caribe_watch.h"
+ 
+ class App : public os::Application
+ {
+@@ -31,9 +32,11 @@
+ 	App( os::String zPath );
+ 	~App();
+ 	void HandleMessage(os::Message *) override;
++	void TimerTick(int) override;
+ 	bool OkToQuit();
+ private:
+ 	os::Messenger m_cDirectory;
++	caribe_directory::WorkWatch m_cWatch;
+ 	os::Window* m_pcMainWindow;
+ };
+ 
+--- a/filebrowser/application.cpp
++++ b/filebrowser/application.cpp
+@@ -41,12 +41,20 @@
+ void App::HandleMessage(os::Message *message)
+ {
+ 	if(caribe_menu::dispatch(this,message)) return;
++	m_cWatch.observe(this,message);
+ 	if(!os_priv::DirKeeper::Dispatch(message,m_cDirectory))
+ 		os::Application::HandleMessage(message);
+ }
+ 
++void App::TimerTick(int id)
++{
++	if(id==caribe_directory::WorkWatch::Timer) m_cWatch.tick(this,m_cDirectory);
++	else os::Application::TimerTick(id);
++}
++
+ App::~App()
+ {
++	m_cWatch.detach(this);
+ }
+ 
+ bool App::OkToQuit()
+--- a/gui/icondirview.cpp
++++ b/gui/icondirview.cpp
+@@ -989,6 +989,7 @@
+ #else
+ 	auto &snap=m->snapshot;
+ 	snap.generation=snap.generation==INT_MAX ? 1 : snap.generation+1;
++	snap.refresh=false;
+ 	snap.pending.clear();
+ 	Message req(DirKeeper::Read);
+ 	auto *app=Application::GetInstance();
+@@ -1546,6 +1547,10 @@
+ 		m->m_nJobsPending=0;
+ 		if(pcMessage->FindInt32("count",&count) || pcMessage->FindInt32("error",&error) ||
+ 		   count!=int32(snap.pending.size())) error=EPROTO;
++		std::set<os::String> selected;
++		if(snap.refresh && !error)
++			for(uint i=0;i<GetIconCount();++i)
++				if(GetIconSelected(i)) selected.insert(GetIconString(i,0));
+ 		Clear();
+ 		try {
+ 			if(!error) for(auto &item:snap.pending) {
+@@ -2034,6 +2039,9 @@
+ 		} catch(...) { error=EIO; Clear(); }
+ 		snap.pending.clear();
+ 		Layout();
++		if(!selected.empty())
++			for(uint i=0;i<GetIconCount();++i)
++				if(selected.count(GetIconString(i,0))) SetIconSelected(i,true,false);
+ 		Message result(DirKeeper::Presented);
+ 		result.AddInt32("generation",generation);
+ 		result.AddString("path",GetPath());
+@@ -2043,6 +2051,15 @@
+ 		app->PostMessage(&result,app);
+ 		break;
+ 	}
++	case DirKeeper::Changed:
++	{
++		int32 generation=0;
++		if(m->m_nJobsPending || pcMessage->FindInt32("generation",&generation) ||
++		   generation!=m->snapshot.generation) break;
++		ReRead();
++		m->snapshot.refresh=true;
++		break;
++	}
+ #endif
+ 	case M_REREAD:
+ 		ReRead();

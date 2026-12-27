@@ -32,6 +32,7 @@ struct Entry {
 };
 struct Snapshot {
     int32 generation=0;
+    bool refresh=false;
     std::vector<Entry> pending;
     std::shared_ptr<os::BitmapImage> images[2];
 

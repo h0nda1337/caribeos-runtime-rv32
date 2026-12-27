@@ -59,6 +59,7 @@
                               "ports/syllable/server-native/caribe_editor.h",
                               "ports/syllable/server-native/caribe_save_bar.h",
                               "ports/syllable/server-native/caribe_workfile.h",
+                              "ports/syllable/server-native/caribe_watch.h",
                               "userland/syllable_editor.cpp",
                               "scripts/syllable_studio.py",
                               "scripts/syllable_writer.py",

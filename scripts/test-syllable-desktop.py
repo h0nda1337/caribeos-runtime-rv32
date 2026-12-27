@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from syllable_apps import BASE, OUT, ROOT, WS, check, prepare, sha
+from syllable_apps import BASE, OUT, PATCHES, ROOT, WS, browser_adapter, check, prepare, sha
 from syllable_desktop import DESK, session_receipt
 from syllable_gallery import Display
 from syllable_session import BUILD, guest
@@ -84,11 +84,17 @@ def session(disk,dest,smp,bios,live=False):
 
 
 
-def build_receipt(record,profile):
+def build_receipt(record,profile,provider=None):
     if profile in ("studio","panel","writer") and not {"AEdit-session.elf","Terminal.elf"}<=record["images"].keys():
         raise RuntimeError("unverified Studio applications: run studio-check")
     if profile=="writer" and not {"desktop-work.patch","desktop-flow.patch"}<=record["patches"].keys():
         raise RuntimeError("unverified Work profile: run writer-check")
+    if profile=="writer":
+        watch="browser-watch.patch"
+        if (not provider or provider.get("patches",{}).get(watch)!=sha(PATCHES/watch) or
+                provider.get("browserAdapter")!=browser_adapter()):
+            raise RuntimeError("unverified FileBrowser notifications: run writer-check")
+        record={**record,"watchPatch":provider["patches"][watch],"browserAdapter":provider["browserAdapter"]}
     if profile=="panel" and "desktop-clock.patch" not in record["patches"]:
         raise RuntimeError("unverified DockClock: run panel-check")
     if profile=="terminal" and "Terminal.elf" not in record["images"]:
@@ -163,7 +169,7 @@ def main():
     if not record.get("linked") or record.get("browserBuild")!=sha(OUT/"result.json"):
         raise RuntimeError("stale desktop providers: run desktop-check")
     for name,digest in record["images"].items(): check(DESK/name,digest)
-    inventory=build_receipt(record,profile)
+    inventory=build_receipt(record,profile,provider)
     run(["make",initrd.relative_to(ROOT).as_posix(),"PYTHON="+Path(sys.executable).as_posix()])
     if initrd.stat().st_size>16*1024*1024: raise RuntimeError("CaribeBootX initrd limit")
     inputs={"kernel":KERNEL,"boot":BUILD/"caribe_rv32.elf","initrd":initrd}

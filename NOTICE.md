@@ -244,6 +244,9 @@ does not apply to the linked editor, the upstream changes or the assets.
 The Work save controls use original libsyllable Button, TextView and
 Window code. These and the AppServer input changes retain the upstream
 GNU Library GPL version 2 notices, separate from the native Work adapter.
+The FileBrowser Application and IconDirectoryView watch changes likewise
+retain their GNU Library GPL version 2 notices. The original inotify
+adapter does not relicense those changes or the linked application.
 
 The Dock also builds the original Syllable Clock view (based on the
 Launcher Clock plugin, copyright 2002 Andrew Kennan), GPL-2.0-or-later.

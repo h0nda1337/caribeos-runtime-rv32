@@ -34,6 +34,7 @@ def session_receipt(serial,smp,secure,live=False,*,dock=False):
                                            "fork setup FAIL","Window::Sync: render not acknowledged","[Terminal] failure",
                                            "IconView: label measurement failed","Error: Looper::_Loop()","panic(cpu)",
                                            "bar close delivery failed","save completion delivery failed",
+                                           "[FileBrowser] watch read error=","[FileBrowser] watch unavailable",
                                            "directory delivery failed")):
         raise RuntimeError("guest fault, rendering or cleanup failure")
     for marker in ("HFS+ native boot via virtio-blk","MMU Sv32","[Desktop] window worker joined PASS",

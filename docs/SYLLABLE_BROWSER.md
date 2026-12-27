@@ -43,3 +43,8 @@ and clipboard operations are outside this profile. The unadapted FileBrowser dep
 printed during the PNG build is distinct from the subsequent read-only
 application link. Original Syllable sources and patches retain upstream
 notices and licenses.
+
+The separate [Writer profile](SYLLABLE_WORK.md#directory-notifications)
+enables the same FileBrowser to follow name changes on a volatile XNU
+directory. It uses inotify and the native Application and Window loopers;
+it does not change this read-only boot profile.

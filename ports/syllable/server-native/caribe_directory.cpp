@@ -1,6 +1,8 @@
 // Copyright (c) 2026 h0nda1337
 // SPDX-License-Identifier: BSD-2-Clause
 #include "caribe_directory.h"
+#include "caribe_session.h"
+#include "caribe_workfile.h"
 #include <gui/icondirview.h>
 #include <dirent.h>
 #include <sys/stat.h>
@@ -22,9 +24,8 @@ bool os_priv::DirKeeper::Dispatch(Message *request,const Messenger &target,const
         return true;
     if(code==Presented) {
         if(!request->FindInt32("count",&count) && !request->FindInt32("error",&error)) {
-            printf("[%s] layout generation=%d path=%s icons=%d error=%d\n",
-                   app,generation,path,count,error);
-            fflush(stdout);
+            caribe_session::record("[%s] layout generation=%d path=%s icons=%d error=%d\n",
+                                   app,generation,path,count,error);
         }
         return true;
     }
@@ -51,11 +52,15 @@ bool os_priv::DirKeeper::Dispatch(Message *request,const Messenger &target,const
             if(full.back()!='/') full+='/';
             full+=name;
             struct stat st{};
-            if(lstat(full.c_str(),&st)) { error=errno; break; }
+            if(lstat(full.c_str(),&st)) {
+                // A concurrent rename or unlink queues another Work scan.
+                if(errno==ENOENT && !strcmp(path,caribe_work::root)) continue;
+                error=errno; break;
+            }
             if(page.AddString("name",name) || page.AddInt32("mode",st.st_mode) ||
                page.AddInt64("size",st.st_size)) { error=ENOMEM; break; }
-            printf("[%s] entry generation=%d type=%c name=%s\n",
-                   app,generation,S_ISDIR(st.st_mode)?'d':S_ISLNK(st.st_mode)?'l':'f',name);
+            caribe_session::record("[%s] entry generation=%d type=%c name=%s\n",
+                                   app,generation,S_ISDIR(st.st_mode)?'d':S_ISLNK(st.st_mode)?'l':'f',name);
             ++length;
         }
         if(error || !length) break;

@@ -19,8 +19,9 @@ From the runtime tree with the matching XNU self-image, follow the
 1. Open AEdit from the Dock. Type a note and press Ctrl+S. Replace the
    selected name with `demo.txt`, then press Enter or click Save.
 2. Close AEdit and double-click **Work** on the desktop. Double-click
-   the file in FileBrowser to reopen it. Refresh an already-open folder
-   with the circular arrows on its toolbar.
+   the file in FileBrowser to reopen it. New, removed and renamed entries
+   appear automatically. Use the circular arrows to refresh metadata
+   after changing a file in place.
 3. Edit and save with Ctrl+S. In Terminal try `cd Desktop/Work` and
    `cat demo.txt; echo`. Ctrl+Shift+S or File > Save as creates a new copy.
 4. Try `echo external > demo.txt` while the document is still open. Edit
@@ -123,6 +124,23 @@ remove and move notifications, not recursive or general VFS watches.
 Writing or abandoning an unnamed staging file is silent. A successful
 publication emits a create or modify event in the same locked operation.
 Blocked readers and pollers are notified after releasing the Work lock.
+
+In the Writer session the original FileBrowser Application registers for
+name changes **before** scanning Work. Its 125 ms Syllable timer drains
+only the nonblocking event descriptor. It does not poll directory contents.
+One batch, including an overflow, requests one complete rescan through
+the view's existing Messenger. A busy scan retains subsequent events in
+the kernel. Out-of-date generations cannot overwrite a later navigation.
+The Window owns layout and restores selected names still present. Leaving
+Work removes the timer and closes the descriptor. A rename does not carry
+selection to a new name. The view does not reload open editor buffers.
+
+The 27 main Writer scanouts verify creation by both AEdit and Terminal's
+Bash without a click on Reload, a manual refresh between those operations,
+and detachment on navigation to the parent. The original console then
+reads all three files. Another 21 scanouts exercise the name and input
+boundaries. The read-only Studio and standalone FileBrowser profiles
+do not enable the Work mount.
 
 ```powershell
 .\testproject.ps1 -Mode watch-check

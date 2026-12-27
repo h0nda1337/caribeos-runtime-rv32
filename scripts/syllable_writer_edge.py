@@ -92,7 +92,7 @@ def session(disk,dest,smp,bios):
     result,trace=drive_session(disk,dest,smp,bios,False,"Writer boundaries",EDGE,exercise,
                                check_scanouts,work=True,post_session=readback)
     verify_session(trace,result,live=True)
-    check_accounting(result["baseline"],result["final"],False,expected_bytes=131)
+    check_accounting(result["baseline"],result["final"],False,expected_bytes=131,expected_nodes=2)
     verify_menu_actions(trace,("43534544",None,"43534c47"))
     if len(result["editors"])!=1 or result["editors"][0]["path"]!="(new)":
         raise RuntimeError("expected a new editor")
