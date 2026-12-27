@@ -92,7 +92,7 @@ def session_receipt(serial,smp,secure,live=False,stacked=False,tasks=False,expan
         entries=re.findall(r"^\[FileBrowser\] entry generation=2 type=f name=([^\r\n]+)",trace,re.M)
         if sorted(entries)!=["bash-smoke.sh","caribe.note","process-fd-fixture"]:
             raise RuntimeError("unexpected /usr/lib entries after drag")
-    limits=(56,192,56,112) if expanded else (32,112,32,64)
+    limits=(56,192,63,126) if expanded else (32,112,32,64)
     capacity="[session] capacity ports=%u sync=%u objects=%u views=%u"%limits
     if [line for line in trace.splitlines() if line.startswith("[session] capacity ")]!=[capacity]:
         raise RuntimeError("unexpected desktop table limits")

@@ -105,13 +105,13 @@ class DesktopGuards(unittest.TestCase):
         trace=lifecycle(True)
         with self.assertRaises(RuntimeError):
             dock_receipt(trace,2,True,expanded=True)
-        trace=(trace.replace(b"ports=32 sync=112 objects=32 views=64",b"ports=56 sync=192 objects=56 views=112")
+        trace=(trace.replace(b"ports=32 sync=112 objects=32 views=64",b"ports=56 sync=192 objects=63 views=126")
                .replace(b"/32 ",b"/56 ").replace(b"/112 ",b"/192 "))
-        self.assertEqual(dock_receipt(trace,2,True,expanded=True)["capacity"]["views"],112)
+        self.assertEqual(dock_receipt(trace,2,True,expanded=True)["capacity"]["views"],126)
         with self.assertRaises(RuntimeError):
             dock_receipt(trace,2,True)
         for old,new in ((b"20/56",b"20/32"),(b"20/56",b"57/56"),(b"4/64",b"65/64"),
-                        (b"78/192",b"193/192"),(b"objects=20",b"objects=57"),(b"views=40",b"views=113")):
+                        (b"78/192",b"193/192"),(b"objects=20",b"objects=64"),(b"views=40",b"views=127")):
             with self.subTest(incorrect=new),self.assertRaises(RuntimeError):
                 dock_receipt(trace.replace(old,new),2,True,expanded=True)
 

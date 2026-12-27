@@ -10,7 +10,7 @@ from syllable_session import guest
 
 
 def verify(text,enabled):
-    caps=(56,192,56,112) if enabled else (32,112,32,64)
+    caps=(56,192,63,126) if enabled else (32,112,32,64)
     lines=[line for line in text.splitlines() if line.startswith("[limits]")]
     if lines!=["[limits] ports=%u sync=%u objects=%u views=%u stale=3 exit+release PASS"%caps,
                "[limits] writers blocked=5 resumed=5 directed=3 deleted=2 timeout=0 PASS",

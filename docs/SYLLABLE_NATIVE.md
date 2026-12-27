@@ -171,12 +171,15 @@ and native user threads remain explicitly unavailable. See
 
 `.\testproject.ps1 -Mode limits-check` exercises the matching self-image
 kernel and native APIs with and without the `native-desktop` boot option.
-That option raises metadata capacity only: 56 ports, 192 semaphores, 56
-objects and 112 views instead of 32, 112, 32 and 64. The backing pool is
+That option exposes 56 ports, 192 semaphores, 63 shared objects and 126
+views instead of 32, 112, 32 and 64. The previous desktop profile had
+56 objects and 112 views. Seven more pairs keep Dock highlights from
+displacing the first Work icon when all five applications and eight
+wallpaper bands are live. The shared backing pool is
 still 1024 pages; only 64 messages of at most 8192 bytes each fit at once.
 The larger tables reserve space in the kernel BSS in both profiles.
 
-The [four-boot record](evidence/syllable-dock-20261226/limits-verification.json)
+The [earlier four-boot record](evidence/syllable-dock-20261226/limits-verification.json)
 includes the original IPC A-D, area A-E and sync A-E gates on SMP2 with
 ordinary limits and without the surface VA partition. OpenSBI UP/SMP2
 and SecureSBI SMP2 exercise the additional slots. All four configurations
