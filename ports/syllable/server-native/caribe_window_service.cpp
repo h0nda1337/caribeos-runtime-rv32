@@ -188,6 +188,7 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
     FrameProjection frames;
     constexpr float scroll_limit=262144; // 4096 tab stops, up to 64 pixels each.
     const bool editor=win.GetApp()->GetName()=="application/x-vnd.syllable-AEdit";
+    const bool browser=win.GetApp()->GetName()=="application/x-vnd.syllable-FileBrowser";
 #endif
     auto boundsOf=[&](Layer *target) {
 #ifdef CARIBE_SYLLABLE_APPS
@@ -220,12 +221,12 @@ bool render_ok(SrvWindow &win, WR_Render_s &packet, size_t size, const CaribePee
 #endif
 #ifdef CARIBE_SYLLABLE_APPS
         auto *parent=view->GetParent();
-        const bool field=editor && view!=root && parent && !view->GetBottomChild() &&
+        const bool field=(editor || browser) && view!=root && parent && !view->GetBottomChild() &&
                          !strcmp(view->GetName(),"edit_box");
         const bool filename=field && !strcmp(parent->GetName(),"work_name") && parent->GetParent() &&
-                            !strcmp(parent->GetParent()->GetName(),"work_save") &&
+                            !strcmp(parent->GetParent()->GetName(),editor ? "work_save" : "work_entry") &&
                             parent->GetParent()->GetParent()==root;
-        const bool text=field && (filename || !strcmp(parent->GetName(),"edit_view"));
+        const bool text=field && (filename || (editor && !strcmp(parent->GetName(),"edit_view")));
         const float edge=text ? scroll_limit+2048 : 2048;
 #endif
         if (cmd.hViewToken != uint32(view->GetHandle()) || cmd.nSize > size-used ||

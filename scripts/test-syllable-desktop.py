@@ -90,6 +90,9 @@ def build_receipt(record,profile,provider=None):
     if profile=="writer" and not {"desktop-work.patch","desktop-flow.patch"}<=record["patches"].keys():
         raise RuntimeError("unverified Work profile: run writer-check")
     if profile=="writer":
+        if ("WorkBrowser-session.elf" not in record["images"] or
+                not {"desktop-entries.patch","desktop-paint.patch"}<=record["patches"].keys()):
+            raise RuntimeError("unverified Work file commands: run writer-check")
         watch="browser-watch.patch"
         if (not provider or provider.get("patches",{}).get(watch)!=sha(PATCHES/watch) or
                 provider.get("browserAdapter")!=browser_adapter()):
@@ -131,7 +134,7 @@ def main():
     if args.panel and args.live: p.error("use --studio --live for the host-clock session")
     profile=profile_name(sys.argv[1:])
     studio=args.studio or args.panel or args.writer
-    image="studio" if studio else profile if profile in ("desktop","terminal") else "dock"
+    image="writer" if args.writer else "studio" if studio else profile if profile in ("desktop","terminal") else "dock"
     initrd=BUILD/("initrd-"+image+".img")
     run_session=session
     if args.writer:
@@ -197,7 +200,9 @@ def main():
                 runs[-1]["edge"]=edge_session(KERNEL,fixture,dest/"edge",smp,bios)
             if args.writer and args.matrix:
                 from syllable_writer_edge import session as writer_edge
+                from syllable_entries import session as entries
                 runs[-1]["edge"]=writer_edge(disk,dest/"edge",smp,bios)
+                runs[-1]["entries"]=entries(disk,dest/"entries",smp,bios)
             print(name,"PASS",flush=True)
     for name,path in inputs.items(): check(path,digests[name])
     result.write_text(json.dumps({"result":"PASS","runs":runs,"live":args.live,

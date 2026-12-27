@@ -59,6 +59,13 @@ bool os_priv::DirKeeper::Dispatch(Message *request,const Messenger &target,const
             }
             if(page.AddString("name",name) || page.AddInt32("mode",st.st_mode) ||
                page.AddInt64("size",st.st_size)) { error=ENOMEM; break; }
+#ifdef CARIBE_SYLLABLE_ENTRIES
+            if(!strcmp(path,caribe_work::root) &&
+               (page.AddInt64("ino",st.st_ino) ||
+                page.AddInt64("mtime",int64(st.st_mtim.tv_sec)*1000000000+st.st_mtim.tv_nsec))) {
+                error=ENOMEM; break;
+            }
+#endif
             caribe_session::record("[%s] entry generation=%d type=%c name=%s\n",
                                    app,generation,S_ISDIR(st.st_mode)?'d':S_ISLNK(st.st_mode)?'l':'f',name);
             ++length;

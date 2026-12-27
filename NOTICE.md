@@ -247,6 +247,9 @@ GNU Library GPL version 2 notices, separate from the native Work adapter.
 The FileBrowser Application and IconDirectoryView watch changes likewise
 retain their GNU Library GPL version 2 notices. The original inotify
 adapter does not relicense those changes or the linked application.
+The directory command patch adapts the same two upstream components.
+The paint credit patch modifies Syllable AppServer's Layer and server
+loop, retaining their upstream notices and terms.
 
 The Dock also builds the original Syllable Clock view (based on the
 Launcher Clock plugin, copyright 2002 Andrew Kennan), GPL-2.0-or-later.

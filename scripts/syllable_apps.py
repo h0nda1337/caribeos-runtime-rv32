@@ -34,6 +34,10 @@ def browser_adapter():
         "caribe_watch.h","caribe_directory.h","caribe_directory.cpp","caribe_icons.h",
         "caribe_session.h","caribe_workfile.h")}
 
+def browser_headers():
+    return {name:sha(OUT/"filebrowser"/name) for name in (
+        "application.h","mainwindow.h","messages.h","toolbar.h","resources/FileBrowser.h")}
+
 def check(path,digest):
     if sha(path)!=digest:
         raise ValueError("stale input: "+str(path))
@@ -162,9 +166,10 @@ class Build:
         if folder is None: folder=OUT
         # Reuse audited objects except the explicitly rebuilt protocol units.
         overrides=overrides or {"sapplication.o":OUT/"sapplication.cpp"}
-        shutil.copyfile(BASE/"layer.cpp",OUT/"layer.cpp")
-        self.patch("layer-lifetime")
-        overrides["layer.o"]=OUT/"layer.cpp"
+        if "layer.o" not in overrides:
+            shutil.copyfile(BASE/"layer.cpp",OUT/"layer.cpp")
+            self.patch("layer-lifetime")
+            overrides["layer.o"]=OUT/"layer.cpp"
         inputs=json.loads((BASE/"entry-summary.json").read_text())["link"]["inputs"]
         objects=[]
         archives=[]
@@ -233,6 +238,7 @@ class Build:
         self.patch("application")
         self.patch("watch")
         self.record["browserAdapter"]=browser_adapter()
+        self.record["browserHeaders"]=browser_headers()
         self.metrics()
         inputs=[OUT/"font.cpp",OUT/"menu.cpp",*(OUT/name for name in files),ROOT/"ports/syllable/server-native/caribe_directory.cpp",
                 *(OUT/"filebrowser"/n for n in app)]

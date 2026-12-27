@@ -1,0 +1,147 @@
+--- a/workbrowser/application.h
++++ b/workbrowser/application.h
+@@ -36,6 +36,7 @@
+ 	bool OkToQuit();
+ private:
+ 	os::Messenger m_cDirectory;
++	os::Messenger m_cEntryWindow;
+ 	caribe_directory::WorkWatch m_cWatch;
+ 	os::Window* m_pcMainWindow;
+ };
+--- a/workbrowser/application.cpp
++++ b/workbrowser/application.cpp
+@@ -21,6 +21,7 @@
+ #include "application.h"
+ #include "caribe_directory.h"
+ #include "caribe_menu.h"
++#include "caribe_entries.h"
+ #include "caribe_session.h"
+ #include <translation/translator.h>
+ #include <stdexcept>
+@@ -33,6 +34,7 @@
+ 	auto *window=new MainWindow(zPath);
+ 	m_pcMainWindow=window;
+ 	m_cDirectory=window->DirectoryTarget();
++	m_cEntryWindow=os::Messenger(window);
+ 	m_pcMainWindow->Show();
+ 	m_pcMainWindow->MakeFocus();
+ 	if(caribe_session::listener()>0) caribe_session::ready(GetMsgPort());
+@@ -41,6 +43,7 @@
+ void App::HandleMessage(os::Message *message)
+ {
+ 	if(caribe_menu::dispatch(this,message)) return;
++	if(caribe_entries::dispatch(message,m_cEntryWindow)) return;
+ 	m_cWatch.observe(this,message);
+ 	if(!os_priv::DirKeeper::Dispatch(message,m_cDirectory))
+ 		os::Application::HandleMessage(message);
+--- a/workbrowser/mainwindow.h
++++ b/workbrowser/mainwindow.h
+@@ -31,6 +31,7 @@
+ #include <stack>
+ #include <gui/icondirview.h>
+ #include "toolbar.h"
++#include "caribe_entry_bar.h"
+ 
+ class MainWindow : public os::Window
+ {
+@@ -46,6 +47,7 @@
+ private:
+ 	bool OkToQuit();
+ 	os::ImageButton* m_pcBackButton;
++	caribe_entries::Commands m_cEntries;
+ 	std::stack<os::String> m_cBackStack;
+ 	os::IconDirectoryView* m_pcView;
+ 	os::ToolBar* m_pcToolBar;
+--- a/workbrowser/mainwindow.cpp
++++ b/workbrowser/mainwindow.cpp
+@@ -236,10 +236,12 @@
+ 
+ void MainWindow::HandleMessage( os::Message* pcMessage )
+ {
++	if(m_cEntries.handle(m_pcView,pcMessage->GetCode())) return;
+ 	switch( pcMessage->GetCode() )
+ 	{
+ 		case M_CHANGE_DIR:
+ 		{
++			if(!m_cEntries.navigating(m_pcView)) break;
+ 			os::String zPath;
+ 			if( pcMessage->FindString( "file/path", &zPath.str() ) != 0 )
+ 				break;
+--- a/workbrowser/icondirview.cpp
++++ b/workbrowser/icondirview.cpp
+@@ -88,6 +88,7 @@
+ #include "caribe_directory.h"
+ #include "caribe_icons.h"
+ #include "caribe_session.h"
++#include "caribe_entries.h"
+ using namespace os_priv;
+ #endif
+ #ifndef CARIBE_SYLLABLE_READONLY
+@@ -826,6 +827,7 @@
+ 	if( m->m_pcCatalog )
+ 		m->m_pcCatalog->Release();
+ #else
++	delete m->m_pcFileMenu;
+ 	delete m->m_pcDirChangeMsg;
+ #endif
+ 	delete( m );
+@@ -883,6 +885,10 @@
+ 			break;
+ 		}
+ #endif
++		case VK_DELETE:
++			if(GetWindow() && !(nQualifiers & QUAL_REPEAT))
++				GetWindow()->PostMessage(caribe_entries::Delete,GetWindow());
++			break;
+ 		case VK_BACKSPACE:
+ 			if( m->m_bLocked )
+ 			return( IconView::KeyDown( pzString, pzRawString, nQualifiers ) );
+@@ -906,6 +912,10 @@
+ 			}
+ 			switch ( nKeyCode )
+ 			{
++			case 3: // F2
++				if(GetWindow() && !(nQualifiers & QUAL_REPEAT))
++					GetWindow()->PostMessage(caribe_entries::Rename,GetWindow());
++				break;
+ 			case 6:	// F5
+ 				ReRead();
+ 				break;
+@@ -1433,7 +1443,21 @@
+ 
+ #else
+ void IconDirectoryView::DragSelection(Point start) { IconView::DragSelection(start); }
+-void IconDirectoryView::OpenContextMenu(Point pos,bool over) { IconView::OpenContextMenu(pos,over); }
++void IconDirectoryView::OpenContextMenu(Point pos,bool over)
++{
++	if(!over || GetPath()!=caribe_work::root || !GetWindow()) return;
++	uint selected=0;
++	for(uint i=0;i<GetIconCount();++i)
++		if(GetIconSelected(i)) ++selected;
++	if(selected!=1) return;
++	if(!m->m_pcFileMenu) {
++		m->m_pcFileMenu=new os::Menu(os::Rect(),"filemenu",os::ITEMS_IN_COLUMN);
++		m->m_pcFileMenu->AddItem("Rename...",new os::Message(caribe_entries::Rename));
++		m->m_pcFileMenu->AddItem("Delete...",new os::Message(caribe_entries::Delete));
++		m->m_pcFileMenu->SetTargetForItems(GetWindow());
++	}
++	m->m_pcFileMenu->Open(ConvertToScreen(pos));
++}
+ #endif
+ void IconDirectoryView::HandleMessage( Message * pcMessage )
+ {
+@@ -1534,6 +1558,14 @@
+ 			   pcMessage->FindInt32("mode",&mode,i) || pcMessage->FindInt64("size",&bytes,i)) break;
+ 			item.info.st_mode=mode;
+ 			item.info.st_size=bytes;
++			if(GetPath()==caribe_work::root) {
++				int64 ino=0,stamp=0;
++				if(pcMessage->FindInt64("ino",&ino,i) || ino<=0 || ino>UINT32_MAX ||
++				   pcMessage->FindInt64("mtime",&stamp,i) || stamp<0) break;
++				item.info.st_ino=ino;
++				item.info.st_mtim.tv_sec=stamp/1000000000;
++				item.info.st_mtim.tv_nsec=stamp%1000000000;
++			}
+ 			snap.pending.push_back(item);
+ 		}
+ 		break;

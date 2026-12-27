@@ -30,6 +30,10 @@ From the runtime tree with the matching XNU self-image, follow the
 5. Closing a modified document or pressing Ctrl+Q offers Save, Cancel
    and Discard. Escape cancels. Quit in the Dock ends the **whole**
    session, including this virtual machine; it is not a save command.
+6. In Work, select one file. Press F2 or right-click and choose Rename.
+   Use Enter to accept or Escape to cancel. Delete opens a separate
+   confirmation. Its name is read-only, Enter does not remove anything,
+   and only the Delete button commits the removal. There is no trash.
 
 The Work bar uses Syllable's own Button, TextView and StringView in the
 existing AEditWindow. This is not a general file requester. Only one
@@ -170,6 +174,24 @@ edited source fails with ESTALE and has no directory event. A successful
 move emits a paired IN_MOVED_FROM and IN_MOVED_TO; deletion emits IN_DELETE.
 This is an optimistic concurrency check, not a new authority or an
 alternative to the ordinary POSIX rename and unlink calls.
+
+For the Writer image the build relinks the same pinned FileBrowser with
+the Syllable text and clipboard providers. The directory controller
+includes the original identity in the icon data. The name field and
+selection remain on the Window thread; only the Application looper
+can consume the pending operation. A conflicting destination leaves
+the rename prompt open. A stale selection disables confirmation and
+refreshes the folder. The [file command session](evidence/syllable-work-20261227/writer-entries.json)
+checks 22 more full scanouts, including a stale delete after an external
+Bash overwrite, a valid removal, and readback by the console after logout.
+
+The AppServer limits pending paint requests to five per window. Until
+an event is actually sent, its damage stays pending on the layer. Paint
+acknowledgments open the next batch. If a nonblocking send fails, the
+main loop checks the current tree again rather than retaining stale
+layer pointers. The operation session also checks the deferral counters
+and window teardown. The standalone FileBrowser image does not include
+the extra controls.
 
 ## Scope
 

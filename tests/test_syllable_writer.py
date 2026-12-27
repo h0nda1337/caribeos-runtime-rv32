@@ -22,6 +22,13 @@ class WorkTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,"unverified Work"):
                 runner["build_receipt"](record,"writer")
             record["patches"][patch_name]="sha"
+        with self.assertRaisesRegex(RuntimeError,"file commands"):
+            runner["build_receipt"](record,"writer")
+        record["images"]["WorkBrowser-session.elf"]="z"
+        for name in ("desktop-entries.patch","desktop-paint.patch"):
+            with self.assertRaisesRegex(RuntimeError,"file commands"):
+                runner["build_receipt"](record,"writer")
+            record["patches"][name]="sha"
         watch="browser-watch.patch"
         provider={"patches":{watch:runner["sha"](runner["PATCHES"]/watch)},
                   "browserAdapter":runner["browser_adapter"]()}

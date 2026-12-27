@@ -60,10 +60,16 @@
                               "ports/syllable/server-native/caribe_save_bar.h",
                               "ports/syllable/server-native/caribe_workfile.h",
                               "ports/syllable/server-native/caribe_watch.h",
+                              "ports/syllable/server-native/caribe_name_field.h",
+                              "ports/syllable/server-native/caribe_entries.h",
+                              "ports/syllable/server-native/caribe_entry_bar.h",
+                              "ports/syllable/server-native/caribe_paint.h",
                               "userland/syllable_editor.cpp",
                               "scripts/syllable_studio.py",
                               "scripts/syllable_writer.py",
                               "scripts/syllable_writer_edge.py",
+                              "scripts/syllable_entries.py",
+                              "tests/test_syllable_entries.py",
                               "tests/test_syllable_writer.py",
                               "tests/test_syllable_studio.py",
                               "scripts/test-syllable-tools.py",
@@ -425,6 +431,16 @@
                                           "path": "ports/syllable/server-patches/desktop-clock.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",
                                           "reason": "Adaptations of Syllable DockClock retain its GPL-2.0-or-later terms, not runtime BSD."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-paint.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "The Syllable Layer and server loop retain upstream GNU Library GPL version 2 terms."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-entries.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "The FileBrowser and IconDirectoryView adaptations retain upstream GNU Library GPL version 2 terms."
                                       },
                                       {
                                           "path": "ports/syllable/server-patches/desktop-flow.patch",

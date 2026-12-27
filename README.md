@@ -28,7 +28,8 @@ use the matching `develop/syllable-native-v0.2` kernel and runtime. Build
 with `.\testproject.ps1 -Mode writer-check`, then start
 `.\testproject.ps1 -Mode writer -Smp 2`. Open AEdit from the Dock,
 type a note, press Ctrl+S and choose a name. Open **Work** on the
-desktop or run `cat Desktop/Work/note.txt` in Terminal. **Work is RAM
+desktop or run `cat Desktop/Work/note.txt` in Terminal. Right-click a
+file in Work to rename it or confirm a deletion. **Work is RAM
 only: quitting the VM loses these documents.** Neither HFS+ nor the
 initrd is modified by the guest.
 

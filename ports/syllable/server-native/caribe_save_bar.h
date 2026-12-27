@@ -2,40 +2,17 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #pragma once
 #include "caribe_editor.h"
+#include "caribe_name_field.h"
 #include <gui/button.h>
 #include <gui/stringview.h>
 #include <gui/textview.h>
 #include <gui/window.h>
 
 namespace caribe_editor {
-class NameField final : public os::TextView {
-public:
-    NameField():TextView(os::Rect(0,0,120,22),"work_name","") {
-        // Keep one extra character so an overlong paste cannot silently
-        // become a different, valid file name at the 63-byte boundary.
-        SetMaxLength(caribe_work::capacity);
-        SetMaxUndoSize(256);
-    }
-    void KeyDown(const char *text,const char *raw,uint32 quals) override {
-        if(*text==os::VK_ENTER || *text==os::VK_ESCAPE) {
-            if(!(quals & os::QUAL_REPEAT))
-                GetWindow()->PostMessage(*text==os::VK_ENTER ? Accept : Cancel,GetWindow());
-            return;
-        }
-        if((quals & os::QUAL_CTRL) && (*raw=='a' || *raw=='A')) {
-            SelectAll(false);
-            Invalidate();
-            Flush();
-            return;
-        }
-        TextView::KeyDown(text,raw,quals);
-    }
-};
-
 // All controls are real Syllable child views sharing the existing window and
 // looper. No nested modal loop, extra top-level worker or filesystem handle.
 class SaveBar final : public os::View {
-    NameField *field_;
+    caribe_work::NameField *field_;
     os::Button *save_,*cancel_,*discard_;
     bool closing_=false;
     void layout() {
@@ -49,7 +26,7 @@ public:
     explicit SaveBar(os::Window *target)
         :View(os::Rect(0,0,511,30),"work_save") {
         AddChild(new os::StringView(os::Rect(6,4,88,26),"work_label","Work (RAM)"));
-        AddChild(field_=new NameField);
+        AddChild(field_=new caribe_work::NameField(Accept,Cancel));
         auto button=[&](const char *label,uint32 code) {
             auto *b=new os::Button(os::Rect(0,0,64,24),label,label,new os::Message(code));
             b->SetTarget(target);

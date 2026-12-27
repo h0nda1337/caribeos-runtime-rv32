@@ -295,6 +295,11 @@ The FileBrowser watch patch adapts the Application (Arno Klenke, 2003)
 and libsyllable IconDirectoryView (Kurt Skauen, 1999-2001, and The Syllable
 Team, 2003). Both retain their GNU Library GPL version 2 terms. The
 separate native XNU event adapter is original CaribeOS code.
+The Writer-only browser links the adapted FileBrowser and IconDirectoryView
+with the same Syllable TextView, Button, Window, menu and clipboard
+providers used by AEdit. The file command and AppServer damage-delivery
+patches are derived changes, not part of the BSD grant. See the original
+source headers for the applicable terms.
 
 The terminal profile additionally compiles the upstream
 `system/apps/utils/aterm/tview.cpp` (Kurt Skauen, GPL-2.0-or-later) and

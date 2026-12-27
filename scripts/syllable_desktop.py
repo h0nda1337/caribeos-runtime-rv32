@@ -9,14 +9,14 @@ import struct
 import subprocess
 import tempfile
 from pathlib import Path
-from syllable_apps import BASE, FB, GIT, OUT, PATCHES, REV, ROOT, Build, check, sha
+from syllable_apps import BASE, FB, GIT, OUT, PATCHES, REV, ROOT, Build, browser_headers, check, sha
 from syllable_editor import AEDIT, editor as build_editor
 from syllable_filebrowser import catalog_header, catalog_ids, encode_catalog, resource_bytes, undefined_symbols
 
 DESK=OUT/"session"
 SRC="system/apps/desktop/"
 ATERM="system/apps/utils/aterm"
-PARTS=("services","desktop","supervisor","dock","keymap","terminal","editor")
+PARTS=("services","desktop","supervisor","dock","keymap","terminal","editor","entries")
 KEYMAP={"system/apps/utils/keymapconv/keymapconv.cpp":"keymapconv.cpp",
         "system/sys/include/appserver/keymap.h":"appserver/keymap.h",
         "system/other/keymaps/American.map":"American.map"}
@@ -35,7 +35,7 @@ def session_receipt(serial,smp,secure,live=False,*,dock=False):
                                            "IconView: label measurement failed","Error: Looper::_Loop()","panic(cpu)",
                                            "bar close delivery failed","save completion delivery failed",
                                            "[FileBrowser] watch read error=","[FileBrowser] watch unavailable",
-                                           "directory delivery failed")):
+                                           "directory delivery failed","operation delivery failed")):
         raise RuntimeError("guest fault, rendering or cleanup failure")
     for marker in ("HFS+ native boot via virtio-blk","MMU Sv32","[Desktop] window worker joined PASS",
                    "[session] all clients reaped, shared areas back to baseline PASS",
@@ -194,10 +194,12 @@ class SessionBuild(Build):
         units=("server","swindow","fontnode","input")
         for name in units:
             shutil.copyfile(BASE/(name+".cpp"),DESK/(name+".cpp"))
-        check(OUT/"sapplication.cpp",self.base["units"]["sapplication.cpp"]["sourceSha256"])
-        shutil.copyfile(OUT/"sapplication.cpp",DESK/"sapplication.cpp")
+        for item in ("sapplication.cpp","layer.cpp"):
+            check(OUT/item,self.base["units"][item]["sourceSha256"])
+            shutil.copyfile(OUT/item,DESK/item)
         self.apply("protocol")
         self.apply("flow")
+        self.apply("paint")
         adapters=[]
         for name in ("caribe_tasks","caribe_clipboard"):
             source=ROOT/"ports/syllable/server-native"/(name+".cpp")
@@ -206,7 +208,7 @@ class SessionBuild(Build):
             key="taskAdapter" if name=="caribe_tasks" else "clipboardAdapter"
             self.record[key]={p.name:sha(p) for p in (source,source.with_suffix(".h"))}
         display=ROOT/"ports/syllable/server-native/caribe_display.cpp"
-        overrides={name+".o":DESK/(name+".cpp") for name in ("sapplication",*units)}
+        overrides={name+".o":DESK/(name+".cpp") for name in ("sapplication","layer",*units)}
         overrides["caribe_display.o"]=display
         self.record["displayAdapter"]={p.name:sha(p) for p in (display,display.with_suffix(".h"))}
         self.server(DESK,overrides,adapters)
@@ -246,6 +248,41 @@ class SessionBuild(Build):
 
     def editor(self):
         build_editor(self)
+
+    def entries(self):
+        # Keep standalone FileBrowser and all read-only regression images
+        # on their smaller provider set. Writer shares AEdit's real widgets.
+        folder=DESK/"workbrowser"
+        folder.mkdir(exist_ok=True)
+        if self.base.get("browserHeaders")!=browser_headers():
+            raise ValueError("stale adapted FileBrowser headers; rebuild syllable_apps.py")
+        for item in ("main.cpp","application.cpp","application.h","mainwindow.cpp","mainwindow.h",
+                     "messages.h","toolbar.h"):
+            src=OUT/"filebrowser"/item
+            if item.endswith(".cpp"):
+                check(src,self.base["units"]["filebrowser/"+item]["sourceSha256"])
+            shutil.copyfile(src,folder/item)
+        check(OUT/"gui/icondirview.cpp",self.base["units"]["gui/icondirview.cpp"]["sourceSha256"])
+        shutil.copyfile(OUT/"gui/icondirview.cpp",folder/"icondirview.cpp")
+        shutil.copyfile(ROOT/"ports/syllable/server-native/caribe_directory.cpp",folder/"caribe_directory.cpp")
+        self.apply("entries")
+        compiler=list(self.compiler)
+        try:
+            self.compiler[2:2]=["-I"+str(DESK/"editor/include"),"-I"+str(OUT/"filebrowser"),
+                                "-I"+str(OUT/"gui"),"-DCARIBE_SYLLABLE_ENTRIES"]
+            objects=[self.compile(folder/(name+".cpp")) for name in
+                     ("main","application","mainwindow","icondirview","caribe_directory")]
+            for name in ("font","gui/imagebutton","gui/popupmenu","gui/iconview","storage/memfile",
+                         "filebrowser/toolbar","session/editor/gui/textview","session/editor/gui/scrollbar",
+                         "session/editor/gui/stdbitmaps","session/editor/gui/button","session/editor/util/clipboard",
+                         "session/editor/window","session/editor/menu"):
+                obj=OUT/(name+".o")
+                record=self.record if name.startswith("session/") else self.base
+                check(obj,record["units"][name+".cpp"]["objectSha256"])
+                objects.append(obj)
+            self.link("WorkBrowser",objects,FB/"FileBrowser.aresources")
+        finally:
+            self.compiler=compiler
 
     def keymap(self):
         folder=DESK/"keymap"
