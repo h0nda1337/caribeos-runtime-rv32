@@ -1132,6 +1132,7 @@ build/initrd-tools.img build/initrd-terminal.img build/initrd-studio.img: build/
 build/initrd-tools.img: Makefile build/initrd.img build/caribe-tools.elf build/desktop_abi_probe.elf build/clock_probe.elf
 build/initrd-local.img: Makefile build/initrd.img build/local_socket_probe.elf build/local_rights_probe.elf
 build/initrd-shared.img: Makefile build/initrd.img build/memfd_probe.elf
+build/work_probe.o: include/uapi/caribe_work.h
 build/initrd-work.img: Makefile build/initrd.img build/work_probe.elf LICENSE
 build/initrd-events.img: Makefile build/initrd.img build/event_probe.elf
 build/initrd-pty.img: build/initrd.img build/pty_probe.elf

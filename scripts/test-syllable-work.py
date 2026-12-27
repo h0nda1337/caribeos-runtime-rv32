@@ -22,6 +22,7 @@ def check_probe(trace, enabled):
         "[work] opt-in Work root noexec names initrd protected PASS",
         "[work] openat umask dup append iov rollback seek sparse truncate sync PASS",
         "[work] rename replace old OFD readlink deleted final close PASS",
+        "[work] unnamed publish create-only stale conflict rollback PASS",
         "[work] EMFILE rollback slots=16 ENOSPC enumeration reclaim PASS",
         "[work] shared directory cursor small buffer holes rewind PASS",
         f"[work] child={pids[1]} exec CLOEXEC append=512 contiguous ordered PASS",

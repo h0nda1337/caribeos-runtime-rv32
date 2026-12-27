@@ -41,6 +41,10 @@ output includes timings; the verifier checks state, not a fixed UART hash.
   rename, unlink, close-on-exec and unlinked descriptor metadata.
   Process, pipe, page-map and OFD deltas must balance. All three Work
   counters must return to zero.
+- The guarded publish test writes an unnamed file, rejects malformed
+  requests and a duplicate create, changes the original in place, then
+  attempts to save against the stale version. It also covers replacement
+  by a different inode, abandoned staging and descriptor reuse.
 
 ## Scope
 

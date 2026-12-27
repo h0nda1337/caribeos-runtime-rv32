@@ -9,6 +9,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
+#include <include/uapi/caribe_work.h>
 #include <sys/stat.h>
 #include <sys/statfs.h>
 #include <sys/syscall.h>
@@ -167,6 +169,58 @@ static void replace(void)
     expect(now,"two");
     CHECK(!close(now) && !close(first) && !close(d));
     puts("[work] rename replace old OFD readlink deleted final close PASS");
+}
+
+static uint64_t version(const struct stat *st)
+{
+    return (uint64_t)st->st_mtim.tv_sec*1000000000U+st->st_mtim.tv_nsec;
+}
+
+static void guarded_publish(void)
+{
+    struct caribe_work_publish request={.abi=CARIBE_WORK_ABI,.name="save.note"};
+    struct stat old,next;
+    int draft=open(".",O_TMPFILE|O_RDWR|O_CLOEXEC,0600);
+    CHECK(draft>=0 && (fcntl(draft,F_GETFD)&FD_CLOEXEC));
+    CHECK(write(draft,"first",5)==5 && !fstat(draft,&old) && !old.st_nlink);
+    CHECK(!count_names(".",NULL));
+    ERROR(ioctl(draft,CARIBE_WORK_PUBLISH,BAD),EFAULT);
+    request.abi++;
+    ERROR(ioctl(draft,CARIBE_WORK_PUBLISH,&request),EINVAL);
+    request.abi--;
+    strcpy(request.name,"../escape");
+    CHECK(ioctl(draft,CARIBE_WORK_PUBLISH,&request)==-1);
+    memset(request.name,0xff,sizeof(request.name));
+    ERROR(ioctl(draft,CARIBE_WORK_PUBLISH,&request),EINVAL);
+    memset(request.name,0,sizeof(request.name));
+    strcpy(request.name,"save.note");
+    CHECK(!ioctl(draft,CARIBE_WORK_PUBLISH,&request));
+    ERROR(ioctl(draft,CARIBE_WORK_PUBLISH,&request),EINVAL);
+    CHECK(!stat(request.name,&next) && next.st_ino==old.st_ino && version(&next)==version(&old));
+    int second=open(ROOT,O_TMPFILE|O_RDWR,0600);
+    CHECK(second>=0 && write(second,"second",6)==6 && !fsync(second));
+    ERROR(ioctl(second,CARIBE_WORK_PUBLISH,&request),EEXIST);
+    request.expected_ino=old.st_ino;
+    request.expected_mtime_ns=version(&old);
+    int external=open(request.name,O_WRONLY);
+    CHECK(external>=0 && pwrite(external,"X",1,0)==1 && !close(external));
+    ERROR(ioctl(second,CARIBE_WORK_PUBLISH,&request),ESTALE);
+    expect(draft,"Xirst");
+    CHECK(!stat(request.name,&next) && old.st_ino==next.st_ino && version(&next)>version(&old));
+    request.expected_mtime_ns=version(&next);
+    CHECK(!ioctl(second,CARIBE_WORK_PUBLISH,&request));
+    expect(draft,"Xirst");
+    int third=open(ROOT,O_TMPFILE|O_RDWR,0600);
+    CHECK(third>=0 && write(third,"unsaved",7)==7);
+    ERROR(ioctl(third,CARIBE_WORK_PUBLISH,&request),ESTALE);
+    CHECK(!close(third) && count_names(".",NULL)==1);
+    int current=open(request.name,O_RDONLY);
+    CHECK(current>=0);
+    expect(current,"second");
+    CHECK(!close(current) && !unlink(request.name) && !close(second));
+    ERROR(ioctl(draft,CARIBE_WORK_PUBLISH,&request),EINVAL);
+    CHECK(!close(draft) && !count_names(".",NULL));
+    puts("[work] unnamed publish create-only stale conflict rollback PASS");
 }
 
 static void capacity(void)
@@ -352,6 +406,7 @@ int main(int argc,char **argv)
     boundaries(1);
     io();
     replace();
+    guarded_publish();
     capacity();
     directory();
     concurrent();

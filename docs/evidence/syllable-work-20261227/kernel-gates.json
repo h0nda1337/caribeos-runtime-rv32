@@ -5,10 +5,10 @@
       "profile": "opensbi-smp2-base",
       "firmware": "OpenSBI v1.7",
       "collision": {
-        "initrd": "d5c52fcf0238d9106aa59a8d065a95d776bb1552507c3d490b76aa204e66ee9f",
-        "serialSha256": "7b1aef7eb31baefb0e9e4c232fd839258f664e1b56c8efa9a66431c4e7e6a47c"
+        "initrd": "aac650946d43b22075a43f2ef49b00f3fb1bc9d451185e191cf4e3f8bfad98e1",
+        "serialSha256": "ae9fc1c4f29336deceb5626e0ca64afb86648f172ba6d820edbef13f41b369fc"
       },
-      "serialSha256": "c077f81cfd58684abe05f9a31faa6c6188b7e25c413b979831b6811417f88ca6",
+      "serialSha256": "b799bcbecf78a280b90a16f04a2a88a94c8f634f3302afc4458cdabbef72ca23",
       "rounds": 32,
       "ofd_alloc": 160,
       "ofd_free": 160,
@@ -20,44 +20,44 @@
     {
       "profile": "opensbi-smp1",
       "firmware": "OpenSBI v1.7",
-      "serialSha256": "53402764fae6404f7a8be70a8a24dfd82e414e932869bf0c82282427e6b42882",
+      "serialSha256": "c045f55bec30a5607eb661abedfc4b62ab5222ecae25e75086d90c32593ad9a7",
       "rounds": 32,
-      "ofd_alloc": 8032,
-      "ofd_free": 8032,
+      "ofd_alloc": 8288,
+      "ofd_free": 8288,
       "ofd_retain": 1472,
-      "ofd_release": 9504,
+      "ofd_release": 9760,
       "pmap_created": 160,
       "process_reaped": 96
     },
     {
       "profile": "opensbi-smp2",
       "firmware": "OpenSBI v1.7",
-      "serialSha256": "f2d4ddba0872e3be2947f1523d73366cd943184f417a097518850b186aee8cc9",
+      "serialSha256": "83161d5727b5371ab3a5b7b48c8b7b2b7abc3bbeb6eb85d02328fae292e3ceb5",
       "rounds": 32,
-      "ofd_alloc": 8032,
-      "ofd_free": 8032,
+      "ofd_alloc": 8288,
+      "ofd_free": 8288,
       "ofd_retain": 1472,
-      "ofd_release": 9504,
+      "ofd_release": 9760,
       "pmap_created": 160,
       "process_reaped": 96
     },
     {
       "profile": "securesbi-smp2",
       "firmware": "OpenSBI v1.9-securesbi-v0.1.0-dev",
-      "serialSha256": "c3a74a6c1cbfdbdb9674b03c9577a041648d7c5db0a8aab4e06e0406c9dbcce7",
+      "serialSha256": "582c0a21b6f9f350456873307e60ea55d8367859c4a8a45d8bcdafd7cb79fc60",
       "rounds": 32,
-      "ofd_alloc": 8032,
-      "ofd_free": 8032,
+      "ofd_alloc": 8288,
+      "ofd_free": 8288,
       "ofd_retain": 1472,
-      "ofd_release": 9504,
+      "ofd_release": 9760,
       "pmap_created": 160,
       "process_reaped": 96
     }
   ],
   "rounds": 32,
-  "kernel": "67af62b7403dac2d9ce85c86c67e733573766495acea399f1a8f795a858808be",
+  "kernel": "5ef3b0bf39fd3a0b5263e306522291b877e21ec5820a24f59ea62b1232870220",
   "boot": "778363ae468019030c9f94280cdb5c8254e38cfea6b1392b6cba31099082278e",
-  "initrd": "856ff3172dfcd53dc5e5dee36d2ee849e7bed4ae9ee0d9a1ed964b8adfa856a3",
-  "disk": "f060c45d3d11fbc356ef70ad2cc4feb76bbadff7e9d2b5394102d6a20faa2b7e",
+  "initrd": "ee2b1b09bce04632d30e7678ef702fc32783a80fcaf82a33e02046637cb56046",
+  "disk": "fcce30266c93a84efb982df82e89870a05eec69603f1944ad4d72f84c4f060b2",
   "secureFirmware": "1dfef056a1771c777c77379b627d2a725e7d5c2d69d386af27c7ae712a61ad33"
 }

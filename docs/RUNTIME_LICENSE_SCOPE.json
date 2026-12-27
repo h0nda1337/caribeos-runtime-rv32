@@ -33,6 +33,7 @@
                               "scripts/test-syllable-work.py",
                               "tests/test_syllable_work.py",
                               "userland/work_probe.c",
+                              "include/uapi/caribe_work.h",
                               "tests/test_syllable_events.py",
                               "userland/event_probe.c",
                               "scripts/test-syllable-shared.py",
