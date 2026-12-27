@@ -63,6 +63,7 @@ def editor(build):
     shutil.copyfile(OUT/"menu.cpp",DESK/"editor/menu.cpp")
     build.apply("editor")
     build.apply("work")
+    build.apply("logout")
     flags=list(build.compiler)
     try:
         build.compiler[2:2]=["-I"+str(DESK/"editor/include"),"-I"+str(DESK/"aedit")]

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include "caribe_session.h"
 #include "caribe_document.h"
+#include "caribe_logout.h"
+#include "caribe_workfile.h"
 #include "caribe_tasks.h"
 #include "caribe_surface.h"
 #include <atheos/messages.h>
@@ -177,7 +179,10 @@ int main(int argc,char **argv) {
     Child server{"AppServer","/bin/appserver"};
     bool ok=server.start() && server.wait_server() && (with_dock ? dock.start() : desktop.start());
     bigtime_t stop_deadline=0;
+    const bool protect_edits=has_editor && caribe_work::available();
+    caribe_logout::Review review;
     while(ok) {
+        review.expire(editor.pid);
         // An exec can still be registering its Application port when Logout
         // arrives. Accept registrations, but no more launches, during the drain.
         if(stop_deadline) {
@@ -218,6 +223,11 @@ int main(int argc,char **argv) {
                     } else if(source==&desktop && has_terminal && !stop_deadline && !terminal.pid) {
                         ok=terminal.start();
                     }
+                } else if(!stop_deadline && source==&editor && source->events>0 && !peer.events) {
+                    if(review.accept(peer.pid,code,bytes,size)) {
+                        ok=editor.stop();
+                        if(ok) stop_deadline=get_system_time()+5000000;
+                    }
                 } else if(!stop_deadline && source->events>0 && !peer.events &&
                           code==caribe_session::Edit && has_editor && !editor.pid) {
                     if(source==&dock && !size) ok=editor.start();
@@ -236,7 +246,8 @@ int main(int argc,char **argv) {
                     if(source==&dock && code==caribe_session::Logout && !size) {
                         caribe_session::record("[session] logout requested by Dock pid=%d\n",source->pid);
                         fflush(stdout);
-                        stop_deadline=get_system_time()+5000000;
+                        if(protect_edits && editor.pid) review.begin(editor.pid,editor.events);
+                        else stop_deadline=get_system_time()+5000000;
                     }
                 }
             }

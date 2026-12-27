@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #pragma once
 #include "caribe_workfile.h"
+#include "caribe_logout.h"
 #include <atomic>
 #include <util/application.h>
 
@@ -16,6 +17,9 @@ enum : uint32 {
 enum Phase : unsigned { Idle, Queued, Writing, Done };
 inline bool enabled=false;
 inline std::atomic<unsigned> phase{Idle};
+// Only the window reading the live document can approve a shutdown.
+enum ReviewState : unsigned { Clear, Waiting, Inspecting, Veto, Approved };
+inline std::atomic<unsigned> review{Clear};
 inline struct Job {
     char name[caribe_work::capacity];
     caribe_document::Buffer data;

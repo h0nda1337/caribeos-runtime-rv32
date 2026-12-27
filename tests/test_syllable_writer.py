@@ -15,7 +15,7 @@ with patch.object(sys,"path",[str(SCRIPTS),*sys.path]):
 
 
 class WorkTests(unittest.TestCase):
-    def test_profile_needs_both_patches(self):
+    def test_profile_requires_verified_session_and_file_commands(self):
         self.assertEqual(runner["profile_name"](["--matrix","--writer"]),"writer")
         record={"images":{"Terminal.elf":"x","AEdit-session.elf":"y"},"sources":{},"patches":{}}
         for patch_name in ("desktop-work.patch","desktop-flow.patch"):
@@ -25,7 +25,7 @@ class WorkTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,"file commands"):
             runner["build_receipt"](record,"writer")
         record["images"]["WorkBrowser-session.elf"]="z"
-        for name in ("desktop-entries.patch","desktop-paint.patch"):
+        for name in ("desktop-entries.patch","desktop-paint.patch","desktop-logout.patch"):
             with self.assertRaisesRegex(RuntimeError,"file commands"):
                 runner["build_receipt"](record,"writer")
             record["patches"][name]="sha"

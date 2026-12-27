@@ -335,7 +335,8 @@ its Library GPL version 2 notice (Kurt Skauen, 1999-2001).
 
 The original runtime adapter, document checks, supervisor and test code
 are separate from the derived changes in `desktop-editor.patch`,
-`desktop-work.patch` and `desktop-flow.patch`. The
+`desktop-work.patch`, `desktop-logout.patch` (AEdit window review,
+GPL-2.0-or-later) and `desktop-flow.patch`. The
 BSD-2-Clause grant does not relicense those changes. The build records
 source and patch digests locally; no editor binary or extracted art is
 included here. As above, check all notices, source and relinking duties

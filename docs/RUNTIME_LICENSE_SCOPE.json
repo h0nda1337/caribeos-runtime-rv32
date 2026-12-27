@@ -64,11 +64,14 @@
                               "ports/syllable/server-native/caribe_entries.h",
                               "ports/syllable/server-native/caribe_entry_bar.h",
                               "ports/syllable/server-native/caribe_paint.h",
+                              "ports/syllable/server-native/caribe_logout.h",
                               "userland/syllable_editor.cpp",
                               "scripts/syllable_studio.py",
                               "scripts/syllable_writer.py",
                               "scripts/syllable_writer_edge.py",
                               "scripts/syllable_entries.py",
+                              "scripts/syllable_logout.py",
+                              "tests/test_syllable_logout.py",
                               "tests/test_syllable_entries.py",
                               "tests/test_syllable_writer.py",
                               "tests/test_syllable_studio.py",
@@ -431,6 +434,11 @@
                                           "path": "ports/syllable/server-patches/desktop-clock.patch",
                                           "classification": "DERIVED_SOURCE_PATCH",
                                           "reason": "Adaptations of Syllable DockClock retain its GPL-2.0-or-later terms, not runtime BSD."
+                                      },
+                                      {
+                                          "path": "ports/syllable/server-patches/desktop-logout.patch",
+                                          "classification": "DERIVED_SOURCE_PATCH",
+                                          "reason": "The AEdit window logout changes retain AEdit's GPL-2.0-or-later terms."
                                       },
                                       {
                                           "path": "ports/syllable/server-patches/desktop-paint.patch",

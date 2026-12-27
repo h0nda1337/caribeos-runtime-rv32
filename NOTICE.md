@@ -241,6 +241,8 @@ The Studio profile additionally builds Syllable AEdit 2.3 by Kristian Van
 Der Vliet and Jonas Jarvoll (GPL-2.0-or-later). Its icons, catalogs and
 libsyllable dependencies retain their original terms. The CaribeOS grant
 does not apply to the linked editor, the upstream changes or the assets.
+The window changes for Dock quit review retain AEdit's GPL-2.0-or-later
+terms. They are separate from the native session supervisor.
 The Work save controls use original libsyllable Button, TextView and
 Window code. These and the AppServer input changes retain the upstream
 GNU Library GPL version 2 notices, separate from the native Work adapter.

@@ -21,6 +21,14 @@ namespace {
 class Editor final : public os::Application {
     caribe_work::Document file_;
     AEditWindow *window_=nullptr;
+    int32 ticket_=0;
+
+    void respond(bool clean) {
+        const uint32 code=clean ? caribe_logout::Leave : caribe_logout::Stay;
+        if(caribe_peer_send(caribe_session::listener(),code,&ticket_,sizeof(ticket_),200000,0,0))
+            caribe_session::record("[AEdit] logout response deferred\n");
+        caribe_editor::review.store(caribe_editor::Clear);
+    }
 public:
     Editor():Application("application/x-vnd.syllable-AEdit") {
         if(!SetCatalog("aedit.catalog")) throw std::runtime_error("missing aedit.catalog");
@@ -32,6 +40,19 @@ public:
     }
     void HandleMessage(os::Message *message) override {
         using namespace caribe_editor;
+        if(enabled && message->GetCode()==caribe_logout::Ask) {
+            int32 ticket=0;
+            if(!window_ || message->FindInt32("ticket",&ticket) || ticket<=0 || review.load()!=Clear) return;
+            ticket_=ticket;
+            review.store(Waiting);
+            if(window_->PostMessage(caribe_logout::Inspect,window_)) respond(false);
+            return;
+        }
+        if(enabled && message->GetCode()==caribe_logout::Decide) {
+            unsigned decision=review.load();
+            if(decision==Approved || decision==Veto) respond(decision==Approved);
+            return;
+        }
         if(message->GetCode()==Submit) {
             unsigned expected=Queued;
             if(!enabled || !window_ || !phase.compare_exchange_strong(expected,Writing)) return;

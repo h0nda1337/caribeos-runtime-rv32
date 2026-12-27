@@ -91,7 +91,7 @@ def build_receipt(record,profile,provider=None):
         raise RuntimeError("unverified Work profile: run writer-check")
     if profile=="writer":
         if ("WorkBrowser-session.elf" not in record["images"] or
-                not {"desktop-entries.patch","desktop-paint.patch"}<=record["patches"].keys()):
+                not {"desktop-entries.patch","desktop-paint.patch","desktop-logout.patch"}<=record["patches"].keys()):
             raise RuntimeError("unverified Work file commands: run writer-check")
         watch="browser-watch.patch"
         if (not provider or provider.get("patches",{}).get(watch)!=sha(PATCHES/watch) or
@@ -201,8 +201,10 @@ def main():
             if args.writer and args.matrix:
                 from syllable_writer_edge import session as writer_edge
                 from syllable_entries import session as entries
+                from syllable_logout import session as logout
                 runs[-1]["edge"]=writer_edge(disk,dest/"edge",smp,bios)
                 runs[-1]["entries"]=entries(disk,dest/"entries",smp,bios)
+                runs[-1]["logout"]=logout(disk,dest/"logout",smp,bios)
             print(name,"PASS",flush=True)
     for name,path in inputs.items(): check(path,digests[name])
     result.write_text(json.dumps({"result":"PASS","runs":runs,"live":args.live,

@@ -28,8 +28,11 @@ From the runtime tree with the matching XNU self-image, follow the
    the original text in AEdit and save. The editor now asks for a different
    name. Save as `copy.txt` and compare the files with `cat`.
 5. Closing a modified document or pressing Ctrl+Q offers Save, Cancel
-   and Discard. Escape cancels. Quit in the Dock ends the **whole**
-   session, including this virtual machine; it is not a save command.
+   and Discard. Escape cancels. In Writer, Quit in the Dock asks AEdit
+   first. An unsaved edit or an unfinished Save As cancels the quit.
+   Finish the edit or explicitly discard it, then choose Quit again.
+   A successful Quit ends the **whole** session including the VM.
+   Even saved files in Work disappear when the VM ends.
 6. In Work, select one file. Press F2 or right-click and choose Rename.
    Use Enter to accept or Escape to cancel. Delete opens a separate
    confirmation. Its name is read-only, Enter does not remove anything,
@@ -65,7 +68,8 @@ Popup menu dismissal runs on the menu bar's owning looper.
 The writer matrix uses the real QEMU keyboard and tablet, private HFS+
 images, the production session and separate 800x600 RGB references for
 the [main session](evidence/syllable-work-20261227/writer-scanouts.json)
-and [name limits](evidence/syllable-work-20261227/writer-boundaries.json).
+and [name limits](evidence/syllable-work-20261227/writer-boundaries.json),
+plus the file command and logout sessions below.
 Each expected screen must match twice. After logout the independent
 serial Bash checks the files again before process, descriptor, memory
 and Work accounting is verified. Traces, images and the report are in
@@ -192,6 +196,24 @@ main loop checks the current tree again rather than retaining stale
 layer pointers. The operation session also checks the deferral counters
 and window teardown. The standalone FileBrowser image does not include
 the extra controls.
+
+## Quit Review
+
+The supervisor asks the registered editor about a Dock quit. The AEdit
+window looper, which owns the buffer and save controls, checks for
+edits, pending prompts and in-flight saves. It posts the decision to its
+controller before painting any new prompt. The controller replies over
+native IPC. The supervisor accepts a single response from the current
+editor's XNU-reported PID with the matching ticket within five seconds.
+Losing the request or response cannot approve a quit. A clean buffer is
+held read-only for teardown, with a seven-second fallback if the quit
+does not complete. This is not recovery from a crash or a VM reset.
+
+The [logout session](evidence/syllable-work-20261227/writer-logout.json)
+keeps FileBrowser watching Work, cancels once with dirty text and again
+partway through entering a name, then completes the name and saves.
+The third request must close the same editor normally. The serial shell
+checks both lines, including the last line without a newline.
 
 ## Scope
 

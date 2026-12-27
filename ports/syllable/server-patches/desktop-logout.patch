@@ -1,0 +1,66 @@
+--- a/aedit/appwindow.h
++++ b/aedit/appwindow.h
+@@ -64,6 +64,7 @@
+ 		AEditWindow(const os::Rect& cFrame, char* path, char* text);
+ 		~AEditWindow();
+ 		virtual void HandleMessage( os::Message* pcMessage );
++		void TimerTick(int) override;
+ 		virtual bool OkToQuit(void);
+ 		virtual void FrameSized( const os::Point& cDelta );
+ 
+@@ -79,6 +80,7 @@
+ 		bool m_prompt = false;
+ 		bool m_closing = false;
+ 		bool m_copy = false;
++		bool m_leaving=false;
+ 		void Prompt(bool closing, bool copy);
+ 		void HidePrompt();
+ 		void StartSave(bool fromPrompt);
+--- a/aedit/appwindow.cpp
++++ b/aedit/appwindow.cpp
+@@ -235,11 +235,45 @@
+ 	Flush();
+ }
+ 
++void AEditWindow::TimerTick(int id)
++{
++	if(id!=caribe_logout::Thaw) { Window::TimerTick(id); return; }
++	if(m_leaving && pcCurrentBuffer) pcCurrentBuffer->GetEditView()->SetReadOnly(false);
++	m_leaving=false;
++}
++
+ void AEditWindow::HandleMessage(Message* pcMessage)
+ {
+ 	const auto code=pcMessage->GetCode();
+ 	if(code==caribe_menu::CloseBar) { pcMenuBar->WindowActivated(false); return; }
+ 	if(caribe_editor::enabled) {
++		if(code==caribe_logout::Inspect) {
++			unsigned expected=caribe_editor::Waiting;
++			if(!caribe_editor::review.compare_exchange_strong(expected,caribe_editor::Inspecting)) return;
++			const bool idle=caribe_editor::phase.load()==caribe_editor::Idle;
++			const bool clean=pcCurrentBuffer && !pcCurrentBuffer->NeedToSave();
++			const bool allow=idle && clean && !m_prompt && !m_leaving;
++			if(allow) {
++				// Protect the checked version until the supervisor closes us.
++				// Expire the hold even if the response or supervisor is lost.
++				m_leaving=true;
++				pcCurrentBuffer->GetEditView()->SetReadOnly(true);
++				AddTimer(this,caribe_logout::Thaw,caribe_logout::ReadOnlyLimit,true);
++			}
++			// Return the decision before a new prompt triggers synchronous layout.
++			caribe_editor::review.store(allow ? caribe_editor::Approved : caribe_editor::Veto);
++			if(Application::GetInstance()->PostMessage(caribe_logout::Decide))
++				caribe_editor::review.store(caribe_editor::Clear);
++			if(!allow && !m_leaving) {
++				MakeFocus();
++				if(idle && !clean && pcCurrentBuffer && !m_prompt) Prompt(true,false);
++				pcStatusBar->SetText("message",idle ? "Quit cancelled. Finish editing first." :
++				                    "Quit cancelled. Save in progress.");
++				Flush();
++			}
++			return;
++		}
++		if(m_leaving) { Window::HandleMessage(pcMessage); return; }
+ 		if(code==caribe_editor::Completed) { FinishSave(); return; }
+ 		if(code==M_MENU_FILE_SAVE || code==M_MENU_FILE_SAVE_AS ||
+ 		   code==caribe_editor::Accept || code==caribe_editor::Cancel ||
