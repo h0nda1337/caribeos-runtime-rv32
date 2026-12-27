@@ -55,6 +55,8 @@ They use separate XNU processes under Bash, not host sockets or the display serv
 Use `-Mode shared-check` to compare a separate RV32 client's shared-memory
 frame with the entire QEMU scanout, including the native area regressions.
 Use `-Mode events-check` for the [RV32 descriptor wait gates](docs/SYLLABLE_LOCAL.md#descriptor-waits).
+Use `-Mode work-check` for [volatile documents](docs/SYLLABLE_WORK.md),
+including Bash redirection, simultaneous readers and atomic replacement.
 
 Run `.\testproject.ps1 -Mode pty-check` for the [XNU pseudoterminal gates](docs/SYLLABLE_PTY.md).
 These launch an independent interactive GNU Bash in a separate controlling

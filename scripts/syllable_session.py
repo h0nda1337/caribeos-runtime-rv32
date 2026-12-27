@@ -27,7 +27,7 @@ def private_disk(kernel,initrd):
 
 @contextmanager
 def guest(disk,smp,bios,dest,display,visible=False,*,summarize=True,native_heap=True,native_pty=False,
-          exec_pool=False,desktop_limits=False,legacy_areas=False,rtc_base=None,dtb=None):
+          exec_pool=False,desktop_limits=False,legacy_areas=False,rtc_base=None,dtb=None,work=False):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1",0))
         listener.listen()
@@ -37,6 +37,7 @@ def guest(disk,smp,bios,dest,display,visible=False,*,summarize=True,native_heap=
         if native_pty: flags.append("native-pty")
         if exec_pool: flags.append("native-exec-pool")
         if desktop_limits: flags.append("native-desktop")
+        if work: flags.append("native-work")
         flags.append("process-gate-11")
         if display and not legacy_areas: flags.append("native-surfaces")
         if summarize: flags.append("cbx-blk-summary")
