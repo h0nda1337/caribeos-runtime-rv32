@@ -74,7 +74,7 @@ public:
         int done=waitpid(pid_,&status_,WNOHANG);
         if(!done || (done<0 && errno==EINTR)) return false;
         if(done!=pid_) { failed=true; return false; }
-        printf("[Terminal] reaped Bash pid=%d exit=%d signal=%d\n",pid_,
+        caribe_session::record("[Terminal] reaped Bash pid=%d exit=%d signal=%d\n",pid_,
                WIFEXITED(status_)?WEXITSTATUS(status_):-1,WIFSIGNALED(status_)?WTERMSIG(status_):0);
         fflush(stdout);
         if(WIFEXITED(status_) && WEXITSTATUS(status_)>=116 && WEXITSTATUS(status_)<=119 && !paints) failed=true;
@@ -176,7 +176,7 @@ class Terminal final : public Application {
                 finish("controlling session"); return;
             }
             checked_=true;
-            printf("[Terminal] PTY master child=%d sid=pgid=child\n",pid);
+            caribe_session::record("[Terminal] PTY master child=%d sid=pgid=child\n",pid);
             fflush(stdout);
         }
         // The PTY is a byte stream. Never feed a truncated UTF-8 character
@@ -211,7 +211,7 @@ public:
             winsize size{(unsigned short)(dims>>16),(unsigned short)dims,512,352};
             if(ioctl(shell_.master(),TIOCSWINSZ,&size)) { finish("TIOCSWINSZ"); return; }
             geometry_=dims;
-            printf("[Terminal] TermView columns=%u rows=%u\n",size.ws_col,size.ws_row);
+            caribe_session::record("[Terminal] TermView columns=%u rows=%u\n",size.ws_col,size.ws_row);
             fflush(stdout);
         }
         unsigned start=sent.load(std::memory_order_relaxed),offset=start%capacity;
@@ -249,13 +249,13 @@ int main() try {
     win->MakeFocus();
     app->attach(win);
     if(caribe_session::listener()>0) caribe_session::ready(app->GetMsgPort());
-    printf("[Terminal] controller=%d worker=%d shell=%d\n",int(getpid()),int(win->GetThread()),shell.pid());
+    caribe_session::record("[Terminal] controller=%d worker=%d shell=%d\n",int(getpid()),int(win->GetThread()),shell.pid());
     fflush(stdout);
     app.release()->Run();
     shell.stop();
     caribe_looper_flush_debug();
     if(Application::GetInstance() || caribe_syllable_threads_shutdown() || failed || !paints) return 3;
-    printf("[Terminal] window worker joined paints=%u keys=%u closed=%d PASS\n",paints.load(),sent.load(),int(closed));
+    caribe_session::record("[Terminal] window worker joined paints=%u keys=%u closed=%d PASS\n",paints.load(),sent.load(),int(closed));
     return 0;
 } catch(const std::exception &e) {
     fprintf(stderr,"[Terminal] %s errno=%d\n",e.what(),errno);

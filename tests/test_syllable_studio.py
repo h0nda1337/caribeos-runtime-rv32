@@ -87,6 +87,11 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(verify_editors("",{},True),[])
         self.assertEqual(verify_editors(self.events.replace("\n","\r\n"),self.owners),editors)
 
+    def test_registration_cannot_interrupt_the_license_path(self):
+        mixed=self.events.replace("/LICENSE\n","/LICENSE[session] registered AEdit pid=15\n\n")
+        with self.assertRaisesRegex(RuntimeError,"incorrect editor documents"):
+            verify_editors(mixed,self.owners)
+
     def test_missing_or_misattributed_transfer_cannot_pass(self):
         for before,after in [("owner=13","owner=12"),("bytes=102","bytes=100"),("message=136","message=0"),
                              ("worker=1073741866","worker=12"),("1073741867","1073741868"),

@@ -44,7 +44,7 @@ int main(int argc,char **argv) try {
     win->Show();
     win->MakeFocus();
     if(caribe_session::listener()>0) caribe_session::ready(app->GetMsgPort());
-    printf("[AEdit] controller=%d worker=%d bytes=%d path=%s\n",int(getpid()),int(win->GetThread()),
+    caribe_session::record("[AEdit] controller=%d worker=%d bytes=%d path=%s\n",int(getpid()),int(win->GetThread()),
            bytes,path ? path : "(new)");
     app.release()->Run();
     caribe_menu::reap(nullptr);

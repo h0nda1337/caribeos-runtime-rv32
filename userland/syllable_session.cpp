@@ -54,7 +54,7 @@ struct Resources {
                objects<=objectLimit && views<=viewLimit;
     }
     void show(const char *label) const {
-        printf("[session] %s ports=%u/%u messages=%u/%u sync=%u/%u objects=%u views=%u\n",label,ports,
+        caribe_session::record("[session] %s ports=%u/%u messages=%u/%u sync=%u/%u objects=%u views=%u\n",label,ports,
                portLimit,messages,CARIBE_IPC_MAX_MESSAGES,semaphores,syncLimit,objects,views);
         fflush(stdout);
     }
@@ -76,7 +76,7 @@ struct Child {
             _exit(127);
         }
         pid=child;
-        printf("[session] started %s pid=%d\n",name,pid);
+        caribe_session::record("[session] started %s pid=%d\n",name,pid);
         fflush(stdout);
         return true;
     }
@@ -86,7 +86,7 @@ struct Child {
         pid_t done=waitpid(pid,&status,WNOHANG);
         if(!done || (done<0 && errno==EINTR)) return 0;
         int code=done==pid && WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-        printf("[session] reaped %s pid=%d exit=%d\n",name,pid,code);
+        caribe_session::record("[session] reaped %s pid=%d exit=%d\n",name,pid,code);
         fflush(stdout);
         pid=0;
         events=-1;
@@ -98,7 +98,7 @@ struct Child {
             port_id port=get_app_server_port();
             if(port>0) {
                 if(get_port_info(port,&info) || info.pi_owner!=pid) return false;
-                printf("[session] verified AppServer pid=%d port=%d\n",pid,port);
+                caribe_session::record("[session] verified AppServer pid=%d port=%d\n",pid,port);
                 fflush(stdout);
                 return true;
             }
@@ -123,7 +123,7 @@ struct Child {
         if(events>0) {
             os::Message quit(M_QUIT);
             if(!os::Messenger(events).SendMessage(&quit,static_cast<os::Handler*>(nullptr),200000)) {
-                printf("[session] stop %s pid=%d via M_QUIT\n",name,pid);
+                caribe_session::record("[session] stop %s pid=%d via M_QUIT\n",name,pid);
                 fflush(stdout);
                 return await_exit();
             }
@@ -156,7 +156,7 @@ int main(int argc,char **argv) {
     once=once || !with_dock;
     Resources initial,peak,final;
     if(!initial.sample()) return 2;
-    printf("[session] capacity ports=%u sync=%u objects=%u views=%u\n",
+    caribe_session::record("[session] capacity ports=%u sync=%u objects=%u views=%u\n",
            initial.portLimit,initial.syncLimit,initial.objectLimit,initial.viewLimit);
     initial.show("baseline");
     port_id listener=create_port("caribe-session",8);
@@ -204,7 +204,7 @@ int main(int argc,char **argv) {
                 if(code==caribe_session::Ready && !size && peer.events>0 && source->events==-1) {
                     // XNU attests the sending PID and ownership of the event endpoint.
                     source->events=peer.events;
-                    printf("[session] registered %s pid=%d\n",source->name,source->pid);
+                    caribe_session::record("[session] registered %s pid=%d\n",source->name,source->pid);
                     fflush(stdout);
                     if(source==&dock) {
                         const char *tasks=getenv("CARIBE_DOCK_TASKS");
@@ -234,7 +234,7 @@ int main(int argc,char **argv) {
                     if(source==&dock && code==caribe_session::Terminal && !size && has_terminal && !terminal.pid)
                         ok=terminal.start();
                     if(source==&dock && code==caribe_session::Logout && !size) {
-                        printf("[session] logout requested by Dock pid=%d\n",source->pid);
+                        caribe_session::record("[session] logout requested by Dock pid=%d\n",source->pid);
                         fflush(stdout);
                         stop_deadline=get_system_time()+5000000;
                     }
