@@ -66,6 +66,8 @@ frame with the entire QEMU scanout, including the native area regressions.
 Use `-Mode events-check` for the [RV32 descriptor wait gates](docs/SYLLABLE_LOCAL.md#descriptor-waits).
 Use `-Mode work-check` for [volatile documents](docs/SYLLABLE_WORK.md),
 including Bash redirection, simultaneous readers and atomic replacement.
+Use `-Mode watch-check` for [directory events](docs/SYLLABLE_WORK.md#directory-notifications)
+from the RV32 inotify interface, including overflow recovery and last close.
 
 Run `.\testproject.ps1 -Mode pty-check` for the [XNU pseudoterminal gates](docs/SYLLABLE_PTY.md).
 These launch an independent interactive GNU Bash in a separate controlling

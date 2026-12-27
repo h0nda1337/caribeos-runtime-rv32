@@ -1,0 +1,63 @@
+{
+  "result": "PASS",
+  "runs": [
+    {
+      "profile": "opensbi-smp2-base",
+      "firmware": "OpenSBI v1.7",
+      "serialSha256": "bee80a8072080887bf5d5727a596cbdc05f3249debeacd94770c03db02461fa2",
+      "rounds": 32,
+      "ofd_alloc": 128,
+      "ofd_free": 128,
+      "ofd_retain": 288,
+      "ofd_release": 416,
+      "pmap_created": 64,
+      "pipe_alloc": 32,
+      "process_reaped": 32
+    },
+    {
+      "profile": "opensbi-smp1",
+      "firmware": "OpenSBI v1.7",
+      "serialSha256": "d6ae616481d379c24accdcd5db082fa4b535bf4bdf6fb1070c3c2f6c692bfc32",
+      "rounds": 32,
+      "ofd_alloc": 4064,
+      "ofd_free": 4064,
+      "ofd_retain": 576,
+      "ofd_release": 4640,
+      "pmap_created": 96,
+      "pipe_alloc": 64,
+      "process_reaped": 64
+    },
+    {
+      "profile": "opensbi-smp2",
+      "firmware": "OpenSBI v1.7",
+      "serialSha256": "f64a8302d13ce21c70794e3e8b93081cdfdbb9f1e7ec730589986a37ccdcfc56",
+      "rounds": 32,
+      "ofd_alloc": 4064,
+      "ofd_free": 4064,
+      "ofd_retain": 576,
+      "ofd_release": 4640,
+      "pmap_created": 96,
+      "pipe_alloc": 64,
+      "process_reaped": 64
+    },
+    {
+      "profile": "securesbi-smp2",
+      "firmware": "OpenSBI v1.9-securesbi-v0.1.0-dev",
+      "serialSha256": "b56fb744a0d666f38b10ac5c0b560bf24c9a462aeb2bfb191df875e7e62e1ad6",
+      "rounds": 32,
+      "ofd_alloc": 4064,
+      "ofd_free": 4064,
+      "ofd_retain": 576,
+      "ofd_release": 4640,
+      "pmap_created": 96,
+      "pipe_alloc": 64,
+      "process_reaped": 64
+    }
+  ],
+  "rounds": 32,
+  "kernel": "394fc0cd3742a5c87369e782b0ecd61cd62a6549d65501b37f4251100504b5a0",
+  "boot": "778363ae468019030c9f94280cdb5c8254e38cfea6b1392b6cba31099082278e",
+  "initrd": "e3624f56219a6c33a5afcca203ddb288da6e689c9236a8d1c3d0ee6223984dd1",
+  "disk": "7bf0de7afcf629c02e21e4b8ba7aea0598bac696d7c0f22c439b8a56d3c26880",
+  "secureFirmware": "1dfef056a1771c777c77379b627d2a725e7d5c2d69d386af27c7ae712a61ad33"
+}

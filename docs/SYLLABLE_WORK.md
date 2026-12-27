@@ -106,6 +106,37 @@ output includes timings; the verifier checks state, not a fixed UART hash.
   attempts to save against the stale version. It also covers replacement
   by a different inode, abandoned staging and descriptor reuse.
 
+## Directory Notifications
+
+The Linux personality on XNU implements a bounded subset of inotify.
+Only the mounted Work directory accepts a watch. An existing initrd path
+returns ENOTSUP; a missing path returns ENOENT. No host directory is watched.
+Each of the 16 available open descriptions can watch the directory once.
+Duplicating or inheriting the descriptor shares its queue. The last close
+drops the queue and removes the descriptor from epoll before recycling it.
+
+Names are delivered in whole inotify records. Consecutive identical name
+events can coalesce. Both halves of a move carry the same nonzero cookie.
+The first 16 records survive overflow; a reserved IN_Q_OVERFLOW tells the
+reader to enumerate again. There are open, access, write, close, create,
+remove and move notifications, not recursive or general VFS watches.
+Writing or abandoning an unnamed staging file is silent. A successful
+publication emits a create or modify event in the same locked operation.
+Blocked readers and pollers are notified after releasing the Work lock.
+
+```powershell
+.\testproject.ps1 -Mode watch-check
+python scripts/test-syllable-watch.py --matrix --repeat 32
+```
+
+The [extended receipt](evidence/syllable-work-20261227/watch-gates.json)
+summarizes four independent boots. The control checks for phantom watches
+without Work. The three mounted cases check blocking read, poll and epoll,
+mask changes, one-shot watches, rename cookies, short buffers, a fault in
+the second vector, conflict rollback, overflow, task exit and repeated
+descriptor reuse. Raw UART traces and counters are local to
+`build/syllable-watch-gates/`.
+
 ## Scope
 
 16 flat files, at most 16 KiB each, with names up to 63 bytes. The mount
