@@ -152,8 +152,24 @@ summarizes four independent boots. The control checks for phantom watches
 without Work. The three mounted cases check blocking read, poll and epoll,
 mask changes, one-shot watches, rename cookies, short buffers, a fault in
 the second vector, conflict rollback, overflow, task exit and repeated
-descriptor reuse. Raw UART traces and counters are local to
+descriptor reuse. They also check move and removal conflicts, malformed
+requests, wrong descriptors, and retention of open but unlinked data.
+Raw UART traces and counters are local to
 `build/syllable-watch-gates/`.
+
+## Guarded Changes
+
+The [Work ABI](../include/uapi/caribe_work.h) accepts two operations on an
+open directory descriptor for Work, not an arbitrary current directory.
+`CARIBE_WORK_MOVE` takes a 144-byte record and always refuses to replace
+an existing destination. `CARIBE_WORK_REMOVE` takes the 80-byte source
+record alone; an empty destination on MOVE never means deletion. Both
+require a source name, a nonzero inode and the original nanosecond mtime.
+Comparison and mutation share one Work lock. A missing, newly created or
+edited source fails with ESTALE and has no directory event. A successful
+move emits a paired IN_MOVED_FROM and IN_MOVED_TO; deletion emits IN_DELETE.
+This is an optimistic concurrency check, not a new authority or an
+alternative to the ordinary POSIX rename and unlink calls.
 
 ## Scope
 

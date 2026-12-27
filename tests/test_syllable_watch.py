@@ -20,6 +20,7 @@ END = """[linux] exit status=0
 """
 TRACE = START + """[watch] flags mask dup split readv rollback cookie ignored oneshot PASS
 [watch] silent staging stale rollback publish replace unlink PASS
+[watch] guarded move remove stale no-clobber open-unlinked PASS
 [watch] overflow marker rescan coalescing recovery PASS
 [linux-clone] real task/thread child pid=4 parent=3 affinity=cpu0
 [linux-process] fork child pid=4 entered U-mode cpu=0
@@ -40,7 +41,7 @@ class WatchEvidence(unittest.TestCase):
             check(base, True)
         for old, new in (("overflow", "skipped"), ("[watch] child=4", "[watch] child=7"),
                          ("status=43", "status=0"), ("reuse=48", "reuse=1"),
-                         ("cpu=0", "cpu=1"), ("rollback", "incomplete"),
+                         ("cpu=0", "cpu=1"), ("rollback", "incomplete"), ("no-clobber","overwrite"),
                          ("closed-fds=3", "closed-fds=4"), ("parent=3", "parent=2")):
             with self.subTest(old=old), self.assertRaises(RuntimeError):
                 check(TRACE.replace(old, new, 1), True)

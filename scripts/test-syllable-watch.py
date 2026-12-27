@@ -10,6 +10,7 @@ def check_probe(trace, enabled):
     expected = [
         "[watch] flags mask dup split readv rollback cookie ignored oneshot PASS",
         "[watch] silent staging stale rollback publish replace unlink PASS",
+        "[watch] guarded move remove stale no-clobber open-unlinked PASS",
         "[watch] overflow marker rescan coalescing recovery PASS",
         f"[watch] child={pids[1]} epoll blocking read last close reuse=48 PASS",
         "[watch] XNU Work directory events PASS",

@@ -141,6 +141,72 @@ static void publication(int fd)
     puts("[watch] silent staging stale rollback publish replace unlink PASS");
 }
 
+static void identify(struct caribe_work_publish *id)
+{
+    struct stat st;
+    CHECK(!stat(id->name,&st));
+    id->expected_ino=st.st_ino;
+    id->expected_mtime_ns=(uint64_t)st.st_mtim.tv_sec*1000000000U+st.st_mtim.tv_nsec;
+}
+
+static void guarded(int fd)
+{
+    int wd=inotify_add_watch(fd,".",IN_MOVE|IN_DELETE);
+    int dir=open(".",O_DIRECTORY|O_RDONLY|O_CLOEXEC);
+    int parent=open(BASE,O_DIRECTORY|O_RDONLY);
+    int src=open("old",O_CREAT|O_EXCL|O_RDWR,0600);
+    int dst=open("busy",O_CREAT|O_EXCL|O_RDWR,0600);
+    CHECK(wd>0 && dir>=0 && parent>=0 && src>=0 && dst>=0);
+    CHECK(write(src,"a",1)==1 && write(dst,"b",1)==1);
+    struct caribe_work_move req={.source={.abi=CARIBE_WORK_ABI,.name="old"},.destination="busy"};
+    struct caribe_work_publish *id=&req.source;
+    ERROR(ioctl(parent,CARIBE_WORK_MOVE,&req),ENOTTY);
+    ERROR(ioctl(src,CARIBE_WORK_REMOVE,id),ENOTTY);
+    ERROR(ioctl(dir,CARIBE_WORK_MOVE,BAD),EFAULT);
+    ERROR(ioctl(dir,CARIBE_WORK_REMOVE,BAD),EFAULT);
+    ERROR(ioctl(dir,CARIBE_WORK_REMOVE,id),EINVAL);
+    ERROR(ioctl(dir,CARIBE_WORK_MOVE,&req),EINVAL);
+    identify(id);
+    ERROR(ioctl(dir,CARIBE_WORK_MOVE,&req),EEXIST);
+    strcpy(req.destination,"..");
+    ERROR(ioctl(dir,CARIBE_WORK_MOVE,&req),EINVAL);
+    strcpy(req.destination,"../escape");
+    ERROR(ioctl(dir,CARIBE_WORK_MOVE,&req),ENOENT);
+    memset(req.destination,'z',sizeof(req.destination));
+    ERROR(ioctl(dir,CARIBE_WORK_MOVE,&req),EINVAL);
+    memset(req.destination,0,sizeof(req.destination));
+    ERROR(ioctl(dir,CARIBE_WORK_MOVE,&req),EINVAL);
+    strcpy(req.destination,"new");
+    ++id->abi;
+    ERROR(ioctl(dir,CARIBE_WORK_REMOVE,id),EINVAL);
+    --id->abi;
+    CHECK(write(src,"c",1)==1);
+    ERROR(ioctl(dir,CARIBE_WORK_MOVE,&req),ESTALE);
+    ERROR(ioctl(dir,CARIBE_WORK_REMOVE,id),ESTALE);
+    CHECK(!pending(fd));
+    identify(id);
+    CHECK(!ioctl(dir,CARIBE_WORK_MOVE,&req));
+    ERROR(ioctl(dir,CARIBE_WORK_REMOVE,id),ESTALE);
+    CHECK(read(fd,buf,sizeof(buf))==64);
+    int pos=0;
+    uint32_t cookie=record(&pos,wd,IN_MOVED_FROM,"old");
+    CHECK(cookie==record(&pos,wd,IN_MOVED_TO,"new") && pos==64);
+    strcpy(id->name,"new");
+    CHECK(!ioctl(dir,CARIBE_WORK_REMOVE,id));
+    int other=open("new",O_CREAT|O_EXCL|O_WRONLY,0600);
+    CHECK(other>=0 && !close(other));
+    ERROR(ioctl(dir,CARIBE_WORK_REMOVE,id),ESTALE);
+    CHECK(read(fd,buf,sizeof(buf))==32);
+    pos=0;
+    record(&pos,wd,IN_DELETE,"new");
+    CHECK(!pending(fd) && lseek(src,0,SEEK_SET)==0 && read(src,buf,2)==2 && !memcmp(buf,"ac",2));
+    CHECK(lseek(dst,0,SEEK_SET)==0 && read(dst,buf,1)==1 && buf[0]=='b');
+    CHECK(!close(parent) && !close(dir) && !close(src) && !close(dst));
+    CHECK(!inotify_rm_watch(fd,wd) && read(fd,buf,sizeof(buf))==16);
+    CHECK(!unlink("new") && !unlink("busy"));
+    puts("[watch] guarded move remove stale no-clobber open-unlinked PASS");
+}
+
 static void overflow(int fd)
 {
     int wd=inotify_add_watch(fd,WORK,IN_CREATE|IN_DELETE);
@@ -242,6 +308,7 @@ int main(void)
     ERROR(inotify_add_watch(fd,WORK,0),EINVAL);
     queue(fd);
     publication(fd);
+    guarded(fd);
     overflow(fd);
     cross(fd);
     puts("[watch] XNU Work directory events PASS");
