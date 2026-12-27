@@ -23,7 +23,13 @@ an authentic Syllable AppServer decorator running in userspace. See
 [graphics commands and boundaries](docs/GRAPHICS_V0_1.md). This is not yet a
 complete Syllable Desktop; Wayland and X11 remain unavailable.
 
-On matching `develop/syllable-native-v0.2` checkouts, try
+On matching `develop/syllable-native-v0.2` checkouts, [boot straight to
+Syllable from HFS+](docs/SYLLABLE_GRAPHICAL.md) with
+`.\testproject.ps1 -Mode graphical-check`, then
+`.\testproject.ps1 -Mode graphical -Smp 2`. PID 1 starts the session;
+Terminal owns the first Bash. No host shell command starts the desktop.
+
+For the separate console-launched profile, try
 [Syllable Desktop Preferences](docs/SYLLABLE_PREFERENCES.md) with
 `.\testproject.ps1 -Mode preferences-check`, then
 `.\testproject.ps1 -Mode preferences -Smp 2`. Right-click empty

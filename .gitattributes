@@ -8,6 +8,7 @@
 *.ld text eol=lf
 *.sh text eol=lf
 *.py text eol=lf
+userland/stage1/etc/caribe/graphical.conf text eol=lf
 # Unified-diff context intentionally prefixes original tabs/blank lines with a space.
 *.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab,-blank-at-eof
 *.md text eol=lf

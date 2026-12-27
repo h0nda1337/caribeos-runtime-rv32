@@ -48,7 +48,7 @@ def component_prefix(unit):
     return PREFERENCES if unit=="prefs" else SRC+unit+"/"
 
 
-def session_receipt(serial,smp,secure,live=False,*,dock=False):
+def session_receipt(serial,smp,secure,live=False,*,dock=False,graphical=False):
     trace=serial.decode(errors="replace")
     banner=re.search(r"^OpenSBI v[^\r\n]+",trace,re.M)
     if not banner or ("securesbi" in banner[0].lower())!=secure:
@@ -63,9 +63,11 @@ def session_receipt(serial,smp,secure,live=False,*,dock=False):
                                            "[FileBrowser] watch read error=","[FileBrowser] watch unavailable",
                                            "directory delivery failed","operation delivery failed")):
         raise RuntimeError("guest fault, rendering or cleanup failure")
+    reaped=("[startup] PID1 reaped desktop pid=2 status=0 signal=0 foreground=1" if graphical else
+            "Bash exited status=0 and PID1 reaped PID2 PASS")
     for marker in ("HFS+ native boot via virtio-blk","MMU Sv32","[Desktop] window worker joined PASS",
                    "[session] all clients reaped, shared areas back to baseline PASS",
-                   "[AppServer] request port closed","Bash exited status=0 and PID1 reaped PID2 PASS"):
+                   "[AppServer] request port closed",reaped):
         if marker not in trace: raise RuntimeError("missing receipt: "+marker)
     images={}
     for name,pid,generation in re.findall(

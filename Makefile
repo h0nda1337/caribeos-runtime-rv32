@@ -956,12 +956,13 @@ build/freetype-probe.elf: build/freetype_probe.o $(FREETYPE_LIBRARY) build/libca
 
 build/initrd-fonts.img: build/initrd-sync.img build/freetype-probe.elf build/font-sources.json ports/freetype/NOTICE.md
 
-build/interactive_init.o: userland/interactive_init.c $(MUSL_SYSROOT)/usr/lib/libc.a
+build/graphical_init.o: private CFLAGS32 += -DCARIBE_GRAPHICAL_INIT
+build/interactive_init.o build/graphical_init.o: userland/interactive_init.c $(MUSL_SYSROOT)/usr/lib/libc.a
 	@mkdir -p $(dir $@)
 	$(CC32) $(CFLAGS32) -nostdinc -I$(MUSL_SYSROOT)/usr/include \
 	  -ffunction-sections -fdata-sections -c $< -o $@
 
-build/interactive_init.elf: build/interactive_init.o $(MUSL_SYSROOT)/usr/lib/libc.a
+build/interactive_init.elf build/graphical_init.elf: build/%.elf: build/%.o $(MUSL_SYSROOT)/usr/lib/libc.a
 	$(CC32) -march=$(ARCH32) -mabi=ilp32 -nostdlib -static \
 	  -Wl,--gc-sections -Wl,--no-relax -Wl,-e,_start \
 	  $(MUSL_SYSROOT)/usr/lib/crt1.o $(MUSL_SYSROOT)/usr/lib/crti.o \
@@ -1149,9 +1150,11 @@ build/initrd-work.img: Makefile build/initrd.img build/work_probe.elf LICENSE
 build/initrd-events.img: Makefile build/initrd.img build/event_probe.elf
 build/initrd-pty.img: build/initrd.img build/pty_probe.elf
 build/initrd-pool.img: build/initrd.img build/exec_banks.elf build/exec_frame.elf
-WORK_IMAGES := build/initrd-writer.img build/initrd-preferences.img
+PREF_IMAGES := build/initrd-preferences.img build/initrd-graphical.img
+WORK_IMAGES := build/initrd-writer.img $(PREF_IMAGES)
 STUDIO_IMAGES := build/initrd-studio.img $(WORK_IMAGES)
-build/initrd-preferences.img: $(addprefix build/syllable-apps/session/,DesktopPrefs-session.elf Curve.png Dark.png)
+build/initrd-graphical.img: build/graphical_init.elf userland/stage1/etc/caribe/graphical.conf
+$(PREF_IMAGES): $(addprefix build/syllable-apps/session/,DesktopPrefs-session.elf Curve.png Dark.png)
 $(WORK_IMAGES): build/syllable-apps/session/WorkBrowser-session.elf
 $(STUDIO_IMAGES): build/syllable-apps/session/AEdit-session.elf
 $(STUDIO_IMAGES) build/initrd-terminal.img: Makefile build/syllable-apps/session/Terminal.elf build/caribe-tools.elf
@@ -1171,7 +1174,7 @@ build/initrd-buffer.img build/initrd-watch.img build/initrd-work.img build/initr
 	  init=$(INIT_ELF) \
 	  sbin/init=$(CARIBED_ELF) \
 	  sbin/caribed=$(CARIBED_ELF) \
-	  sbin/interactive-init=$(INTERACTIVE_INIT_ELF) \
+	  sbin/interactive-init=$(if $(filter build/initrd-graphical.img,$@),build/graphical_init.elf,$(INTERACTIVE_INIT_ELF)) \
 	  bin/caribectl=$(CARIBECTL_ELF) \
 	  bin/musl-probe=$(MUSL_PROBE_ELF) \
 	  bin/syllable-component=build/syllable-component.elf \
@@ -1199,7 +1202,7 @@ build/initrd-buffer.img build/initrd-watch.img build/initrd-work.img build/initr
 	  $(if $(filter $(STUDIO_IMAGES),$@),bin/AEdit=build/syllable-apps/session/AEdit-session.elf) \
 	  $(if $(filter $(STUDIO_IMAGES) build/initrd-terminal.img build/initrd-dock.img,$@),bin/Dock=build/syllable-apps/session/Dock-session.elf bin/About=build/syllable-apps/session/About.elf) \
 	  $(if $(filter $(STUDIO_IMAGES) build/initrd-terminal.img build/initrd-dock.img build/initrd-desktop.img,$@),system/keymaps/American=build/syllable-apps/session/American tests/exec-banks=build/exec_banks.elf system/config/appserver=ports/syllable/server-native/appserver.conf bin/appserver=build/syllable-apps/session/appserver.elf bin/Desktop=build/syllable-apps/session/Desktop-session.elf bin/SyllableSession=build/syllable-apps/session/session.elf home/guest/Desktop/CaribeOS/os-release=userland/stage1/etc/os-release home/guest/Desktop/CaribeOS/caribe-release=userland/stage1/etc/caribe-release home/guest/Desktop/Documents/NOTICE.md=NOTICE.md home/guest/Desktop/Documents/LICENSE=LICENSE bin/FileBrowser=$(if $(filter $(WORK_IMAGES),$@),build/syllable-apps/session/WorkBrowser-session.elf,build/syllable-apps/FileBrowser-session.elf) app-test/Settings/System/Locale=build/syllable-png-frontier/locale.fixture $(foreach font,Vera.ttf VeraBd.ttf VeraMono.ttf COPYRIGHT.TXT,system/fonts/$(font)=third_party/ttf-bitstream-vera-1.10/$(font))) \
-	  $(if $(filter build/initrd-preferences.img,$@),bin/DesktopPrefs=build/syllable-apps/session/DesktopPrefs-session.elf $(foreach image,Curve.png Dark.png,system/resources/wallpapers/$(image)=build/syllable-apps/session/$(image))) \
+	  $(if $(filter $(PREF_IMAGES),$@),bin/DesktopPrefs=build/syllable-apps/session/DesktopPrefs-session.elf $(foreach image,Curve.png Dark.png,system/resources/wallpapers/$(image)=build/syllable-apps/session/$(image))) \
 	  $(if $(filter build/initrd-browser.img,$@),system/config/appserver=ports/syllable/server-native/appserver.conf bin/appserver=build/syllable-apps/appserver.elf bin/FileBrowser=build/syllable-apps/FileBrowser-session.elf app-test/Settings/System/Locale=build/syllable-png-frontier/locale.fixture $(foreach font,Vera.ttf VeraBd.ttf VeraMono.ttf COPYRIGHT.TXT,system/fonts/$(font)=third_party/ttf-bitstream-vera-1.10/$(font))) \
 	  $(if $(filter build/initrd-png.img,$@),system/config/appserver=ports/syllable/server-native/appserver.conf bin/appserver=build/syllable-png-frontier/appserver.elf bin/syllable-gallery=build/syllable-png-frontier/filebrowser/gallery-session.elf app-test/Settings/System/Locale=build/syllable-png-frontier/locale.fixture $(foreach font,Vera.ttf VeraBd.ttf VeraMono.ttf COPYRIGHT.TXT,system/fonts/$(font)=third_party/ttf-bitstream-vera-1.10/$(font)) bin/syllable-png=build/syllable-png-frontier/filebrowser/png-session.elf bin/resource-reader=build/syllable-png-frontier/filebrowser/resource-session.elf bin/resource-other=build/syllable-png-frontier/filebrowser/resource-reader.elf) \
 	  $(if $(filter build/initrd-resources.img,$@),bin/resource-reader=build/syllable-filebrowser-frontier/filebrowser/resource-session.elf bin/resource-other=build/syllable-filebrowser-frontier/filebrowser/resource-reader.elf) \
@@ -1234,7 +1237,7 @@ build/initrd-buffer.img build/initrd-watch.img build/initrd-work.img build/initr
 	    usr/share/licenses/freetype/PCF.txt=third_party/freetype-2.15.0/src/pcf/README \
 	    usr/share/licenses/freetype/zlib.h=third_party/freetype-2.15.0/src/gzip/zlib.h \
 	    usr/share/licenses/freetype/hb-script-list.h=third_party/freetype-2.15.0/src/autofit/hb-script-list.h) \
-	  etc/caribe/session.conf=userland/stage1/etc/caribe/session.conf \
+	  etc/caribe/session.conf=userland/stage1/etc/caribe/$(if $(filter build/initrd-graphical.img,$@),graphical,session).conf \
 	  bin/pipeline-producer=$(PIPELINE_PRODUCER_ELF) \
 	  bin/pipeline-consumer=$(PIPELINE_CONSUMER_ELF) \
 	  bin/pipeline-sigpipe=$(PIPELINE_SIGPIPE_ELF) \

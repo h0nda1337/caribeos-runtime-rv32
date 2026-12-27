@@ -1,0 +1,15 @@
+{
+  "format": "RGB",
+  "size": [
+    800,
+    600
+  ],
+  "sha256": {
+    "bash": "bad9a4c5ca9d7a166cf652834ddaa06f44faf6e3d0bceefa48e21cfbec037baf",
+    "closed": "cca686fd0adac1b173a3dafd937ffdf8bd828de223b6e1fb5b0565e86ae76b83",
+    "date": "3c01c47158fab76263e91888f68fa661ad0b53f257a2e2dc8023ae7b26a3ba53",
+    "menu": "3fe4cebae1e3c3c35df111a39ca4966684b0a5306bfb2eec1ada6ce19d105058",
+    "prefs": "3bc7ab80c4dc7f60792f5aa44277489642a94aed5de943e2d5e3a46738d2e626",
+    "work": "a3cd23ef807bb2adade412ed2f8c04b0efde982542c428cb59d98e5c4451d996"
+  }
+}

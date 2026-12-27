@@ -85,7 +85,7 @@ def session(disk,dest,smp,bios,live=False):
 
 
 def build_receipt(record,profile,provider=None):
-    if profile=="preferences":
+    if profile in ("preferences","graphical"):
         from syllable_desktop import BACKGROUNDS,WALLPAPERS,preferences_inputs
         units=record.get("units",{})
         required=("desktop-wallpaper.patch","desktop-stripes.patch","desktop-preferences.patch")
@@ -165,7 +165,7 @@ def build_receipt(record,profile,provider=None):
 
 
 def profile_name(argv):
-    for option,profile in (("--preferences","preferences"),
+    for option,profile in (("--graphical","graphical"),("--preferences","preferences"),
                            ("--compose","compose"),("--geometry","geometry"),("--clipboard","clipboard"),("--spaces","spaces"),("--writer","writer"),
                            ("--panel","panel"),("--studio","studio"),("--terminal","terminal"),
                            ("--tasks","tasks"),("--stacked","workspace"),("--dock","dock")):
@@ -188,6 +188,7 @@ def main():
     suite.add_argument("--writer",action="store_true")
     suite.add_argument("--spaces",action="store_true")
     suite.add_argument("--clipboard",action="store_true")
+    suite.add_argument("--graphical",action="store_true")
     suite.add_argument("--preferences",action="store_true")
     suite.add_argument("--compose",action="store_true")
     suite.add_argument("--geometry",action="store_true")
@@ -199,12 +200,15 @@ def main():
     if args.clipboard and args.live: p.error("use --spaces --live for the Clipboard session")
     if args.geometry and args.live: p.error("use --spaces --live for window resizing")
     profile=profile_name(sys.argv[1:])
-    work=args.writer or args.spaces or args.clipboard or args.geometry or args.compose or args.preferences
+    wallpaper=args.preferences or args.graphical
+    work=args.writer or args.spaces or args.clipboard or args.geometry or args.compose or wallpaper
     studio=args.studio or args.panel or work
-    image="preferences" if args.preferences else "writer" if work else "studio" if studio else profile if profile in ("desktop","terminal") else "dock"
+    image=profile if wallpaper else "writer" if work else "studio" if studio else profile if profile in ("desktop","terminal") else "dock"
     initrd=BUILD/("initrd-"+image+".img")
     run_session=session
-    if args.preferences:
+    if args.graphical:
+        from syllable_graphical import session as run_session
+    elif args.preferences:
         from syllable_preferences import session as run_session
     elif args.compose:
         from syllable_compose import session as run_session
@@ -244,8 +248,8 @@ def main():
     if (browser or not (DESK/"result.json").exists() or
             ((studio or args.terminal) and not (DESK/"Terminal.elf").exists()) or
             (studio and not (DESK/"AEdit-session.elf").exists()) or
-            (args.preferences and not (DESK/"DesktopPrefs-session.elf").exists())):
-        run([sys.executable,"scripts/syllable_desktop.py",*(["--preferences"] if args.preferences else [])])
+            (wallpaper and not (DESK/"DesktopPrefs-session.elf").exists())):
+        run([sys.executable,"scripts/syllable_desktop.py",*(["--preferences"] if wallpaper else [])])
     record=json.loads((DESK/"result.json").read_text())
     if not record.get("linked") or record.get("browserBuild")!=sha(OUT/"result.json"):
         raise RuntimeError("stale desktop providers: run desktop-check")
@@ -254,6 +258,7 @@ def main():
     run(["make",initrd.relative_to(ROOT).as_posix(),"PYTHON="+Path(sys.executable).as_posix()])
     if initrd.stat().st_size>16*1024*1024: raise RuntimeError("CaribeBootX initrd limit")
     inputs={"kernel":KERNEL,"boot":BUILD/"caribe_rv32.elf","initrd":initrd}
+    if args.graphical: inputs["baseHfs"]=ROOT/"hfsplus.img"
     if args.matrix: inputs["secureFirmware"]=SECURE
     digests={name:sha(path) for name,path in inputs.items()}
     runs=[]
@@ -283,6 +288,10 @@ def main():
                 runs[-1]["edge"]=writer_edge(disk,dest/"edge",smp,bios)
                 runs[-1]["entries"]=entries(disk,dest/"entries",smp,bios)
                 runs[-1]["logout"]=logout(disk,dest/"logout",smp,bios)
+            if args.graphical and args.matrix:
+                from syllable_graphical import recover
+                fallback={"opensbi-smp1":"console","opensbi-smp2":"invalid","securesbi-smp2":"missing"}[name]
+                runs[-1]["recovery"]=recover(KERNEL,initrd,dest/"recovery",smp,bios,fallback)
             if args.preferences and args.matrix:
                 from syllable_preferences import pressure
                 runs[-1]["pressure"]=pressure(disk,dest/"pressure",smp,bios)
@@ -299,7 +308,11 @@ def main():
                 from syllable_transfer import boundaries
                 runs[-1]["boundaries"]=boundaries(disk,dest/"boundaries",smp,bios)
             print(name,"PASS",flush=True)
-    for name,path in inputs.items(): check(path,digests[name])
+        for name,path in inputs.items(): check(path,digests[name])
+        if args.graphical and not args.live:
+            from syllable_graphical import keep_disk
+            for item in runs:
+                item["localImage"]=keep_disk(disk,item,KERNEL,initrd)
     result.write_text(json.dumps({"result":"PASS","runs":runs,"live":args.live,
                                   "secureFirmware":None,**digests,"build":inventory},indent=2)+"\n")
 

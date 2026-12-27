@@ -85,6 +85,8 @@
                               "scripts/syllable_geometry.py",
                               "scripts/syllable_compose.py",
                               "scripts/syllable_preferences.py",
+                              "scripts/syllable_graphical.py",
+                              "tests/test_syllable_graphical.py",
                               "tests/test_syllable_preferences.py",
                               "tests/test_syllable_geometry.py",
                               "tests/test_syllable_compose.py",

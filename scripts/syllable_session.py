@@ -28,7 +28,7 @@ def private_disk(kernel,initrd):
 @contextmanager
 def guest(disk,smp,bios,dest,display,visible=False,*,summarize=True,native_heap=True,native_pty=False,
           exec_pool=False,desktop_limits=False,legacy_areas=False,rtc_base=None,dtb=None,work=False,
-          native_surfaces=False):
+          native_surfaces=False,on_disk=False):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1",0))
         listener.listen()
@@ -45,7 +45,9 @@ def guest(disk,smp,bios,dest,display,visible=False,*,summarize=True,native_heap=
         cmd=["qemu-system-riscv32","-M","virt","-cpu","rv32,f=false,d=false,h=false,zfa=false","-m","256",
              "-smp",str(smp),"-bios",bios,"-kernel",BUILD/"caribe_rv32.elf","-display","sdl" if visible else "none","-monitor","none",
              "-serial",f"tcp:127.0.0.1:{port}","-drive",f"if=none,file={disk},format=raw,id=vd0",
-             "-device","virtio-blk-device,drive=vd0","-snapshot","-no-reboot","-append"," ".join(flags)]
+             "-device","virtio-blk-device,drive=vd0","-snapshot","-no-reboot"]
+        if not on_disk:
+            cmd+=["-append"," ".join(flags)]
         serial=bytearray()
         if rtc_base is not None:
             cmd+=["-rtc",f"base={rtc_base},clock=vm"]
@@ -91,7 +93,7 @@ def guest(disk,smp,bios,dest,display,visible=False,*,summarize=True,native_heap=
                                 trace.flush()
                                 raise RuntimeError("guest failure: "+str(dest/"serial.txt"))
                         raise RuntimeError("UART marker missing: "+repr(pattern))
-                    wait(rb"bash-5\.3\$ ",seconds=150)
+                    wait(rb"^\[startup\] " if on_disk else rb"bash-5\.3\$ ",seconds=150)
                     yield uart,wait,serial
             finally:
                 if display: display.close()
