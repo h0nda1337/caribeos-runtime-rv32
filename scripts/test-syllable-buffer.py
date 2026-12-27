@@ -12,6 +12,8 @@ def check_probe(trace,enabled):
         "[backbuffer] eight private views, 512-page maximum, exhaustion and recycle PASS",
         f"[backbuffer] server={pids[1]} exit=23 allocated=1032 released=1032 live=0 PASS",
     ] if enabled else ["[backbuffer] unavailable without native-desktop PASS"]
+    pages=384 if enabled else 256
+    expected.insert(0,f"[backbuffer] anonymous pages={pages} exhaustion, unique frames and zeroed hole PASS")
     if [line for line in trace.splitlines() if line.startswith("[backbuffer]")]!=expected:
         raise RuntimeError("backbuffer ownership or cleanup mismatch")
     return pids

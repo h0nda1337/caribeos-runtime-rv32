@@ -18,7 +18,8 @@ START="""[linux-clone] real task/thread child pid=3 parent=2 affinity=cpu0
 END="""[linux] exit status=0
 [linux-process] pid=3 state=ZOMBIE closed-fds=3 backing-pages=0
 """
-TRACE=START+"""[linux-clone] real task/thread child pid=4 parent=3 affinity=cpu0
+ARENA="[backbuffer] anonymous pages={} exhaustion, unique frames and zeroed hole PASS\n"
+TRACE=START+ARENA.format(384)+"""[linux-clone] real task/thread child pid=4 parent=3 affinity=cpu0
 [linux-process] fork child pid=4 entered U-mode cpu=0
 [backbuffer] public peer roundtrip, private clone denied, stale release denied PASS
 [backbuffer] eight private views, 512-page maximum, exhaustion and recycle PASS
@@ -32,13 +33,13 @@ class BufferEvidence(unittest.TestCase):
     def test_ownership_and_exit(self):
         check=gate["check_probe"]
         self.assertEqual(check(TRACE,True),[3,4])
-        base=START+"[backbuffer] unavailable without native-desktop PASS\n"+END
+        base=START+ARENA.format(256)+"[backbuffer] unavailable without native-desktop PASS\n"+END
         self.assertEqual(check(base,False),[3])
         with self.assertRaises(RuntimeError):
             check(base,True)
         for a,b in (("server=4","server=3"),("status=23","status=0"),("clone denied","clone allowed"),
                     ("live=0","live=1"),("released=1032","released=1031"),("exhaustion","skipped"),
-                    ("parent=3","parent=2"),("cpu=0","cpu=1")):
+                    ("pages=384","pages=256"),("parent=3","parent=2"),("cpu=0","cpu=1")):
             with self.subTest(field=a),self.assertRaises(RuntimeError):
                 check(TRACE.replace(a,b,1),True)
 

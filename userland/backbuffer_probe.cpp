@@ -4,6 +4,7 @@
 #include "caribe_surface.h"
 #include <atheos/msgport.h>
 #include <cstdio>
+#include <sys/mman.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -13,6 +14,38 @@
 
 using namespace caribe_surface;
 namespace {
+int arena(unsigned pages) {
+    constexpr unsigned page=4096;
+    constexpr int flags=MAP_PRIVATE|MAP_ANONYMOUS;
+    auto map=[&](unsigned count) {
+        return mmap(nullptr,count*page,PROT_READ|PROT_WRITE,flags,-1,0);
+    };
+    CHECK(map(pages+1)==MAP_FAILED && errno==ENOMEM);
+    auto *base=static_cast<unsigned char*>(map(pages));
+    CHECK(base!=MAP_FAILED);
+    for(unsigned i=0;i<pages;++i) {
+        auto *words=reinterpret_cast<volatile unsigned*>(base+i*page);
+        CHECK(!words[0] && !words[1023]);
+        words[0]=i+1;
+        words[1023]=0x12340000U+i;
+    }
+    CHECK(map(1)==MAP_FAILED && errno==ENOMEM);
+    // Cross a bitmap word and, in the desktop profile, the legacy ceiling.
+    unsigned hole=pages==384 ? 255 : 127;
+    CHECK(!munmap(base+hole*page,3*page));
+    CHECK(map(4)==MAP_FAILED && errno==ENOMEM);
+    CHECK(map(3)==base+hole*page);
+    for(unsigned i=0;i<pages;++i) {
+        auto *words=reinterpret_cast<volatile unsigned*>(base+i*page);
+        bool cleared=i>=hole && i<hole+3;
+        CHECK(words[0]==(cleared ? 0U : i+1));
+        CHECK(words[1023]==(cleared ? 0U : 0x12340000U+i));
+    }
+    CHECK(!munmap(base,pages*page));
+    printf("[backbuffer] anonymous pages=%u exhaustion, unique frames and zeroed hole PASS\n",pages);
+    return 0;
+}
+
 struct Notice { port_id channel; area_id shared,private_id; };
 
 caribe_area_request request(port_id channel,unsigned pages) {
@@ -102,10 +135,12 @@ int main() {
     if(backbuffer_stats(before)) {
         CHECK(errno==ENOTSUP);
         CHECK(denied(request(1,1),ENOTSUP));
+        CHECK(!arena(256));
         puts("[backbuffer] unavailable without native-desktop PASS");
         return 0;
     }
     CHECK(before.id==CARIBE_BACKBUFFER_SLOTS && before.source==CARIBE_AREA_MAX_PAGES);
+    CHECK(!arena(384));
     CHECK(!before.objects && !before.views && !before.pages && !stats(initial));
     int fds[2],status;
     CHECK(!pipe(fds));
