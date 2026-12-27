@@ -65,6 +65,13 @@ start_desktop(void)
             return 0;
         }
     }
+    /* Keep the same profile for a manual caribe-session after logout.
+     * Only the graphical image with a valid desktop configuration gets it. */
+    if (setenv("CARIBE_WALLPAPER", "1", 1) || setenv("CARIBE_COMPOSE", "1", 1) ||
+        setenv("CARIBE_DOCK_SWITCHER", "1", 1) || setenv("CARIBE_DOCK_CLOCK", "1", 1)) {
+        printf("[startup] cannot set desktop profile errno=%d; using console\n", errno);
+        return 0;
+    }
     puts("[startup] PID1 session=syllable startup=desktop");
     pid_t child = (pid_t)syscall(SYS_clone, SIGCHLD, 0, 0, 0, 0);
     if (child < 0) {
@@ -73,9 +80,7 @@ start_desktop(void)
     }
     if (!child) {
         char *args[] = {(char *)"/bin/caribe-session", NULL};
-        if (setpgid(0, 0) || tcsetpgrp(STDIN_FILENO, getpgrp()) ||
-            setenv("CARIBE_WALLPAPER", "1", 1) || setenv("CARIBE_COMPOSE", "1", 1) ||
-            setenv("CARIBE_DOCK_SWITCHER", "1", 1) || setenv("CARIBE_DOCK_CLOCK", "1", 1))
+        if (setpgid(0, 0) || tcsetpgrp(STDIN_FILENO, getpgrp()))
             _exit(126);
         execve(args[0], args, environ);
         _exit(127);

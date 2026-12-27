@@ -72,10 +72,15 @@ COMMAND="echo $BASH_VERSION; uname -a; tty"
 READY="[startup] PID1 console ready"
 LAUNCH="[startup] PID1 session=syllable startup=desktop"
 REAP="[startup] PID1 reaped desktop pid=2 status=0 signal=0 foreground=1"
+CLEAN="[session] all clients reaped, shared areas back to baseline PASS"
 
 
-def verify_boot(trace,smp,*,fallback=None):
+def verify_boot(trace,smp,*,fallback=None,manual_sessions=0):
     def once(marker):
+        if marker==CLEAN and manual_sessions:
+            if prefix.count(CLEAN)!=1 or console.count(CLEAN)!=manual_sessions:
+                raise RuntimeError("wrong desktop exit count before or after PID 1 handback")
+            return prefix.index(CLEAN)
         if trace.count(marker)!=1: raise RuntimeError("missing or repeated: "+marker)
         return trace.index(marker)
     if any(word in trace for word in ("[DTB] bootargs=","SESSION_STATUS=","[process-gate-11] FAIL",
@@ -99,7 +104,7 @@ def verify_boot(trace,smp,*,fallback=None):
                         "execve path=/bin/caribe-session transactional commit pid=2 generation=1",
                         "execve path=/bin/SyllableSession transactional commit pid=2 generation=2",
                         "[Terminal] PTY master child=7 sid=pgid=child",
-                        "[session] all clients reaped, shared areas back to baseline PASS",REAP])
+                        CLEAN,REAP])
     markers.extend([READY,"CaribeOS login shell"])
     prefix,console=trace.split(READY) if trace.count(READY)==1 else ("","")
     if not prefix or "bash-5.3$ " in prefix:

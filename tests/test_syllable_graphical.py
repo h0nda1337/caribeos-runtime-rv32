@@ -39,6 +39,15 @@ def receipt(smp=2,fallback=None):
 
 
 class Graphical(unittest.TestCase):
+    def test_separate_initial_and_manual_logouts(self):
+        extra=(g.CLEAN+"\r\n")*2
+        repeated=receipt().replace("GRAPHICAL_CONSOLE",extra+"GRAPHICAL_CONSOLE")
+        self.assertEqual(g.verify_boot(repeated,2,manual_sessions=2),12)
+        with self.assertRaises(RuntimeError): g.verify_boot(repeated,2)
+        with self.assertRaises(RuntimeError): g.verify_boot(repeated,2,manual_sessions=1)
+        with self.assertRaises(RuntimeError):
+            g.verify_boot(receipt().replace(g.REAP,extra+g.REAP),2,manual_sessions=2)
+
     def test_graphical_receipts(self):
         self.assertEqual(runner["profile_name"](["--graphical","--matrix"]),"graphical")
         with self.assertRaises(RuntimeError): runner["build_receipt"]({},"graphical")

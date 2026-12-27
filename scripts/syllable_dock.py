@@ -52,8 +52,8 @@ def verify_tasks(trace,pids,live):
     return dict(taskTargets={"FileBrowser":int(browser),"About":int(about)},activations=5,restores=2)
 
 
-def session_receipt(serial,smp,secure,live=False,stacked=False,tasks=False,expanded=False,*,graphical=False):
-    result=desktop_receipt(serial,smp,secure,live,dock=True,graphical=graphical)
+def session_receipt(serial,smp,secure,live=False,stacked=False,tasks=False,expanded=False,*,graphical=False,restarted=False):
+    result=desktop_receipt(serial,smp,secure,live,dock=True,graphical=graphical,restarted=restarted)
     trace=serial.decode(errors="replace")
     for marker in ("[Dock] window worker joined PASS","[menu] opened by application controller"):
         if marker not in trace: raise RuntimeError("missing receipt: "+marker)

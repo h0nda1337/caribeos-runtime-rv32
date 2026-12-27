@@ -29,6 +29,11 @@ Syllable from HFS+](docs/SYLLABLE_GRAPHICAL.md) with
 `.\testproject.ps1 -Mode graphical -Smp 2`. PID 1 starts the session;
 Terminal owns the first Bash. No host shell command starts the desktop.
 
+For a standalone [workstation with console handback](docs/SYLLABLE_GRAPHICAL.md#workstation),
+run `.\testproject.ps1 -Mode workstation -Smp 2` after the check.
+Quit from the Dock and type `caribe-session` at the guest console to
+reopen Syllable without rebooting. Work files last until the VM stops.
+
 [Drag a Work file from FileBrowser into AEdit](docs/SYLLABLE_DROP.md),
 save with Ctrl+S and check it from Bash. Run
 `.\testproject.ps1 -Mode drop-check` to test cancellation, unsaved

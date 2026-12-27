@@ -17,6 +17,47 @@ using the Syllable AppServer on XNU. Neither X11 nor Wayland is required.
 The Dock's Quit action ends the desktop. The runner verifies the console
 handback and exits Bash. Work files and GUI settings last only for this boot.
 
+## Workstation
+
+After `graphical-check`, use one of these commands in a terminal. Unlike
+`graphical`, this mode attaches the guest's serial console directly to the
+terminal. It does not start QMP or a TCP bridge, rebuild the disk, or send
+commands to the guest.
+
+```powershell
+.\testproject.ps1 -Mode workstation -Smp 2
+.\testproject.ps1 -Mode workstation -Smp 2 -SecureSBI
+```
+
+OpenSBI also supports `-Smp 1`. Only the two-hart SecureSBI configuration
+has a checked disk and firmware pair. The launcher requires the completed
+three-case matrix and checks the bootloader, disk, both HFS+ data forks,
+boot flags and, for SecureSBI, the firmware digest. Run the graphical
+check again after changing images. This checks for stale inputs against
+local receipts; it is not a cryptographic chain of trust.
+
+1. In the **guest Terminal**, run `echo Survived >Desktop/Work/alive.txt`.
+2. Choose Quit in the Dock. Switch back to the terminal where you
+   started QEMU and wait for the **guest** `bash-5.3$` prompt.
+3. Type `caribe-session`. The graphical boot profile is inherited only
+   after PID 1 selected the desktop. The new session creates its own
+   AppServer, Dock, Desktop, Terminal and PTY shell.
+4. Run `cat Desktop/Work/alive.txt` in the new Terminal or double-click
+   the document in FileBrowser. Work is an XNU RAM mount shared over
+   logouts, **not persistent storage**. Unsaved edits, window positions
+   and preference changes do not survive logout. Closing the QEMU window
+   ends the VM and loses the entire Work mount.
+
+Run `.\testproject.ps1 -Mode workstation-check` after `graphical-check`
+for three complete sessions per boot on each firmware/hart pair. It
+verifies that the same shell reclaims the console, AppServer ports
+change, each document loads in AEdit, and each session releases its
+processes, descriptors, shared views and private buffers. The
+[15 RGB states](evidence/syllable-work-20261227/workstation.json) include
+two identical relaunches. Local data is kept under
+`build/syllable-workstation-gates/`. Neither the virtual disk nor
+third-party artwork is part of this repository.
+
 ## Run without the runner
 
 Each successful check records `localImage` and `diskSha256` per run in
